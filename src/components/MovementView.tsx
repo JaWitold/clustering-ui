@@ -411,9 +411,9 @@ const PastSection: React.FC<{
         },
       ],
       layout: {
-        margin: { l: 130, r: 16, t: 16, b: 110 },
-        xaxis: { title: { text: 'moved into', font: { size: 11 } }, tickangle: -40, showgrid: false },
-        yaxis: { title: { text: 'moved out of', font: { size: 11 } }, autorange: 'reversed', showgrid: false },
+        margin: { l: 60, r: 16, t: 16, b: 60 },
+        xaxis: { title: { text: 'moved into', font: { size: 11 }, standoff: 10 }, tickangle: -35, automargin: true, showgrid: false },
+        yaxis: { title: { text: 'moved out of', font: { size: 11 }, standoff: 14 }, autorange: 'reversed', automargin: true, showgrid: false },
       },
     }
   }, [transitions, segments])
@@ -440,17 +440,21 @@ const PastSection: React.FC<{
               <p className="text-[11px] text-slate-500 mb-2">
                 {total} moves between {from} and {to}. Bright cells on both sides of the diagonal are pairs offers cycle between. Click a cell to list its moves below.
               </p>
-              <PlotlyChart
-                data={chart.data}
-                layout={chart.layout}
-                className="w-full h-[460px]"
-                onPointClick={(point) => {
-                  const [toIndex, fromIndex] = point.pointIndex ?? []
-                  if (point.z && chart.ids[fromIndex] !== undefined && chart.ids[toIndex] !== undefined) {
-                    onPickPair(chart.ids[fromIndex], chart.ids[toIndex])
-                  }
-                }}
-              />
+              <div className="overflow-x-auto">
+                <div className="min-w-[520px]">
+                  <PlotlyChart
+                    data={chart.data}
+                    layout={chart.layout}
+                    className="w-full h-[460px]"
+                    onPointClick={(point) => {
+                      const [toIndex, fromIndex] = point.pointIndex ?? []
+                      if (point.z && chart.ids[fromIndex] !== undefined && chart.ids[toIndex] !== undefined) {
+                        onPickPair(chart.ids[fromIndex], chart.ids[toIndex])
+                      }
+                    }}
+                  />
+                </div>
+              </div>
             </div>
 
             <div className="xl:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">

@@ -282,7 +282,7 @@ export const SegmentsView: React.FC = () => {
             {movement.busiest && (
               <a
                 href={href(['movement', 'past'], { fromSeg: movement.busiest.fromSegmentId, toSeg: movement.busiest.toSegmentId })}
-                className="inline-flex items-center gap-1.5 text-slate-400 hover:text-slate-200"
+                className="inline-flex flex-wrap items-center gap-1.5 max-w-full text-slate-400 hover:text-slate-200"
               >
                 <span>busiest route:</span>
                 <SegmentChip id={movement.busiest.fromSegmentId} segments={segments} />

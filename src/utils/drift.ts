@@ -24,8 +24,8 @@ export const segmentName = (id: number | null, segments: AuctionSegment[]): stri
   id === null ? '—' : segments.find((s) => s.id === id)?.name || `Segment #${id}`
 
 export const CHANGE_TYPES: Record<AssignmentChangeType, { label: string; hint: string; className: string }> = {
-  New: { label: 'New', hint: 'First segment of the auction', className: 'bg-slate-800 text-slate-300 border-slate-700' },
-  Promoted: { label: 'Promoted', hint: 'A newly promoted cluster reassigned the auction', className: 'bg-indigo-950/60 text-indigo-300 border-indigo-800' },
+  New: { label: 'New', hint: 'First segment of the offer', className: 'bg-slate-800 text-slate-300 border-slate-700' },
+  Promoted: { label: 'Promoted', hint: 'A newly live grouping reassigned the offer', className: 'bg-indigo-950/60 text-indigo-300 border-indigo-800' },
   Proposed: { label: 'Proposed', hint: 'Another segment became the nearest', className: 'bg-amber-950/60 text-amber-300 border-amber-800' },
   Restarted: { label: 'Restarted', hint: 'The candidate was replaced, or its streak started over', className: 'bg-orange-950/60 text-orange-300 border-orange-800' },
   Cancelled: { label: 'Cancelled', hint: 'The held segment is the nearest again', className: 'bg-emerald-950/60 text-emerald-300 border-emerald-800' },
@@ -54,7 +54,7 @@ export const signed = (value: number, digits = 3): string => `${value > 0 ? '+' 
 
 export const errorMessage = (err: unknown): string => {
   if (err instanceof ApiError && err.status === 403) return 'This view needs the Clustering:report permission (history needs Clustering:list). Check the token in Settings.'
-  if (err instanceof ApiError && err.status === 404) return `The backend at ${getStoredConfig().baseUrl} does not have this endpoint yet (segment history / auction dynamics not deployed there).`
+  if (err instanceof ApiError && err.status === 404) return `The backend at ${getStoredConfig().baseUrl} does not have this endpoint yet (segment history / offer dynamics not deployed there).`
   if (err instanceof TypeError) {
     return `Could not reach ${getStoredConfig().baseUrl}: the backend is down, blocks this origin, or does not have this endpoint yet. Check the base URL in Settings (clear it to use fixtures).`
   }
