@@ -20,6 +20,14 @@ test('fixture offers decide through their programs as the spec says', () => {
   assert.deepEqual(store.evaluate('1006', 'night_pause')!.outcome, { reason: 'direction_not_in_action' })
 })
 
+test('any offer of the clustering fixtures gets a decision, the same on every run', () => {
+  const id = '00000000-0000-4000-9000-000000000000'
+  const first = store.evaluate(id, 'standard')!
+  assert.equal(first.offer.segment, 'Bestsellery · duży zysk przy niskiej marży', 'segment of its assignment')
+  assert.deepEqual(store.evaluate(id, 'standard')!.outcome, first.outcome)
+  assert.equal(store.evaluate('no-such-offer', 'standard'), null)
+})
+
 test('missing data stops the program safely and records which condition got that far', () => {
   const trace = store.evaluate('1005', 'competitor_ladder')!
   assert.deepEqual(trace.outcome, { reason: 'no_data', at: { program: 'competitor_ladder', path: '/statements/0/branches/0/block/statements/0/branches/0/condition' } })

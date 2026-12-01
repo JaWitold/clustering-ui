@@ -5,7 +5,8 @@ import { api } from '../api/client'
 import { href, navigate } from '../router'
 import { SegmentChip } from './ui'
 
-const LIMIT = 8
+// the API accepts only fixed page sizes
+const LIMIT = 10
 
 /** Header search: product name or offer id → the offer page. `/` focuses it from anywhere. */
 export const OfferSearch: React.FC<{ segments: AuctionSegment[] }> = ({ segments }) => {
@@ -74,7 +75,7 @@ export const OfferSearch: React.FC<{ segments: AuctionSegment[] }> = ({ segments
   }
 
   return (
-    <div className="relative w-full md:w-72">
+    <div className="relative w-full md:w-56 lg:w-72">
       <Search className="w-4 h-4 text-slate-500 absolute left-3 top-2.5 pointer-events-none" />
       <input
         ref={input}

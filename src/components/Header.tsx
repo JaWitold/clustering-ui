@@ -30,7 +30,7 @@ export const Header: React.FC<HeaderProps> = ({ place, onOpenSettings, isConnect
     if (!isConnected) return
     api.listAllSegments().then(setSegments).catch(console.error)
     api
-      .listRuns({ type: 'DailyAssignment', marking: 'Completed', sort: '-day', 'per-page': 1 })
+      .listRuns({ type: 'DailyAssignment', marking: 'Completed', sort: '-day', 'per-page': 10 })
       .then((res) => setDataDay(res.runs[0]?.day ?? null))
       .catch(console.error)
   }, [isConnected])

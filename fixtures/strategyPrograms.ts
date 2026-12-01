@@ -35,6 +35,31 @@ export const functionsOf = (version: number): SystemFunction[] =>
 const strategies: { direction: string; name: string; worksWithoutFreeChanges: boolean }[] = json('strategy-language/strategies.json')
 const segments: { id: number; name: string | null }[] = json('segments.json')
 const offers: { id: string; name: string; segment: number; functions: Record<string, Value> }[] = json('strategy-language/offers.json')
+const assignments: { offerId: string; productName: string | null; segment: { id: number } }[] = json('assignments.json')
+
+/** The scripted offers, or any offer of the clustering fixtures: its market facts are derived from the id, the same on every run. */
+function offerOf(id: string): (typeof offers)[number] | undefined {
+  const scripted = offers.find((candidate) => candidate.id === id)
+  const row = scripted ? undefined : assignments.find((candidate) => candidate.offerId === id)
+  if (!row) return scripted
+  let hash = 0
+  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
+  const price = 999 + (hash % 40) * 100
+  return {
+    id,
+    name: row.productName ?? `Offer ${id}`,
+    segment: row.segment.id,
+    functions: {
+      my_price_in_cents: price,
+      floor_in_cents: Math.round(price * 0.75),
+      ceiling_in_cents: Math.round(price * 1.3),
+      cheapest_competitor_price_in_cents: price + (((hash >>> 3) % 9) - 4) * 25,
+      competitors_in_reach: (hash >>> 5) % 8,
+      free_price_changes: (hash >>> 7) % 4,
+      since_last_change_in_seconds: 300 + ((hash >>> 9) % 48) * 300,
+    },
+  }
+}
 
 const num = (value: string): Expr => ({ type: 'literal', kind: 'int', value })
 const call = (name: string): Expr => ({ type: 'sys_call', name, args: [] })
@@ -220,7 +245,7 @@ export function createStore() {
   // the expression being evaluated, so an interruption knows where it happened
   let where: { program: string; path: string } | undefined
   function evaluate(offerId: string, entry: Entry): Trace | null {
-    const offer = offers.find((candidate) => candidate.id === offerId)
+    const offer = offerOf(offerId)
     if (!offer) return null
     const values: Record<string, Value> = { ...DEFAULT_FUNCTIONS, ...offer.functions }
     const price = Number(values.my_price_in_cents)
@@ -360,8 +385,8 @@ export function createStore() {
 
     if (resource === 'strategy-program-evaluations' && method === 'POST') {
       const body = await h.readBody(req)
-      const offer = offers.find((candidate) => candidate.id === String(body.offerId ?? '').trim())
-      if (!offer) return h.invalid(res, 'offerId', `No offer ${body.offerId}. Fixture offers: ${offers.map((o) => o.id).join(', ')}.`)
+      const offer = offerOf(String(body.offerId ?? '').trim())
+      if (!offer) return h.invalid(res, 'offerId', `No offer ${body.offerId}.`)
       // the engine runs programs of the current language version only
       const saved = body.program ? programs.find((program) => program.id === body.program) : programs.find((program) => program.languageVersion === CURRENT_VERSION && program.segmentIds.includes(offer.segment))
       if (!saved && !body.ast) return h.error(res, 409, `Offer ${offer.id} has no program assigned to its segment.`)

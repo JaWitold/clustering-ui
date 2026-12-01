@@ -4,7 +4,7 @@ import { SettingsModal } from './components/SettingsModal'
 import { ClustersViz } from './components/ClustersViz'
 import { PipelineRunner } from './components/PipelineRunner'
 import { RunsMonitor } from './components/RunsMonitor'
-import { AssignmentsView } from './components/AssignmentsView'
+import { OfferPage } from './components/OfferPage'
 import { SegmentsBoard } from './components/SegmentsBoard'
 import { DriftView } from './components/DriftView'
 import { CapacityReport } from './components/CapacityReport'
@@ -39,7 +39,7 @@ export const App: React.FC = () => {
   }, [])
 
   const page = () => {
-    if (place === 'offers' && id) return <AssignmentsView key={id} initialOfferId={id} />
+    if (place === 'offers' && id) return <OfferPage key={id} offerId={id} />
     if (place === 'movement') return <DriftView onOpenOfferAssignments={openOffer} />
     if (place === 'pricing') return <StrategyPrograms />
     if (place === 'system' && id === 'capacity') return <CapacityReport />

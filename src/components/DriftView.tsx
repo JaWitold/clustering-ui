@@ -12,7 +12,6 @@ import {
 import type { AssignmentChange, AssignmentChangeType, AssignmentDrift, AuctionDynamics, AuctionSegment, SegmentTransition } from '../types/clustering'
 import { api } from '../api/client'
 import { CHANGE_TYPES, addDays, errorMessage, segmentColor, segmentName, signed, urgencyClass, yesterday } from '../utils/drift'
-import { OfferDriftModal } from './OfferDriftModal'
 import { PlotlyChart } from './PlotlyChart'
 import { OfferCell, EmptyRow, ErrorBox, INPUT, SegmentChip, SegmentSelect, TableCard, Tile, Toolbar } from './ui'
 
@@ -43,7 +42,7 @@ export const DriftView: React.FC<DriftViewProps> = ({ onOpenOfferAssignments }) 
   const [day, setDay] = useState(yesterday)
   const [to, setTo] = useState(yesterday)
   const [from, setFrom] = useState(() => addDays(yesterday(), -29))
-  const [selected, setSelected] = useState<Selected | null>(null)
+  const setSelected = (offer: Selected) => onOpenOfferAssignments?.(offer.offerId)
   const [pair, setPair] = useState<{ from: number; to: number } | null>(null)
 
   useEffect(() => {
@@ -135,16 +134,6 @@ export const DriftView: React.FC<DriftViewProps> = ({ onOpenOfferAssignments }) 
       )}
       {panel === 'history' && <HistoryPanel key={`${from}|${to}|${pair?.from}|${pair?.to}`} from={from} to={to} segments={segments} pair={pair} onClearPair={() => setPair(null)} onSelect={setSelected} />}
 
-      {selected && (
-        <OfferDriftModal
-          offerId={selected.offerId}
-          productName={selected.productName}
-          day={panel === 'forecast' ? day : to}
-          segments={segments}
-          onClose={() => setSelected(null)}
-          onOpenOfferAssignments={onOpenOfferAssignments}
-        />
-      )}
     </div>
   )
 }

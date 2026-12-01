@@ -15,7 +15,6 @@ import { loadMovement } from '../api/movement'
 import type { MovementSummary } from '../utils/segmentMovement'
 import { addDays, segmentName, yesterday } from '../utils/drift'
 import { SegmentMovementDrawer } from './SegmentMovementDrawer'
-import { OfferDriftModal } from './OfferDriftModal'
 import { MembershipTrends } from './MembershipTrends'
 
 const PER_PAGE = 20
@@ -76,7 +75,6 @@ export const SegmentsBoard: React.FC<SegmentsBoardProps> = ({ onOpenDrift, onOpe
   const [topGames, setTopGames] = useState<Map<number, string[]>>(new Map())
   const [movement, setMovement] = useState<MovementSummary | null>(null)
   const [movementSegment, setMovementSegment] = useState<AuctionSegment | null>(null)
-  const [offer, setOffer] = useState<{ offerId: string; productName: string | null } | null>(null)
 
   useEffect(() => {
     Promise.all([
@@ -580,21 +578,11 @@ export const SegmentsBoard: React.FC<SegmentsBoardProps> = ({ onOpenDrift, onOpe
           strategies={strategyBySegment}
           periodDays={MOVEMENT_DAYS}
           onClose={() => setMovementSegment(null)}
-          onSelectOffer={(offerId, productName) => setOffer({ offerId, productName })}
+          onSelectOffer={(offerId) => onOpenOfferAssignments?.(offerId)}
           onOpenAdvanced={onOpenDrift}
         />
       )}
 
-      {offer && (
-        <OfferDriftModal
-          offerId={offer.offerId}
-          productName={offer.productName}
-          day={yesterday()}
-          segments={segmentList}
-          onClose={() => setOffer(null)}
-          onOpenOfferAssignments={onOpenOfferAssignments}
-        />
-      )}
 
       {editing && (
         <StrategyModal
