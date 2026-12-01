@@ -39,7 +39,7 @@ The UI uses hash routes (`#/…`) organized around five operational places:
 ### 1. Segments (`#/segments`, `#/segments/:id`)
 - **Overview (`#/segments`)**: clean 6-column live grouping table — segment name and key market descriptor, offer counts, 14-day units and profit (loss highlighted), single-line stability status, active pricing rule (`Paused` / `Needs fix` surfaced cleanly), and a 1-line stability summary linking to Movement.
 - **Daily trends** (`#/segments?view=trends`): daily profit, revenue, units sold, price changes, and paid price changes per segment, with a **Lines / Stacked** chart toggle and date range presets.
-- **Segment page** (`#/segments/:id`): inline segment rename with distinctive-trait name suggestion, **Pricing** box (assign a strategy program, edit fallback cut/hike rules, or fall back to Global default), full **19-trait** market profile, sortable & paginated **Best sellers / product sales** table, and inline segment movement (leaving/joining soon, flows, bouncing offers).
+- **Segment page** (`#/segments/:id`, `?tab=products|movement|traits`): inline rename with distinctive-trait suggestion, anchored **Pricing** box (assign strategy program or edit cut/hike rules), and URL-synced tabs for sortable/paginated **Products**, **Movement** (1-line summary, leaving/joining/bouncing lists, flows), and **Market traits** (tabular feature comparison highlighting deviations from typical).
 
 ### 2. Offer (`#/offers/:offerId`)
 - Reachable from any offer row across the app or via the **header offer search** (press `/` from anywhere, search by product name, product ID, or offer ID, navigate with arrow keys + Enter).
@@ -52,7 +52,7 @@ The UI uses hash routes (`#/…`) organized around five operational places:
 - **Upcoming forecast**: forecast for a selected day (`?day=`), urgency tiles (`Switching tomorrow`, `In 2–3 days`, `In 4–7 days`, `Offers on the day`), and sortable/filterable forecast table.
 
 ### 4. Pricing (`#/pricing`, `#/pricing/:id`, `#/pricing/:id/edit`, `#/pricing/new`)
-- **Programs list** (`#/pricing`): search by program or segment, "Needs fix" filter, segment chips showing where each program runs, and a language-version selector when more than one version exists.
+- **Programs list** (`#/pricing`): 4-column index table sorting segment-assigned programs first, search by program or segment, `Needs fix` filter, and a language-version selector when more than one version exists.
 - **Program rules** (`#/pricing/:id`): readable rules (`ProgramOutline`), linked segments, called/calling programs, **Edit** primary action, **Duplicate / Delete** menu, and live offer trace (`?offer=`) highlighting the executed rules and verdict.
 - **Blockly editor** (`#/pricing/:id/edit`, `#/pricing/new`): visual rule editing with **Problems** (empty sockets and backend diagnostics), **Test** (live draft vs. saved verdict comparison on any offer with block highlighting), **Functions** reference list, and **More** (**Text** canonical source and **AST** JSON copy/paste). Guards unsaved edits on navigation and asks confirmation before saving changes to programs in use by segments.
 
