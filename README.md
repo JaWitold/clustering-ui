@@ -37,9 +37,9 @@ npm run lint           # run oxlint
 The UI uses hash routes (`#/…`) organized around five operational places:
 
 ### 1. Segments (`#/segments`, `#/segments/:id`)
-- **Compare table** (`#/segments`): live grouping only — segment colour and name, distinctive market traits, best-selling products, offer counts, 14-day units and profit, movement summary (leaving soon, joining soon, bouncing), active pricing rule, and key traits (expandable to all 19 traits).
+- **Overview (`#/segments`)**: clean 6-column live grouping table — segment name and key market descriptor, offer counts, 14-day units and profit (loss highlighted), single-line stability status, active pricing rule (`Paused` / `Needs fix` surfaced cleanly), and a 1-line stability summary linking to Movement.
 - **Daily trends** (`#/segments?view=trends`): daily profit, revenue, units sold, price changes, and paid price changes per segment, with a **Lines / Stacked** chart toggle and date range presets.
-- **Segment page** (`#/segments/:id`): inline segment rename with distinctive-trait name suggestion, **Pricing** box (assign a strategy program, edit fallback cut/hike rules, or fall back to Global default), market traits breakdown, sortable & paginated product sales table, and inline segment movement (leaving/joining soon, flows, bouncing offers).
+- **Segment page** (`#/segments/:id`): inline segment rename with distinctive-trait name suggestion, **Pricing** box (assign a strategy program, edit fallback cut/hike rules, or fall back to Global default), full **19-trait** market profile, sortable & paginated **Best sellers / product sales** table, and inline segment movement (leaving/joining soon, flows, bouncing offers).
 
 ### 2. Offer (`#/offers/:offerId`)
 - Reachable from any offer row across the app or via the **header offer search** (press `/` from anywhere, search by product name, product ID, or offer ID, navigate with arrow keys + Enter).
