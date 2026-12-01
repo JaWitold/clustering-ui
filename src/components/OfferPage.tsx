@@ -4,7 +4,7 @@ import type { AssignmentChange, AuctionDynamics, AuctionSegment, ClusterAssignme
 import { ApiError, api } from '../api/client'
 import { programsApi, type Trace } from '../api/strategyPrograms'
 import { href } from '../router'
-import { addDays, errorMessage, yesterday } from '../utils/drift'
+import { addDays, errorMessage, segmentName, signed, yesterday } from '../utils/drift'
 import { money } from '../utils/featureFormat'
 import { OfferOutlook, TRAIL_DAYS } from './OfferOutlook'
 import { Verdict } from './ProgramOutline'
@@ -15,7 +15,7 @@ type Decision = { trace: Trace } | { none: string }
 const CARD = 'bg-card border border-border rounded-xl p-5'
 const LABEL = 'text-[11px] uppercase tracking-wider text-muted-foreground'
 
-/** One offer: price decision focal point, segment & drift state, restrained 30-day outlook, and historical sales baseline. */
+/** One offer: price decision focal point, integrated segment & stability summary, restrained 30-day outlook, and historical sales baseline. */
 export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
   const [assignment, setAssignment] = useState<ClusterAssignment | null | undefined>()
   const [membership, setMembership] = useState<ClusterMembership | null>(null)
@@ -85,22 +85,26 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
   }
   if (assignment === null) {
     return (
-      <div className="py-24 text-center">
+      <div className="py-24 text-center flex flex-col items-center gap-2">
         <h1 className="text-lg font-semibold text-foreground">No offer “{offerId}” in the live grouping</h1>
-        <p className="text-sm text-muted-foreground mt-2">Check the id, or search by product name in the box above (press /).</p>
+        <p className="text-sm text-muted-foreground">Check the id, or search by product name in the box above (press /).</p>
+        <a href={href(['segments'])} className="mt-2 text-xs text-purple-300 hover:underline inline-flex items-center gap-1">
+          <ArrowLeft className="w-3.5 h-3.5" /> Back to Segments
+        </a>
       </div>
     )
   }
 
   const latest = trail && trail.length > 0 ? trail[trail.length - 1] : null
   const program = decision && 'trace' in decision ? decision.trace.programs[0] : null
+  const hasSales = !!membership && (membership.unitsSold !== 0 || membership.revenue !== 0 || membership.profit !== 0 || membership.priceChanges !== 0)
 
   return (
     <div className="space-y-6">
       <header>
-        <a href={href(['segments', assignment.segment.id])} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground mb-2">
+        <a href={href(['segments'])} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground mb-2">
           <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to segment</span>
+          <span>Back to Segments</span>
         </a>
         <h1 className="text-xl font-bold text-foreground">{assignment.productName ?? 'Unnamed product'}</h1>
         <p className="text-xs font-mono text-muted-foreground mt-1 break-all">
@@ -138,7 +142,7 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
           </div>
 
           {decision !== null && (
-            <div className="pt-2 border-t border-border/70 flex flex-wrap items-center justify-between gap-3">
+            <div className="pt-3 border-t border-border/70 flex flex-wrap items-center justify-between gap-3">
               {program ? (
                 <Button href={href(['pricing', program.id], { offer: offerId })} variant="default">
                   <span>Inspect rules in “{program.name}”</span>
@@ -146,7 +150,7 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
                 </Button>
               ) : 'none' in decision && decision.none === 'default' ? (
                 <Button href={href(['segments', assignment.segment.id])} variant="secondary">
-                  <span>Open segment to assign a rule</span>
+                  <span>Assign rule on segment</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Button>
               ) : null}
@@ -154,17 +158,17 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
           )}
         </section>
 
-        {/* Secondary supporting card: Segment & drift state */}
+        {/* Supporting answer card: Segment & drift stability (consolidates KPI strip metrics) */}
         <section className={`${CARD} lg:col-span-5 flex flex-col justify-between gap-3`} aria-label="Segment">
           <div>
-            <div className={LABEL}>Segment</div>
+            <div className={LABEL}>Segment &amp; stability</div>
             <a href={href(['segments', assignment.segment.id])} className="inline-flex mt-2 text-base font-semibold hover:underline [&>span]:text-base [&>span]:max-w-none">
               <SegmentChip id={assignment.segment.id} segments={segments} />
             </a>
 
             <dl className="mt-4 space-y-2 text-xs sm:text-sm">
               <div className="flex flex-wrap items-center gap-2">
-                <dt className="text-muted-foreground w-20 shrink-0">State</dt>
+                <dt className="text-muted-foreground w-24 shrink-0">State</dt>
                 {assignment.marking === 'Pending' && assignment.candidateSegment ? (
                   <dd className="flex flex-wrap items-center gap-2">
                     <Badge variant="warning">Switch pending</Badge>
@@ -176,12 +180,13 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
                   <dd className="text-foreground">Stable</dd>
                 )}
               </div>
+
               <div className="flex flex-wrap items-center gap-2">
-                <dt className="text-muted-foreground w-20 shrink-0">Forecast</dt>
+                <dt className="text-muted-foreground w-24 shrink-0">Forecast</dt>
                 {trail === null ? (
                   <dd className="text-muted-foreground">Loading…</dd>
                 ) : !latest ? (
-                  <dd className="text-muted-foreground">No forecast recorded for the last {TRAIL_DAYS} days.</dd>
+                  <dd className="text-muted-foreground">No forecast in last {TRAIL_DAYS} days.</dd>
                 ) : latest.daysToSwitch !== null && latest.predictedSegment !== null ? (
                   <dd className="flex flex-wrap items-center gap-2">
                     <ArrowRight className="w-3.5 h-3.5 text-muted-foreground" />
@@ -191,9 +196,34 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
                     </Badge>
                   </dd>
                 ) : (
-                  <dd className="text-foreground">Stays in this segment at current pace.</dd>
+                  <dd className="text-foreground">Stays at current pace.</dd>
                 )}
               </div>
+
+              {latest && (
+                <>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <dt className="text-muted-foreground w-24 shrink-0">Switch margin</dt>
+                    <dd className="font-mono text-xs sm:text-sm flex items-baseline gap-2">
+                      <span className={latest.switchMargin !== null && latest.switchMargin < 0 ? 'text-destructive font-semibold' : 'text-foreground font-semibold'}>
+                        {latest.switchMargin !== null ? latest.switchMargin.toFixed(3) : '—'}
+                      </span>
+                      {latest.switchMarginVelocity !== null && (
+                        <span className={latest.switchMarginVelocity < 0 ? 'text-amber-300/90 text-xs' : 'text-muted-foreground text-xs'}>
+                          ({signed(latest.switchMarginVelocity)}/day)
+                        </span>
+                      )}
+                    </dd>
+                  </div>
+
+                  <div className="flex items-center gap-2 min-w-0">
+                    <dt className="text-muted-foreground w-24 shrink-0">Runner-up</dt>
+                    <dd className="text-foreground/90 text-xs truncate" title={segmentName(latest.runnerUpSegment, segments)}>
+                      {segmentName(latest.runnerUpSegment, segments)}
+                    </dd>
+                  </div>
+                </>
+              )}
             </dl>
           </div>
 
@@ -206,22 +236,22 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
 
       {trail !== null && (
         <section aria-label="Outlook and history">
-          <h2 className="text-sm font-semibold text-foreground mb-3">Outlook and history, last {TRAIL_DAYS} days</h2>
+          <h2 className="text-sm font-semibold text-foreground mb-3">Trajectory &amp; history, last {TRAIL_DAYS} days</h2>
           <OfferOutlook trail={trail} changes={changes} segments={segments} currentSegmentId={assignment.segment.id} asOfDay={assignment.day} />
         </section>
       )}
 
       <footer className="border-t border-border/80 pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-muted-foreground" aria-label="Sales">
         <span>Sales in 14 days before grouping</span>
-        {membership ? (
+        {hasSales ? (
           <dl className="flex flex-wrap items-center gap-x-5 gap-y-1">
-            <Figure label="Units" value={membership.unitsSold.toLocaleString('en-US')} />
-            <Figure label="Revenue" value={money(membership.revenue)} />
-            <Figure label="Profit" value={money(membership.profit)} bad={membership.profit < 0} />
-            <Figure label="Price changes" value={`${membership.priceChanges} (${membership.paidPriceChanges} paid)`} />
+            <Figure label="Units" value={membership!.unitsSold.toLocaleString('en-US')} />
+            <Figure label="Revenue" value={money(membership!.revenue)} />
+            <Figure label="Profit" value={money(membership!.profit)} bad={membership!.profit < 0} />
+            <Figure label="Price changes" value={`${membership!.priceChanges} (${membership!.paidPriceChanges} paid)`} />
           </dl>
         ) : (
-          <span>No sales figures recorded for this offer.</span>
+          <span>No sales recorded in this 14-day snapshot.</span>
         )}
       </footer>
     </div>
