@@ -1,9 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { Header } from './components/Header'
 import { SettingsModal } from './components/SettingsModal'
-import { ClustersViz } from './components/ClustersViz'
-import { PipelineRunner } from './components/PipelineRunner'
-import { RunsMonitor } from './components/RunsMonitor'
 import { OfferPage } from './components/OfferPage'
 import { SegmentsView } from './components/SegmentsView'
 import { SegmentPage } from './components/SegmentPage'
@@ -12,10 +9,10 @@ import { CapacityReport } from './components/CapacityReport'
 import { PricingView } from './components/PricingView'
 import { ProgramPage } from './components/ProgramPage'
 import { ProgramEdit } from './components/ProgramEdit'
+import { SystemView } from './components/SystemView'
+import { GroupingReview } from './components/GroupingReview'
 import { api } from './api/client'
-import { href, navigate, useRoute } from './router'
-
-const openOffer = (offerId: string) => navigate(href(['offers', offerId]))
+import { useRoute } from './router'
 
 export const App: React.FC = () => {
   const { path } = useRoute()
@@ -49,15 +46,8 @@ export const App: React.FC = () => {
     if (place === 'pricing' && id && /^\d+$/.test(id)) return <ProgramPage key={id} programId={Number(id)} />
     if (place === 'pricing') return <PricingView />
     if (place === 'system' && id === 'capacity') return <CapacityReport />
-    if (place === 'system') {
-      return (
-        <div className="space-y-10">
-          <RunsMonitor />
-          <PipelineRunner onNavigateToRuns={() => navigate(href(['system']))} />
-          <ClustersViz onOpenOfferAssignments={openOffer} />
-        </div>
-      )
-    }
+    if (place === 'system' && id === 'groupings' && sub && /^\d+$/.test(sub)) return <GroupingReview key={sub} groupingId={Number(sub)} />
+    if (place === 'system') return <SystemView />
     if (place === 'segments' && id && /^\d+$/.test(id)) return <SegmentPage key={id} segmentId={Number(id)} />
     return <SegmentsView />
   }
