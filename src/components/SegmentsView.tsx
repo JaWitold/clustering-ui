@@ -13,6 +13,9 @@ import { MembershipTrends } from './MembershipTrends'
 import { ErrorBox, SegmentChip } from './ui'
 
 const MOVEMENT_DAYS = 14
+const COMPACT_TRAITS = ['priceLevel', 'competitors', 'spreadTop3']
+
+const TEXT_SORTS = new Set(['segment', 'bestSellers', 'pricing'])
 
 const TOTAL_SORTS: { key: 'offers' | 'unitsSold' | 'profit'; label: string }[] = [
   { key: 'offers', label: 'Offers' },
@@ -37,7 +40,7 @@ export const SegmentsView: React.FC = () => {
   const [topGames, setTopGames] = useState<Map<number, string[]>>(new Map())
   const [movement, setMovement] = useState<MovementSummary | null>(null)
   const [allTraits, setAllTraits] = useState(false)
-  const [sortKey, setSortKey] = useState('offers')
+  const [sort, setSort] = useState<{ key: string; dir: 'asc' | 'desc' }>({ key: 'offers', dir: 'desc' })
   const [reload, setReload] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -127,27 +130,65 @@ export const SegmentsView: React.FC = () => {
     for (const seg of program.segments) programBySegment.set(seg.id, program)
   }
 
-  const sortValue = (c: Centroid) => {
-    const i = featureNames.indexOf(sortKey)
-    if (i >= 0) return c.scaled[i]
-    const t = totalsBySegment.get(c.segment.id)
-    return sortKey === 'offers' ? (t?.offers ?? c.size) : (t?.[sortKey as 'unitsSold' | 'profit'] ?? 0)
+  const pricingLabel = (segmentId: number): string => {
+    const program = programBySegment.get(segmentId)
+    if (program) return program.name
+    const strategy = strategyBySegment.get(segmentId)
+    if (strategy) return `${strategy.cutStrategy} / ${strategy.hikeStrategy}`
+    return 'Global default'
   }
-  const rows = [...(cluster?.centroids ?? [])].sort((a, b) => sortValue(b) - sortValue(a))
-  const traitColumns = (allTraits ? featureNames : KEY_TRAITS).filter((n) => featureNames.includes(n) && TRAITS[n])
+
+  const sortBy = (c: Centroid): string | number => {
+    const segId = c.segment.id
+    if (sort.key === 'segment') return segmentName(segId, segments)
+    if (sort.key === 'bestSellers') return topGames.get(segId)?.[0] ?? ''
+    if (sort.key === 'pricing') return pricingLabel(segId)
+    if (sort.key === 'movement') {
+      const m = movement?.bySegment.get(segId)
+      return m ? (m.leaving.length + m.arriving.length + m.cycling.length) * 1000 + m.movedOut + m.movedIn : -1
+    }
+    const i = featureNames.indexOf(sort.key)
+    if (i >= 0) return c.scaled[i]
+    const t = totalsBySegment.get(segId)
+    return sort.key === 'offers' ? (t?.offers ?? c.size) : (t?.[sort.key as 'unitsSold' | 'profit'] ?? 0)
+  }
+
+  const rows = [...(cluster?.centroids ?? [])].sort((a, b) => {
+    const av = sortBy(a)
+    const bv = sortBy(b)
+    const cmp = typeof av === 'string' && typeof bv === 'string' ? av.localeCompare(bv) : Number(av) - Number(bv)
+    return sort.dir === 'asc' ? cmp : -cmp
+  })
+
+  const defaultTraits = COMPACT_TRAITS.every((n) => featureNames.includes(n)) ? COMPACT_TRAITS : KEY_TRAITS
+  const traitColumns = (allTraits ? featureNames : defaultTraits).filter((n) => featureNames.includes(n) && TRAITS[n])
 
   const setView = (next: 'compare' | 'trends') => {
     navigate(href(['segments'], { view: next === 'trends' ? 'trends' : undefined }), true)
   }
 
-  const sortHeader = (key: string, label: string, hint?: string) => (
-    <th key={key} title={hint} className="p-2.5 text-right font-medium whitespace-nowrap">
-      <button onClick={() => setSortKey(key)} className={sortKey === key ? 'text-purple-300' : 'hover:text-slate-200'}>
-        {label}
-        {sortKey === key ? ' ▼' : ''}
-      </button>
-    </th>
-  )
+  const toggleSort = (key: string) => {
+    setSort((prev) =>
+      prev.key === key
+        ? { key, dir: prev.dir === 'desc' ? 'asc' : 'desc' }
+        : { key, dir: TEXT_SORTS.has(key) ? 'asc' : 'desc' },
+    )
+  }
+
+  const sortHeader = (key: string, label: string, align: 'left' | 'right' = 'right', hint?: string) => {
+    const active = sort.key === key
+    return (
+      <th key={key} title={hint} className={`px-2 py-2.5 font-medium whitespace-nowrap ${align === 'left' ? 'text-left' : 'text-right'} ${key === 'segment' ? 'pl-3' : ''}`}>
+        <button
+          onClick={() => toggleSort(key)}
+          className={`inline-flex items-center gap-1 ${active ? 'text-purple-300' : 'hover:text-slate-200'}`}
+        >
+          <span>{label}</span>
+          <span className="text-[10px]">{active ? (sort.dir === 'desc' ? '▼' : '▲') : ''}</span>
+        </button>
+      </th>
+    )
+  }
 
   const movementCell = (segment: AuctionSegment) => {
     const m = movement?.bySegment.get(segment.id)
@@ -281,7 +322,7 @@ export const SegmentsView: React.FC = () => {
             </a>
             {movement.busiest && (
               <a
-                href={href(['movement', 'past'], { fromSeg: movement.busiest.fromSegmentId, toSeg: movement.busiest.toSegmentId })}
+                href={href(['movement', 'cycles'])}
                 className="inline-flex flex-wrap items-center gap-1.5 max-w-full text-slate-400 hover:text-slate-200"
               >
                 <span>busiest route:</span>
@@ -306,14 +347,12 @@ export const SegmentsView: React.FC = () => {
             <table className="w-full text-xs">
               <thead className="text-slate-400 border-b border-slate-800 bg-slate-950/60">
                 <tr>
-                  <th className="p-2.5 pl-4 text-left font-medium min-w-56">Segment</th>
-                  <th className="p-2.5 text-left font-medium min-w-52">Best sellers</th>
-                  {TOTAL_SORTS.map((c) => sortHeader(c.key, c.label))}
-                  <th className="p-2.5 text-left font-medium" title={`Offers expected to switch within a week or bouncing over the last ${MOVEMENT_DAYS} days`}>
-                    Movement
-                  </th>
-                  <th className="p-2.5 text-left font-medium min-w-40">Pricing</th>
-                  {traitColumns.map((n) => sortHeader(n, TRAITS[n].label, TRAITS[n].hint))}
+                  {sortHeader('segment', 'Segment', 'left')}
+                  {sortHeader('bestSellers', 'Best sellers', 'left')}
+                  {TOTAL_SORTS.map((c) => sortHeader(c.key, c.label, 'right'))}
+                  {sortHeader('movement', 'Movement', 'left', `Offers expected to switch within a week or bouncing over the last ${MOVEMENT_DAYS} days`)}
+                  {sortHeader('pricing', 'Pricing', 'left')}
+                  {traitColumns.map((n) => sortHeader(n, TRAITS[n].label, 'right', TRAITS[n].hint))}
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-800/60">
@@ -331,12 +370,12 @@ export const SegmentsView: React.FC = () => {
                       }}
                       className="hover:bg-slate-800/40 transition-colors cursor-pointer align-top"
                     >
-                      <td className="p-2.5 pl-4">
-                        <a href={destination} className="inline-flex items-center gap-2 font-semibold text-slate-100 hover:underline">
+                      <td className="px-2 py-2.5 pl-3 max-w-[13.5rem]">
+                        <a href={destination} className="inline-flex items-center gap-1.5 font-semibold text-slate-100 hover:underline max-w-full">
                           <span className="size-2.5 rounded-full shrink-0" style={{ backgroundColor: segmentColor(segment.id, segments) }} />
-                          <span>{segmentName(segment.id, segments)}</span>
+                          <span className="leading-snug">{segmentName(segment.id, segments)}</span>
                         </a>
-                        <div className="flex flex-wrap gap-1 mt-1.5">
+                        <div className="flex flex-wrap gap-1 mt-1">
                           {standsOut(featureNames, centroid.scaled, 3).map((o) => (
                             <span key={o.name} style={heat(o.scaled)} className="px-1.5 py-0.5 rounded text-[10px] text-slate-100">
                               {TRAITS[o.name].words[o.scaled > 0 ? 1 : 0]}
@@ -344,10 +383,10 @@ export const SegmentsView: React.FC = () => {
                           ))}
                         </div>
                       </td>
-                      <td className="p-2.5">
+                      <td className="px-2 py-2.5 max-w-[11.5rem]">
                         {games.length > 0 ? (
                           games.map((g) => (
-                            <div key={g} className="text-slate-200 truncate max-w-56" title={g}>
+                            <div key={g} className="text-slate-200 truncate" title={g}>
                               {g}
                             </div>
                           ))
@@ -355,15 +394,15 @@ export const SegmentsView: React.FC = () => {
                           <span className="text-slate-500">—</span>
                         )}
                       </td>
-                      <td className="p-2.5 text-right font-mono text-slate-200">{(t?.offers ?? centroid.size).toLocaleString('en-US')}</td>
-                      <td className="p-2.5 text-right font-mono text-slate-200">{t ? t.unitsSold.toLocaleString('en-US') : '—'}</td>
-                      <td className={`p-2.5 text-right font-mono ${(t?.profit ?? 0) < 0 ? 'text-rose-300' : 'text-slate-100'}`}>{t ? money(t.profit) : '—'}</td>
-                      <td className="p-2.5">{movementCell(segment)}</td>
-                      <td className="p-2.5">{pricingCell(segment.id)}</td>
+                      <td className="px-2 py-2.5 text-right font-mono text-slate-200 whitespace-nowrap">{(t?.offers ?? centroid.size).toLocaleString('en-US')}</td>
+                      <td className="px-2 py-2.5 text-right font-mono text-slate-200 whitespace-nowrap">{t ? t.unitsSold.toLocaleString('en-US') : '—'}</td>
+                      <td className={`px-2 py-2.5 text-right font-mono whitespace-nowrap ${(t?.profit ?? 0) < 0 ? 'text-rose-300' : 'text-slate-100'}`}>{t ? money(t.profit) : '—'}</td>
+                      <td className="px-2 py-2.5 whitespace-nowrap">{movementCell(segment)}</td>
+                      <td className="px-2 py-2.5 max-w-[9.5rem]">{pricingCell(segment.id)}</td>
                       {traitColumns.map((n) => {
                         const i = featureNames.indexOf(n)
                         return (
-                          <td key={n} style={heat(centroid.scaled[i])} className="p-2.5 text-right font-mono text-slate-100 whitespace-nowrap">
+                          <td key={n} style={heat(centroid.scaled[i])} className="px-2 py-2.5 text-right font-mono text-slate-100 whitespace-nowrap">
                             {TRAITS[n].format(centroid.source[i])}
                           </td>
                         )
@@ -375,9 +414,9 @@ export const SegmentsView: React.FC = () => {
             </table>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 border-t border-slate-800/80 text-[11px] text-slate-500">
-            <span>Amber = above a typical offer, blue = below; stronger colour = further from typical. Click a column to sort, or a row to inspect.</span>
+            <span>Amber = above a typical offer, blue = below; stronger colour = further from typical. Click any column header to sort, or a row to inspect.</span>
             <button onClick={() => setAllTraits(!allTraits)} className="text-slate-300 hover:text-white shrink-0 font-medium">
-              {allTraits ? 'Key traits only' : 'All 19 traits'}
+              {allTraits ? `Key traits (${defaultTraits.length})` : 'All 19 traits'}
             </button>
           </div>
         </div>

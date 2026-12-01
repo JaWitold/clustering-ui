@@ -40,14 +40,15 @@ export const App: React.FC = () => {
 
   const page = () => {
     if (place === 'offers' && id) return <OfferPage key={id} offerId={id} />
-    if (place === 'movement') return <MovementView tab={id === 'cycles' ? 'cycles' : id === 'past' ? 'past' : 'upcoming'} />
+    if (place === 'movement') return <MovementView tab={id === 'cycles' || id === 'past' ? 'cycles' : 'upcoming'} />
     if (place === 'pricing' && id === 'new') return <ProgramEdit key="new" programId={null} />
     if (place === 'pricing' && id && /^\d+$/.test(id) && sub === 'edit') return <ProgramEdit key={id} programId={Number(id)} />
     if (place === 'pricing' && id && /^\d+$/.test(id)) return <ProgramPage key={id} programId={Number(id)} />
     if (place === 'pricing') return <PricingView />
     if (place === 'system' && id === 'capacity') return <CapacityReport />
+    if (place === 'system' && id === 'logs') return <SystemView tab="logs" />
     if (place === 'system' && id === 'groupings' && sub && /^\d+$/.test(sub)) return <GroupingReview key={sub} groupingId={Number(sub)} />
-    if (place === 'system') return <SystemView />
+    if (place === 'system') return <SystemView tab="overview" />
     if (place === 'segments' && id && /^\d+$/.test(id)) return <SegmentPage key={id} segmentId={Number(id)} />
     return <SegmentsView />
   }

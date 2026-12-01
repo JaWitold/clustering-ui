@@ -65,7 +65,10 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({
       ...config,
     }
 
+    let cancelled = false
+
     Plotly.react(el, data, mergedLayout, mergedConfig).then((gd: any) => {
+      if (cancelled || !el.isConnected) return
       gd.removeAllListeners?.('plotly_click')
       gd.on('plotly_click', (ev: any) => {
         const point = ev?.points?.[0]
@@ -74,8 +77,8 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({
     })
 
     const handleResize = () => {
-      if (!el.isConnected || null === el.offsetParent) return
-      Plotly.Plots.resize(el)
+      if (cancelled || !el.isConnected || null === el.offsetParent || !(el as { _fullLayout?: unknown })._fullLayout) return
+      Promise.resolve(Plotly.Plots.resize(el)).catch(() => {})
     }
 
     const resizeObserver = new ResizeObserver(() => {
@@ -84,6 +87,7 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({
     resizeObserver.observe(el)
 
     return () => {
+      cancelled = true
       resizeObserver.disconnect()
       Plotly.purge(el)
     }

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, GitCompareArrows, Radar, Repeat, TrendingDown, TrendingUp, X } from 'lucide-react'
+import { ArrowRight, Radar, Repeat, TrendingDown, TrendingUp } from 'lucide-react'
 import type { AssignmentChange, AssignmentChangeType, AssignmentDrift, AuctionDynamics, AuctionSegment, SegmentTransition } from '../types/clustering'
 import { api } from '../api/client'
 import { href, navigate, useRoute } from '../router'
@@ -17,8 +17,8 @@ const FORECAST_SORTS = [
   { value: 'productName', label: 'Product name A–Z' },
 ]
 
-/** Segment movement: upcoming switch forecast, cycle tracking, and recent segment flows & event history. */
-export const MovementView: React.FC<{ tab: 'upcoming' | 'cycles' | 'past' }> = ({ tab }) => {
+/** Segment movement: upcoming switch forecast and cycle tracking. */
+export const MovementView: React.FC<{ tab: 'upcoming' | 'cycles' }> = ({ tab }) => {
   const { query } = useRoute()
   const [segments, setSegments] = useState<AuctionSegment[]>([])
 
@@ -26,9 +26,6 @@ export const MovementView: React.FC<{ tab: 'upcoming' | 'cycles' | 'past' }> = (
   const day = query.day || defaultDay
   const to = query.to || defaultDay
   const from = query.from || addDays(to, -29)
-  const fromSeg = query.fromSeg && /^\d+$/.test(query.fromSeg) ? Number(query.fromSeg) : null
-  const toSeg = query.toSeg && /^\d+$/.test(query.toSeg) ? Number(query.toSeg) : null
-  const pair = fromSeg !== null && toSeg !== null ? { from: fromSeg, to: toSeg } : null
 
   useEffect(() => {
     api.listAllSegments().then(setSegments).catch(console.error)
@@ -38,17 +35,10 @@ export const MovementView: React.FC<{ tab: 'upcoming' | 'cycles' | 'past' }> = (
     navigate(href(nextPath, nextQuery), replace)
   }
 
-  const activePath = tab === 'cycles' ? ['movement', 'cycles'] : ['movement', 'past']
-
   const setPreset = (days: number) => {
     const end = yesterday()
     const start = addDays(end, -(days - 1))
-    updateQuery(activePath, {
-      from: start,
-      to: end,
-      fromSeg: tab === 'past' ? pair?.from : undefined,
-      toSeg: tab === 'past' ? pair?.to : undefined,
-    })
+    updateQuery(['movement', 'cycles'], { from: start, to: end })
   }
 
   const span = Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000) + 1
@@ -63,7 +53,7 @@ export const MovementView: React.FC<{ tab: 'upcoming' | 'cycles' | 'past' }> = (
               <span>Movement</span>
             </h1>
             <p className="text-xs text-slate-400 mt-1 max-w-2xl">
-              Which offers are about to switch segments, which keep cycling back and forth, and which routes carry the most traffic. Click any row for the full offer page.
+              Which offers are about to switch segments and which keep cycling back and forth. Click any row for the full offer page.
             </p>
           </div>
 
@@ -107,9 +97,7 @@ export const MovementView: React.FC<{ tab: 'upcoming' | 'cycles' | 'past' }> = (
                 aria-label="First day"
                 value={from}
                 max={to}
-                onChange={(e) =>
-                  e.target.value && updateQuery(activePath, { from: e.target.value, to, fromSeg: tab === 'past' ? pair?.from : undefined, toSeg: tab === 'past' ? pair?.to : undefined })
-                }
+                onChange={(e) => e.target.value && updateQuery(['movement', 'cycles'], { from: e.target.value, to })}
                 className={INPUT}
               />
               <span className="text-slate-600 text-xs">to</span>
@@ -119,9 +107,7 @@ export const MovementView: React.FC<{ tab: 'upcoming' | 'cycles' | 'past' }> = (
                 value={to}
                 min={from}
                 max={defaultDay}
-                onChange={(e) =>
-                  e.target.value && updateQuery(activePath, { from, to: e.target.value, fromSeg: tab === 'past' ? pair?.from : undefined, toSeg: tab === 'past' ? pair?.to : undefined })
-                }
+                onChange={(e) => e.target.value && updateQuery(['movement', 'cycles'], { from, to: e.target.value })}
                 className={INPUT}
               />
             </div>
@@ -151,33 +137,13 @@ export const MovementView: React.FC<{ tab: 'upcoming' | 'cycles' | 'past' }> = (
             <Repeat className="size-4" />
             <span>Cycles</span>
           </a>
-          <a
-            href={href(['movement', 'past'], { from: query.from, to: query.to, fromSeg: query.fromSeg, toSeg: query.toSeg })}
-            role="tab"
-            aria-selected={tab === 'past'}
-            className={`inline-flex items-center gap-2 px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
-              tab === 'past' ? 'border-purple-500 text-slate-100' : 'border-transparent text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <GitCompareArrows className="size-4" />
-            <span>Flows &amp; history</span>
-          </a>
         </div>
       </div>
 
       {tab === 'upcoming' ? (
         <UpcomingSection day={day} segments={segments} />
-      ) : tab === 'cycles' ? (
-        <BouncingSection key={`cycles-${from}|${to}`} from={from} to={to} segments={segments} />
       ) : (
-        <PastSection
-          from={from}
-          to={to}
-          segments={segments}
-          pair={pair}
-          onPickPair={(f, t) => updateQuery(['movement', 'past'], { from: query.from, to: query.to, fromSeg: f, toSeg: t })}
-          onClearPair={() => updateQuery(['movement', 'past'], { from: query.from, to: query.to })}
-        />
+        <BouncingSection key={`cycles-${from}|${to}`} from={from} to={to} segments={segments} />
       )}
     </div>
   )
@@ -371,290 +337,6 @@ const pathOf = (events: AssignmentChange[], current: number, from: string, to: s
     spans: spans.filter((span) => span.width > 0),
     ticks: events.filter((e) => e.type === 'Proposed' || e.type === 'Restarted' || e.type === 'Cancelled').map((e) => ({ left: share(e.day), type: e.type, day: e.day })),
   }
-}
-
-const PastSection: React.FC<{
-  from: string
-  to: string
-  segments: AuctionSegment[]
-  pair: { from: number; to: number } | null
-  onPickPair: (fromSegment: number, toSegment: number) => void
-  onClearPair: () => void
-}> = ({ from, to, segments, pair, onPickPair, onClearPair }) => {
-  const [transitions, setTransitions] = useState<SegmentTransition[]>([])
-  const [flowsLoading, setFlowsLoading] = useState(false)
-  const [flowsError, setFlowsError] = useState<string | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    Promise.resolve()
-      .then(() => {
-        if (!cancelled) {
-          setFlowsLoading(true)
-          setFlowsError(null)
-        }
-        return api.listSegmentTransitions({ from, to })
-      })
-      .then((res) => !cancelled && setTransitions(res))
-      .catch((err) => !cancelled && setFlowsError(errorMessage(err)))
-      .finally(() => !cancelled && setFlowsLoading(false))
-
-    return () => {
-      cancelled = true
-    }
-  }, [from, to])
-
-  const chart = useMemo(() => {
-    const ids = [...new Set(transitions.flatMap((row) => [row.fromSegmentId, row.toSegmentId]))].sort((a, b) => a - b)
-    const names = ids.map((id) => segmentName(id, segments))
-    const z = ids.map((fromId) => ids.map((toId) => transitions.find((row) => row.fromSegmentId === fromId && row.toSegmentId === toId)?.moves ?? null))
-    return {
-      ids,
-      data: [
-        {
-          type: 'heatmap',
-          x: names,
-          y: names,
-          z,
-          xgap: 3,
-          ygap: 3,
-          hoverongaps: false,
-          colorscale: [
-            [0, '#0c4a6e'],
-            [0.5, '#0284c7'],
-            [1, '#7dd3fc'],
-          ],
-          colorbar: { thickness: 10, outlinewidth: 0, tickfont: { size: 10 } },
-          hovertemplate: '%{y} → %{x}<br>%{z} moves<extra></extra>',
-        },
-      ],
-      layout: {
-        margin: { l: 60, r: 16, t: 16, b: 60 },
-        xaxis: { title: { text: 'moved into', font: { size: 11 }, standoff: 10 }, tickangle: -35, automargin: true, showgrid: false },
-        yaxis: { title: { text: 'moved out of', font: { size: 11 }, standoff: 14 }, autorange: 'reversed', automargin: true, showgrid: false },
-      },
-    }
-  }, [transitions, segments])
-
-  const maxMoves = Math.max(...transitions.map((row) => row.moves), 1)
-  const total = transitions.reduce((sum, row) => sum + row.moves, 0)
-
-  return (
-    <div className="flex flex-col gap-8">
-      {/* Flows heatmap & busiest routes */}
-      <section className="flex flex-col gap-4" aria-label="Flows between segments">
-        {flowsError && <ErrorBox message={flowsError} />}
-
-        {!flowsError && transitions.length === 0 && !flowsLoading && (
-          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-10 text-center text-sm text-slate-500">
-            No offer moved between segments in this period.
-          </div>
-        )}
-
-        {transitions.length > 0 && (
-          <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
-            <div className="xl:col-span-3 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
-              <h2 className="text-sm font-semibold text-slate-200">Moves between segments</h2>
-              <p className="text-[11px] text-slate-500 mb-2">
-                {total} moves between {from} and {to}. Bright cells on both sides of the diagonal are pairs offers cycle between. Click a cell to list its moves below.
-              </p>
-              <div className="overflow-x-auto">
-                <div className="min-w-[520px]">
-                  <PlotlyChart
-                    data={chart.data}
-                    layout={chart.layout}
-                    className="w-full h-[460px]"
-                    onPointClick={(point) => {
-                      const [toIndex, fromIndex] = point.pointIndex ?? []
-                      if (point.z && chart.ids[fromIndex] !== undefined && chart.ids[toIndex] !== undefined) {
-                        onPickPair(chart.ids[fromIndex], chart.ids[toIndex])
-                      }
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-
-            <div className="xl:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-4 shadow-xl">
-              <h2 className="text-sm font-semibold text-slate-200">Busiest routes</h2>
-              <p className="text-[11px] text-slate-500 mb-3">Mean distance to the old and to the new segment on the day of the move.</p>
-              <ul className="flex flex-col gap-2 max-h-[460px] overflow-y-auto pr-1 [scrollbar-color:#334155_transparent] [scrollbar-width:thin]">
-                {transitions.slice(0, 25).map((row) => {
-                  const active = pair?.from === row.fromSegmentId && pair?.to === row.toSegmentId
-                  return (
-                    <li key={`${row.fromSegmentId}-${row.toSegmentId}`}>
-                      <button
-                        onClick={() => (active ? onClearPair() : onPickPair(row.fromSegmentId, row.toSegmentId))}
-                        className={`w-full text-left rounded-lg border px-3 py-2 transition-colors ${
-                          active ? 'border-purple-500/60 bg-purple-600/10' : 'border-slate-800 bg-slate-950/50 hover:border-slate-700'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="flex items-center gap-1.5 min-w-0">
-                            <SegmentChip id={row.fromSegmentId} segments={segments} />
-                            <ArrowRight className="size-3.5 text-slate-600 shrink-0" />
-                            <SegmentChip id={row.toSegmentId} segments={segments} />
-                          </span>
-                          <span className="font-mono font-semibold text-slate-100 shrink-0">{row.moves}</span>
-                        </div>
-                        <div className="h-1 mt-2 rounded-full bg-slate-800 overflow-hidden">
-                          <div className="h-full rounded-full bg-slate-400/70" style={{ width: `${(row.moves / maxMoves) * 100}%` }} />
-                        </div>
-                        <div className="text-[11px] text-slate-500 font-mono mt-1">
-                          {row.meanFromDistance.toFixed(3)} → {row.meanToDistance.toFixed(3)}
-                        </div>
-                      </button>
-                    </li>
-                  )
-                })}
-              </ul>
-            </div>
-          </div>
-        )}
-      </section>
-
-      {/* Pair moves / event history inline */}
-      <HistorySection key={`${from}|${to}|${pair?.from}|${pair?.to}`} from={from} to={to} segments={segments} pair={pair} onClearPair={onClearPair} />
-    </div>
-  )
-}
-
-const HistorySection: React.FC<{
-  from: string
-  to: string
-  segments: AuctionSegment[]
-  pair: { from: number; to: number } | null
-  onClearPair: () => void
-}> = ({ from, to, segments, pair, onClearPair }) => {
-  const [rows, setRows] = useState<AssignmentChange[]>([])
-  const [totalCount, setTotalCount] = useState<number>()
-  const [totalPages, setTotalPages] = useState<number>()
-  const [type, setType] = useState<AssignmentChangeType | ''>('')
-  const [search, setSearch] = useState('')
-  const [query, setQuery] = useState('')
-  const [page, setPage] = useState(0)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [reload, setReload] = useState(0)
-
-  useEffect(() => {
-    let cancelled = false
-    Promise.resolve()
-      .then(() => {
-        if (!cancelled) {
-          setLoading(true)
-          setError(null)
-        }
-        return api.listAssignmentChanges({
-          type: pair && !type ? ['Switched', 'Promoted'] : type || undefined,
-          fromSegment: pair?.from,
-          toSegment: pair?.to,
-          dayFrom: from,
-          dayTo: to,
-          search: query || undefined,
-          page,
-          'per-page': PER_PAGE,
-        })
-      })
-      .then((res) => {
-        if (cancelled) return
-        setRows(res.changes)
-        setTotalCount(res.totalCount)
-        setTotalPages(res.totalPages)
-      })
-      .catch((err) => !cancelled && setError(errorMessage(err)))
-      .finally(() => !cancelled && setLoading(false))
-
-    return () => {
-      cancelled = true
-    }
-  }, [from, to, pair, type, query, page, reload])
-
-  return (
-    <section className="flex flex-col gap-4" aria-label="Recorded segment events">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-base font-semibold text-slate-100">{pair ? 'Moves on selected route' : 'Recorded events'}</h2>
-          <p className="text-xs text-slate-400">
-            {pair ? 'Confirmed switches for the picked segment pair.' : 'Pick a cell or route above to filter by pair, or search all events in this period.'}
-          </p>
-        </div>
-      </div>
-
-      <Toolbar
-        search={search}
-        placeholder="Product name or offer ID…"
-        onSearch={setSearch}
-        onSubmit={() => {
-          setPage(0)
-          setQuery(search.trim())
-        }}
-        loading={loading}
-        onRefresh={() => setReload((n) => n + 1)}
-      >
-        {pair && (
-          <span className="inline-flex items-center gap-1.5 pl-2 pr-1 py-1 rounded-lg border border-purple-500/40 bg-purple-600/10 text-xs">
-            <SegmentChip id={pair.from} segments={segments} />
-            <ArrowRight className="size-3 text-slate-500" />
-            <SegmentChip id={pair.to} segments={segments} />
-            <button onClick={onClearPair} aria-label="Clear segment pair" className="p-0.5 rounded text-slate-400 hover:text-slate-100 hover:bg-slate-800">
-              <X className="size-3.5" />
-            </button>
-          </span>
-        )}
-        <select value={type} onChange={(e) => (setType(e.target.value as AssignmentChangeType | ''), setPage(0))} aria-label="Event type" className={INPUT}>
-          <option value="">{pair ? 'Moves only' : 'All events'}</option>
-          {(Object.keys(CHANGE_TYPES) as AssignmentChangeType[]).map((name) => (
-            <option key={name} value={name}>
-              {CHANGE_TYPES[name].label}
-            </option>
-          ))}
-        </select>
-        <span className="text-xs px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-mono">{totalCount ?? '…'} events</span>
-      </Toolbar>
-
-      {error && <ErrorBox message={error} />}
-
-      <TableCard page={page} totalPages={totalPages} loading={loading} onPage={setPage}>
-        <thead className="bg-slate-950/80 text-slate-400 font-semibold uppercase tracking-wider">
-          <tr>
-            <th className="px-4 py-3">Day</th>
-            <th className="px-4 py-3">Event</th>
-            <th className="px-4 py-3">Offer</th>
-            <th className="px-4 py-3">From</th>
-            <th className="px-4 py-3">To</th>
-            <th className="px-4 py-3 whitespace-nowrap">Distance old → new</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-800/80 bg-slate-900/40">
-          {rows.map((row) => (
-            <tr
-              key={row.id}
-              onClick={() => navigate(href(['offers', row.offerId]))}
-              className="hover:bg-slate-800/50 transition-colors cursor-pointer"
-            >
-              <td className="px-4 py-3 font-mono text-slate-400 whitespace-nowrap">{row.day}</td>
-              <td className="px-4 py-3">
-                <span className={`px-1.5 py-0.5 rounded border text-[11px] font-medium ${CHANGE_TYPES[row.type].className}`} title={CHANGE_TYPES[row.type].hint}>
-                  {CHANGE_TYPES[row.type].label}
-                </span>
-              </td>
-              <OfferCell productName={row.productName} offerId={row.offerId} />
-              <td className="px-4 py-3">{row.fromSegment ? <SegmentChip id={row.fromSegment.id} segments={segments} /> : <span className="text-slate-600">—</span>}</td>
-              <td className="px-4 py-3">
-                <SegmentChip id={row.toSegment.id} segments={segments} />
-              </td>
-              <td className="px-4 py-3 font-mono text-slate-300 whitespace-nowrap">
-                {row.fromDistance !== null ? row.fromDistance.toFixed(3) : '—'} <span className="text-slate-600">→</span> {row.toDistance.toFixed(3)}
-              </td>
-            </tr>
-          ))}
-          {rows.length === 0 && loading && <EmptyRow columns={6}>Loading…</EmptyRow>}
-          {rows.length === 0 && !loading && <EmptyRow columns={6}>No events match in this period.</EmptyRow>}
-        </tbody>
-      </TableCard>
-    </section>
-  )
 }
 
 const BouncingSection: React.FC<{ from: string; to: string; segments: AuctionSegment[] }> = ({ from, to, segments }) => {

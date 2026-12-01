@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Cloud, Cpu, Database, HardDrive, MemoryStick, Server, ShieldAlert } from 'lucide-react'
 import { PlotlyChart } from './PlotlyChart'
+import { SystemHeader } from './SystemHeader'
 import { benchConfigs, smallBenchConfigs, type BenchConfig, type BenchPhase } from '../data/capacityBench'
 
 const PHASE_LABELS: Record<string, string> = {
@@ -147,8 +148,10 @@ export const CapacityReport: React.FC = () => {
 
   return (
     <div className="space-y-6">
+      <SystemHeader tab="capacity" />
+
       <header>
-        <h1 className="text-2xl font-bold text-slate-100">Clustering capacity</h1>
+        <h2 className="text-lg font-bold text-slate-100">Clustering capacity</h2>
         <p className="text-sm text-slate-400 mt-1 max-w-3xl">
           How much OpenSearch and PHP the clustering pipeline needs at production scale: 100k products, 100k own offers a day,
           ~7 competitors per product, 30 days retained. Synthetic data on an isolated OpenSearch node, the real Symfony
