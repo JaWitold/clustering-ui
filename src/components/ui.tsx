@@ -139,3 +139,53 @@ export const ErrorBox: React.FC<{ message: string }> = ({ message }) => (
     <span>{message}</span>
   </div>
 )
+
+type ButtonVariant = 'default' | 'secondary' | 'outline' | 'ghost'
+
+const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
+  default: 'bg-primary text-primary-foreground hover:bg-purple-500 shadow-sm focus-visible:ring-2 focus-visible:ring-purple-400/70',
+  secondary: 'bg-muted text-foreground hover:bg-slate-700/80',
+  outline: 'border border-border bg-transparent text-foreground hover:bg-muted/60',
+  ghost: 'text-muted-foreground hover:text-foreground hover:bg-muted/50',
+}
+
+/** Domain-free button/link primitive for primary and supporting actions. */
+export const Button: React.FC<{
+  href?: string
+  type?: 'button' | 'submit'
+  onClick?: () => void
+  disabled?: boolean
+  variant?: ButtonVariant
+  className?: string
+  children: React.ReactNode
+}> = ({ href, type = 'button', onClick, disabled, variant = 'default', className = '', children }) => {
+  const cls = `inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors focus:outline-none disabled:opacity-50 disabled:pointer-events-none ${BUTTON_VARIANTS[variant]} ${className}`
+  if (href) {
+    return (
+      <a href={href} className={cls}>
+        {children}
+      </a>
+    )
+  }
+  return (
+    <button type={type} onClick={onClick} disabled={disabled} className={cls}>
+      {children}
+    </button>
+  )
+}
+
+type BadgeVariant = 'neutral' | 'accent' | 'warning' | 'destructive'
+
+const BADGE_VARIANTS: Record<BadgeVariant, string> = {
+  neutral: 'border-border bg-muted/60 text-muted-foreground',
+  accent: 'border-purple-500/35 bg-purple-500/10 text-purple-200',
+  warning: 'border-amber-500/35 bg-amber-500/10 text-amber-200',
+  destructive: 'border-rose-500/35 bg-rose-500/10 text-rose-200',
+}
+
+/** Domain-free subtle status pill backed by semantic color roles. */
+export const Badge: React.FC<{ variant?: BadgeVariant; className?: string; children: React.ReactNode }> = ({ variant = 'neutral', className = '', children }) => (
+  <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${BADGE_VARIANTS[variant]} ${className}`}>
+    {children}
+  </span>
+)

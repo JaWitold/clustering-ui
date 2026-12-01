@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { ArrowRight, RefreshCw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, RefreshCw } from 'lucide-react'
 import type { AssignmentChange, AuctionDynamics, AuctionSegment, ClusterAssignment, ClusterMembership } from '../types/clustering'
 import { ApiError, api } from '../api/client'
 import { programsApi, type Trace } from '../api/strategyPrograms'
@@ -8,14 +8,14 @@ import { addDays, errorMessage, yesterday } from '../utils/drift'
 import { money } from '../utils/featureFormat'
 import { OfferOutlook, TRAIL_DAYS } from './OfferOutlook'
 import { Verdict } from './ProgramOutline'
-import { ErrorBox, SegmentChip } from './ui'
+import { Badge, Button, ErrorBox, SegmentChip } from './ui'
 
 type Decision = { trace: Trace } | { none: string }
 
-const CARD = 'bg-slate-900 border border-slate-800 rounded-xl p-5'
-const LABEL = 'text-[11px] uppercase tracking-wider text-slate-500'
+const CARD = 'bg-card border border-border rounded-xl p-5'
+const LABEL = 'text-[11px] uppercase tracking-wider text-muted-foreground'
 
-/** One offer: which segment it is in, whether it is about to move, and what price decision it gets and why. */
+/** One offer: price decision focal point, segment & drift state, restrained 30-day outlook, and historical sales baseline. */
 export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
   const [assignment, setAssignment] = useState<ClusterAssignment | null | undefined>()
   const [membership, setMembership] = useState<ClusterMembership | null>(null)
@@ -77,7 +77,7 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
   if (error) return <ErrorBox message={error} />
   if (assignment === undefined) {
     return (
-      <div className="flex items-center justify-center gap-2 py-24 text-sm text-slate-400">
+      <div className="flex items-center justify-center gap-2 py-24 text-sm text-muted-foreground">
         <RefreshCw className="w-4 h-4 animate-spin" />
         <span>Loading the offer…</span>
       </div>
@@ -86,8 +86,8 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
   if (assignment === null) {
     return (
       <div className="py-24 text-center">
-        <h1 className="text-lg font-semibold text-slate-100">No offer “{offerId}” in the live grouping</h1>
-        <p className="text-sm text-slate-400 mt-2">Check the id, or search by product name in the box above (press /).</p>
+        <h1 className="text-lg font-semibold text-foreground">No offer “{offerId}” in the live grouping</h1>
+        <p className="text-sm text-muted-foreground mt-2">Check the id, or search by product name in the box above (press /).</p>
       </div>
     )
   }
@@ -98,120 +98,139 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
   return (
     <div className="space-y-6">
       <header>
-        <h1 className="text-xl font-bold text-slate-100">{assignment.productName ?? 'Unnamed product'}</h1>
-        <p className="text-xs font-mono text-slate-500 mt-1 break-all">
+        <a href={href(['segments', assignment.segment.id])} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground mb-2">
+          <ArrowLeft className="w-3.5 h-3.5" />
+          <span>Back to segment</span>
+        </a>
+        <h1 className="text-xl font-bold text-foreground">{assignment.productName ?? 'Unnamed product'}</h1>
+        <p className="text-xs font-mono text-muted-foreground mt-1 break-all">
           offer {assignment.offerId} · product {assignment.productId}
         </p>
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <section className={CARD} aria-label="Segment">
-          <div className={LABEL}>Segment</div>
-          <a href={href(['segments', assignment.segment.id])} className="inline-flex mt-2 text-base font-semibold hover:underline [&>span]:text-base [&>span]:max-w-none">
-            <SegmentChip id={assignment.segment.id} segments={segments} />
-          </a>
-
-          <dl className="mt-4 space-y-2 text-sm">
-            <div className="flex flex-wrap items-center gap-2">
-              <dt className="text-slate-500 w-20 shrink-0">State</dt>
-              {assignment.marking === 'Pending' && assignment.candidateSegment ? (
-                <dd className="flex flex-wrap items-center gap-2">
-                  <span className="px-2 py-0.5 rounded border text-xs font-medium bg-amber-950/60 text-amber-200 border-amber-800">Switch pending</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
-                  <SegmentChip id={assignment.candidateSegment.id} segments={segments} />
-                  {assignment.candidateSince && <span className="text-xs text-slate-500">nearest since {assignment.candidateSince}</span>}
-                </dd>
-              ) : (
-                <dd className="text-slate-300">Stable</dd>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <dt className="text-slate-500 w-20 shrink-0">Forecast</dt>
-              {trail === null ? (
-                <dd className="text-slate-500">Loading…</dd>
-              ) : !latest ? (
-                <dd className="text-slate-500">No forecast recorded for the last {TRAIL_DAYS} days.</dd>
-              ) : latest.daysToSwitch !== null && latest.predictedSegment !== null ? (
-                <dd className="flex flex-wrap items-center gap-2">
-                  <ArrowRight className="w-3.5 h-3.5 text-slate-500" />
-                  <SegmentChip id={latest.predictedSegment} segments={segments} />
-                  <span className="px-2 py-0.5 rounded border text-xs font-medium bg-amber-950/60 text-amber-200 border-amber-800">
-                    in ~{latest.daysToSwitch} {latest.daysToSwitch === 1 ? 'day' : 'days'}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Primary focal element: current price decision & single primary CTA */}
+        <section className="lg:col-span-7 bg-card border border-slate-700/80 rounded-xl p-5 flex flex-col justify-between gap-4 shadow-sm" aria-label="Price decision">
+          <div>
+            <div className={`${LABEL} mb-2`}>Price decision now</div>
+            {decision === null ? (
+              <p className="text-sm text-muted-foreground">Loading…</p>
+            ) : 'trace' in decision ? (
+              <>
+                <div className="[&>div]:border-0 [&>div]:p-0 [&>div]:bg-transparent [&_span:first-child]:text-lg sm:[&_span:first-child]:text-xl">
+                  <Verdict trace={decision.trace} compact />
+                </div>
+                <p className="text-xs text-muted-foreground mt-3">
+                  our price <span className="text-foreground font-mono">{money(decision.trace.offer.priceInCents)}</span> · cheapest rival{' '}
+                  <span className="text-foreground font-mono">
+                    {decision.trace.offer.cheapestCompetitorInCents === null ? 'none' : money(decision.trace.offer.cheapestCompetitorInCents)}
                   </span>
-                </dd>
-              ) : (
-                <dd className="text-slate-300">Stays in this segment at its current pace.</dd>
-              )}
+                </p>
+              </>
+            ) : decision.none === 'default' ? (
+              <>
+                <p className="text-lg font-semibold text-foreground">Global default applies</p>
+                <p className="text-sm text-muted-foreground mt-1">No pricing program is assigned to this segment.</p>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">{decision.none}</p>
+            )}
+          </div>
+
+          {decision !== null && (
+            <div className="pt-2 border-t border-border/70 flex flex-wrap items-center justify-between gap-3">
+              {program ? (
+                <Button href={href(['pricing', program.id], { offer: offerId })} variant="default">
+                  <span>Inspect rules in “{program.name}”</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              ) : 'none' in decision && decision.none === 'default' ? (
+                <Button href={href(['segments', assignment.segment.id])} variant="secondary">
+                  <span>Open segment to assign a rule</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Button>
+              ) : null}
             </div>
-          </dl>
-          <p className="text-[11px] text-slate-500 mt-4">
-            As of {assignment.day}
-            {assignment.distance !== null && <> · distance to segment centre {assignment.distance.toFixed(3)}</>}
-          </p>
+          )}
         </section>
 
-        <section className={CARD} aria-label="Price decision">
-          <div className={`${LABEL} mb-2`}>Price decision now</div>
-          {decision === null ? (
-            <p className="text-sm text-slate-500">Loading…</p>
-          ) : 'trace' in decision ? (
-            <>
-              <div className="[&>div]:border-0 [&>div]:p-0 [&>div]:bg-transparent">
-                <Verdict trace={decision.trace} compact />
+        {/* Secondary supporting card: Segment & drift state */}
+        <section className={`${CARD} lg:col-span-5 flex flex-col justify-between gap-3`} aria-label="Segment">
+          <div>
+            <div className={LABEL}>Segment</div>
+            <a href={href(['segments', assignment.segment.id])} className="inline-flex mt-2 text-base font-semibold hover:underline [&>span]:text-base [&>span]:max-w-none">
+              <SegmentChip id={assignment.segment.id} segments={segments} />
+            </a>
+
+            <dl className="mt-4 space-y-2 text-xs sm:text-sm">
+              <div className="flex flex-wrap items-center gap-2">
+                <dt className="text-muted-foreground w-20 shrink-0">State</dt>
+                {assignment.marking === 'Pending' && assignment.candidateSegment ? (
+                  <dd className="flex flex-wrap items-center gap-2">
+                    <Badge variant="warning">Switch pending</Badge>
+                    <ArrowRight className="w-3.5 h-3.5 text-muted-foreground" />
+                    <SegmentChip id={assignment.candidateSegment.id} segments={segments} />
+                    {assignment.candidateSince && <span className="text-xs text-muted-foreground">since {assignment.candidateSince}</span>}
+                  </dd>
+                ) : (
+                  <dd className="text-foreground">Stable</dd>
+                )}
               </div>
-              <p className="text-xs text-slate-400 mt-3">
-                our price <span className="text-slate-200">{money(decision.trace.offer.priceInCents)}</span> · cheapest rival{' '}
-                <span className="text-slate-200">
-                  {decision.trace.offer.cheapestCompetitorInCents === null ? 'none' : money(decision.trace.offer.cheapestCompetitorInCents)}
-                </span>
-              </p>
-              {program && (
-                <a href={href(['pricing', program.id], { offer: offerId })} className="inline-flex items-center gap-1 mt-4 text-sm text-purple-300 hover:text-purple-200 hover:underline">
-                  See the rules of “{program.name}” <ArrowRight className="w-3.5 h-3.5" />
-                </a>
-              )}
-            </>
-          ) : decision.none === 'default' ? (
-            <>
-              <p className="text-base font-semibold text-slate-100">Global default applies</p>
-              <p className="text-sm text-slate-400 mt-1">No program is assigned to this segment.</p>
-              <a href={href(['segments', assignment.segment.id])} className="inline-flex items-center gap-1 mt-4 text-sm text-purple-300 hover:text-purple-200 hover:underline">
-                Open the segment to assign one <ArrowRight className="w-3.5 h-3.5" />
-              </a>
-            </>
-          ) : (
-            <p className="text-sm text-slate-400">{decision.none}</p>
-          )}
+              <div className="flex flex-wrap items-center gap-2">
+                <dt className="text-muted-foreground w-20 shrink-0">Forecast</dt>
+                {trail === null ? (
+                  <dd className="text-muted-foreground">Loading…</dd>
+                ) : !latest ? (
+                  <dd className="text-muted-foreground">No forecast recorded for the last {TRAIL_DAYS} days.</dd>
+                ) : latest.daysToSwitch !== null && latest.predictedSegment !== null ? (
+                  <dd className="flex flex-wrap items-center gap-2">
+                    <ArrowRight className="w-3.5 h-3.5 text-muted-foreground" />
+                    <SegmentChip id={latest.predictedSegment} segments={segments} />
+                    <Badge variant="warning">
+                      in ~{latest.daysToSwitch} {latest.daysToSwitch === 1 ? 'day' : 'days'}
+                    </Badge>
+                  </dd>
+                ) : (
+                  <dd className="text-foreground">Stays in this segment at current pace.</dd>
+                )}
+              </div>
+            </dl>
+          </div>
+
+          <p className="text-[11px] text-muted-foreground pt-2 border-t border-border/70">
+            As of {assignment.day}
+            {assignment.distance !== null && <> · distance to centre {assignment.distance.toFixed(3)}</>}
+          </p>
         </section>
       </div>
 
       {trail !== null && (
         <section aria-label="Outlook and history">
-          <h2 className="text-sm font-semibold text-slate-300 mb-3">Outlook and history, last {TRAIL_DAYS} days</h2>
+          <h2 className="text-sm font-semibold text-foreground mb-3">Outlook and history, last {TRAIL_DAYS} days</h2>
           <OfferOutlook trail={trail} changes={changes} segments={segments} currentSegmentId={assignment.segment.id} asOfDay={assignment.day} />
         </section>
       )}
 
-      <section className="bg-slate-900/60 border border-slate-800/80 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3" aria-label="Sales">
-        <div className={LABEL}>Sales in the 14 days before grouping</div>
+      <footer className="border-t border-border/80 pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-muted-foreground" aria-label="Sales">
+        <span>Sales in 14 days before grouping</span>
         {membership ? (
-          <dl className="flex flex-wrap items-center gap-x-6 gap-y-1.5 text-xs">
+          <dl className="flex flex-wrap items-center gap-x-5 gap-y-1">
             <Figure label="Units" value={membership.unitsSold.toLocaleString('en-US')} />
             <Figure label="Revenue" value={money(membership.revenue)} />
             <Figure label="Profit" value={money(membership.profit)} bad={membership.profit < 0} />
             <Figure label="Price changes" value={`${membership.priceChanges} (${membership.paidPriceChanges} paid)`} />
           </dl>
         ) : (
-          <p className="text-xs text-slate-500">No sales figures recorded for this offer.</p>
+          <span>No sales figures recorded for this offer.</span>
         )}
-      </section>
+      </footer>
     </div>
   )
 }
 
 const Figure: React.FC<{ label: string; value: string; bad?: boolean }> = ({ label, value, bad }) => (
   <div className="flex items-baseline gap-1.5">
-    <dt className="text-slate-500">{label}</dt>
-    <dd className={`text-sm font-semibold font-mono ${bad ? 'text-rose-300' : 'text-slate-200'}`}>{value}</dd>
+    <dt className="text-muted-foreground">{label}</dt>
+    <dd className={`font-semibold font-mono ${bad ? 'text-destructive' : 'text-foreground'}`}>{value}</dd>
   </div>
 )
