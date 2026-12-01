@@ -19,6 +19,7 @@ interface MembershipTrendsProps {
 
 export const MembershipTrends: React.FC<MembershipTrendsProps> = ({ clusterId, segments }) => {
   const [metric, setMetric] = useState<TrendMetric>('profit')
+  const [mode, setMode] = useState<'lines' | 'stacked'>('lines')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [daily, setDaily] = useState<SegmentDailyMembershipTotals[]>([])
@@ -89,16 +90,30 @@ export const MembershipTrends: React.FC<MembershipTrendsProps> = ({ clusterId, s
               </>
             )}
           </div>
-          <div className="flex flex-wrap gap-1 text-xs">
-            {TREND_METRICS.map((m) => (
-              <button
-                key={m.key}
-                onClick={() => setMetric(m.key)}
-                className={`px-3 py-1.5 rounded-md border ${metric === m.key ? 'bg-purple-600/20 border-purple-500/50 text-purple-200' : 'border-slate-700 text-slate-400 hover:text-slate-200'}`}
-              >
-                {m.label}
-              </button>
-            ))}
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap gap-1 text-xs">
+              {TREND_METRICS.map((m) => (
+                <button
+                  key={m.key}
+                  onClick={() => setMetric(m.key)}
+                  className={`px-3 py-1.5 rounded-md border ${metric === m.key ? 'bg-purple-600/20 border-purple-500/50 text-purple-200' : 'border-slate-700 text-slate-400 hover:text-slate-200'}`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+            <div className="flex rounded-lg bg-slate-800 p-0.5 text-xs" role="group" aria-label="Chart style">
+              {(['lines', 'stacked'] as const).map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setMode(m)}
+                  aria-pressed={mode === m}
+                  className={`px-2.5 py-1 rounded-md capitalize ${mode === m ? 'bg-slate-950 text-purple-300' : 'text-slate-400 hover:text-slate-200'}`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
         <div className="flex flex-wrap items-end gap-2 text-xs">
@@ -169,10 +184,11 @@ export const MembershipTrends: React.FC<MembershipTrendsProps> = ({ clusterId, s
             </span>
           </div>
           <div className="rounded-xl border border-slate-800 overflow-hidden">
-            <PlotlyChart data={lines.data} layout={lines.layout} config={CHART_CONFIG} className="w-full h-[380px]" />
-          </div>
-          <div className="rounded-xl border border-slate-800 overflow-hidden">
-            <PlotlyChart data={stacked.data} layout={stacked.layout} config={CHART_CONFIG} className="w-full h-[380px]" />
+            {mode === 'lines' ? (
+              <PlotlyChart data={lines.data} layout={lines.layout} config={CHART_CONFIG} className="w-full h-[380px]" />
+            ) : (
+              <PlotlyChart data={stacked.data} layout={stacked.layout} config={CHART_CONFIG} className="w-full h-[380px]" />
+            )}
           </div>
         </>
       )}

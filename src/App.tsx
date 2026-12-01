@@ -5,7 +5,8 @@ import { ClustersViz } from './components/ClustersViz'
 import { PipelineRunner } from './components/PipelineRunner'
 import { RunsMonitor } from './components/RunsMonitor'
 import { OfferPage } from './components/OfferPage'
-import { SegmentsBoard } from './components/SegmentsBoard'
+import { SegmentsView } from './components/SegmentsView'
+import { SegmentPage } from './components/SegmentPage'
 import { DriftView } from './components/DriftView'
 import { CapacityReport } from './components/CapacityReport'
 import { StrategyPrograms } from './components/StrategyPrograms'
@@ -52,7 +53,8 @@ export const App: React.FC = () => {
         </div>
       )
     }
-    return <SegmentsBoard onOpenDrift={() => navigate(href(['movement']))} onOpenOfferAssignments={openOffer} />
+    if (place === 'segments' && id && /^\d+$/.test(id)) return <SegmentPage key={id} segmentId={Number(id)} />
+    return <SegmentsView />
   }
 
   return (
