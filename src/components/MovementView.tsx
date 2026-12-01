@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, History, Radar, Repeat, TrendingDown, TrendingUp, X } from 'lucide-react'
+import { ArrowRight, GitCompareArrows, Radar, Repeat, TrendingDown, TrendingUp, X } from 'lucide-react'
 import type { AssignmentChange, AssignmentChangeType, AssignmentDrift, AuctionDynamics, AuctionSegment, SegmentTransition } from '../types/clustering'
 import { api } from '../api/client'
 import { href, navigate, useRoute } from '../router'
@@ -17,8 +17,8 @@ const FORECAST_SORTS = [
   { value: 'productName', label: 'Product name A–Z' },
 ]
 
-/** Segment movement: upcoming switch forecast, recent flows between segments, and bouncing offers. */
-export const MovementView: React.FC<{ tab: 'upcoming' | 'past' }> = ({ tab }) => {
+/** Segment movement: upcoming switch forecast, cycle tracking, and recent segment flows & event history. */
+export const MovementView: React.FC<{ tab: 'upcoming' | 'cycles' | 'past' }> = ({ tab }) => {
   const { query } = useRoute()
   const [segments, setSegments] = useState<AuctionSegment[]>([])
 
@@ -38,14 +38,16 @@ export const MovementView: React.FC<{ tab: 'upcoming' | 'past' }> = ({ tab }) =>
     navigate(href(nextPath, nextQuery), replace)
   }
 
+  const activePath = tab === 'cycles' ? ['movement', 'cycles'] : ['movement', 'past']
+
   const setPreset = (days: number) => {
     const end = yesterday()
     const start = addDays(end, -(days - 1))
-    updateQuery(['movement', 'past'], {
+    updateQuery(activePath, {
       from: start,
       to: end,
-      fromSeg: pair?.from,
-      toSeg: pair?.to,
+      fromSeg: tab === 'past' ? pair?.from : undefined,
+      toSeg: tab === 'past' ? pair?.to : undefined,
     })
   }
 
@@ -56,9 +58,12 @@ export const MovementView: React.FC<{ tab: 'upcoming' | 'past' }> = ({ tab }) =>
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col gap-5">
         <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4">
           <div>
-            <h1 className="text-xl font-bold text-slate-100">Movement</h1>
+            <h1 className="text-xl font-bold text-slate-100 flex items-center gap-2">
+              <TrendingUp className="size-5 text-purple-400" />
+              <span>Movement</span>
+            </h1>
             <p className="text-xs text-slate-400 mt-1 max-w-2xl">
-              Which offers are about to switch segments, which routes carry the most traffic, and which offers keep bouncing back. Click any row for the full offer page.
+              Which offers are about to switch segments, which keep cycling back and forth, and which routes carry the most traffic. Click any row for the full offer page.
             </p>
           </div>
 
@@ -103,7 +108,7 @@ export const MovementView: React.FC<{ tab: 'upcoming' | 'past' }> = ({ tab }) =>
                 value={from}
                 max={to}
                 onChange={(e) =>
-                  e.target.value && updateQuery(['movement', 'past'], { from: e.target.value, to, fromSeg: pair?.from, toSeg: pair?.to })
+                  e.target.value && updateQuery(activePath, { from: e.target.value, to, fromSeg: tab === 'past' ? pair?.from : undefined, toSeg: tab === 'past' ? pair?.to : undefined })
                 }
                 className={INPUT}
               />
@@ -115,7 +120,7 @@ export const MovementView: React.FC<{ tab: 'upcoming' | 'past' }> = ({ tab }) =>
                 min={from}
                 max={defaultDay}
                 onChange={(e) =>
-                  e.target.value && updateQuery(['movement', 'past'], { from, to: e.target.value, fromSeg: pair?.from, toSeg: pair?.to })
+                  e.target.value && updateQuery(activePath, { from, to: e.target.value, fromSeg: tab === 'past' ? pair?.from : undefined, toSeg: tab === 'past' ? pair?.to : undefined })
                 }
                 className={INPUT}
               />
@@ -123,7 +128,7 @@ export const MovementView: React.FC<{ tab: 'upcoming' | 'past' }> = ({ tab }) =>
           )}
         </div>
 
-        <div className="flex border-b border-slate-800 gap-2" role="tablist" aria-label="Movement views">
+        <div className="flex flex-wrap border-b border-slate-800 gap-2" role="tablist" aria-label="Movement views">
           <a
             href={href(['movement'])}
             role="tab"
@@ -136,6 +141,17 @@ export const MovementView: React.FC<{ tab: 'upcoming' | 'past' }> = ({ tab }) =>
             <span>Upcoming</span>
           </a>
           <a
+            href={href(['movement', 'cycles'], { from: query.from, to: query.to })}
+            role="tab"
+            aria-selected={tab === 'cycles'}
+            className={`inline-flex items-center gap-2 px-3 py-2 text-sm font-medium border-b-2 transition-colors ${
+              tab === 'cycles' ? 'border-purple-500 text-slate-100' : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            <Repeat className="size-4" />
+            <span>Cycles</span>
+          </a>
+          <a
             href={href(['movement', 'past'], { from: query.from, to: query.to, fromSeg: query.fromSeg, toSeg: query.toSeg })}
             role="tab"
             aria-selected={tab === 'past'}
@@ -143,14 +159,16 @@ export const MovementView: React.FC<{ tab: 'upcoming' | 'past' }> = ({ tab }) =>
               tab === 'past' ? 'border-purple-500 text-slate-100' : 'border-transparent text-slate-400 hover:text-slate-200'
             }`}
           >
-            <History className="size-4" />
-            <span>Past</span>
+            <GitCompareArrows className="size-4" />
+            <span>Flows &amp; history</span>
           </a>
         </div>
       </div>
 
       {tab === 'upcoming' ? (
         <UpcomingSection day={day} segments={segments} />
+      ) : tab === 'cycles' ? (
+        <BouncingSection key={`cycles-${from}|${to}`} from={from} to={to} segments={segments} />
       ) : (
         <PastSection
           from={from}
@@ -497,9 +515,6 @@ const PastSection: React.FC<{
 
       {/* Pair moves / event history inline */}
       <HistorySection key={`${from}|${to}|${pair?.from}|${pair?.to}`} from={from} to={to} segments={segments} pair={pair} onClearPair={onClearPair} />
-
-      {/* Bouncing offers */}
-      <BouncingSection key={`bouncing-${from}|${to}`} from={from} to={to} segments={segments} />
     </div>
   )
 }
@@ -645,6 +660,7 @@ const HistorySection: React.FC<{
 const BouncingSection: React.FC<{ from: string; to: string; segments: AuctionSegment[] }> = ({ from, to, segments }) => {
   const [rows, setRows] = useState<AssignmentDrift[]>([])
   const [events, setEvents] = useState<Record<string, AssignmentChange[]>>({})
+  const [transitions, setTransitions] = useState<SegmentTransition[]>([])
   const [totalCount, setTotalCount] = useState<number>()
   const [totalPages, setTotalPages] = useState<number>()
   const [page, setPage] = useState(0)
@@ -682,27 +698,89 @@ const BouncingSection: React.FC<{ from: string; to: string; segments: AuctionSeg
     }
   }, [from, to, page])
 
+  useEffect(() => {
+    let cancelled = false
+    api
+      .listSegmentTransitions({ from, to })
+      .then((res) => !cancelled && setTransitions(res))
+      .catch(() => !cancelled && setTransitions([]))
+    return () => {
+      cancelled = true
+    }
+  }, [from, to])
+
+  const traffic = useMemo(() => {
+    const pairs = new Map<string, { a: number; b: number; there: number; back: number }>()
+    for (const row of transitions) {
+      const [a, b] = row.fromSegmentId < row.toSegmentId ? [row.fromSegmentId, row.toSegmentId] : [row.toSegmentId, row.fromSegmentId]
+      const entry = pairs.get(`${a}-${b}`) ?? { a, b, there: 0, back: 0 }
+      if (row.fromSegmentId === a) entry.there += row.moves
+      else entry.back += row.moves
+      pairs.set(`${a}-${b}`, entry)
+    }
+    const twoWay = [...pairs.values()]
+      .filter((entry) => entry.there > 0 && entry.back > 0)
+      .sort((x, y) => Math.min(y.there, y.back) - Math.min(x.there, x.back))
+      .slice(0, 8)
+      .reverse()
+    const labels = twoWay.map((entry) => `${segmentName(entry.a, segments)} ⇄ ${segmentName(entry.b, segments)}`)
+    return {
+      count: twoWay.length,
+      data: [
+        { type: 'bar', orientation: 'h', y: labels, x: twoWay.map((entry) => -entry.back), customdata: twoWay.map((entry) => entry.back), name: 'back', marker: { color: '#38bdf8' }, hovertemplate: '%{customdata} moves back<extra></extra>' },
+        { type: 'bar', orientation: 'h', y: labels, x: twoWay.map((entry) => entry.there), name: 'there', marker: { color: '#a78bfa' }, hovertemplate: '%{x} moves there<extra></extra>' },
+      ],
+      layout: {
+        barmode: 'relative',
+        bargap: 0.35,
+        showlegend: false,
+        margin: { l: 200, r: 16, t: 8, b: 36 },
+        xaxis: { tickformat: ',d', zerolinecolor: '#64748b', title: { text: '← moves back · moves there →', font: { size: 10 } } },
+        yaxis: { automargin: true, tickfont: { size: 11 } },
+      },
+    }
+  }, [transitions, segments])
+
   const maxMoves = Math.max(...rows.map((row) => row.moves), 1)
   const legend = [...new Set(rows.flatMap((row) => pathOf(events[row.offerId] ?? [], row.segmentId, from, to).spans.map((span) => span.segment)))]
 
   return (
-    <section className="flex flex-col gap-4" aria-label="Bouncing offers">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-base font-semibold text-slate-100">Bouncing offers</h2>
-          <span className="text-xs text-slate-400 font-mono">{totalCount ?? '…'} offers changed between {from} and {to}</span>
+    <section className="flex flex-col gap-6" aria-label="Cycle tracking">
+      <div className="grid grid-cols-1 xl:grid-cols-5 gap-6">
+        <div className="xl:col-span-2 bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl flex flex-col gap-3">
+          <h2 className="text-sm font-semibold text-slate-200 flex items-center gap-2">
+            <Repeat className="size-4 text-purple-400" />
+            <span>How to read cycle tracking</span>
+          </h2>
+          <p className="text-xs text-slate-400">
+            <span className="font-semibold text-slate-200 font-mono">{totalCount ?? '…'}</span> offers changed between {from} and {to}.
+          </p>
+          <ul className="text-xs text-slate-400 flex flex-col gap-2">
+            <li>
+              <span className="text-slate-200 font-medium">Path</span> shows the segment each offer held day by day. A repeating colour pattern is a{' '}
+              <span className="text-purple-300 font-medium">cycle</span>: the offer moved back into a segment it had left.
+            </li>
+            <li className="flex items-center gap-2">
+              <span className="inline-block w-0.5 h-3 bg-amber-400" /> proposed candidate
+              <span className="inline-block w-0.5 h-3 bg-slate-300 ml-2" /> cancelled
+            </li>
+            <li>Cycling offers appear first, followed by those that moved most. Click any row for the full offer page.</li>
+          </ul>
         </div>
-        <p className="text-xs text-slate-400">
-          Offers that cycled back into a segment they had left come first, followed by those that moved most. Bars show the segment held each day;{' '}
-          <span className="inline-flex items-center gap-1 text-slate-300">
-            <span className="inline-block w-0.5 h-3 bg-amber-400" /> proposed candidate
-          </span>{' '}
-          and{' '}
-          <span className="inline-flex items-center gap-1 text-slate-300">
-            <span className="inline-block w-0.5 h-3 bg-slate-300" /> cancelled
-          </span>
-          .
-        </p>
+
+        <div className="xl:col-span-3 bg-slate-900 border border-slate-800 rounded-2xl p-5 shadow-xl">
+          <h2 className="text-sm font-semibold text-slate-200">Where the cycling happens</h2>
+          <p className="text-[11px] text-slate-500 mb-1">Segment pairs with moves in both directions; balanced bars show pairs offers bounce between.</p>
+          {traffic.count > 0 ? (
+            <div className="overflow-x-auto">
+              <div className="min-w-[460px]">
+                <PlotlyChart data={traffic.data} layout={traffic.layout} className="w-full h-56" />
+              </div>
+            </div>
+          ) : (
+            <div className="h-56 flex items-center justify-center text-xs text-slate-500">No pair of segments has moves in both directions in this period.</div>
+          )}
+        </div>
       </div>
 
       {error && <ErrorBox message={error} />}
@@ -764,7 +842,7 @@ const BouncingSection: React.FC<{ from: string; to: string; segments: AuctionSeg
                 </td>
                 <td className="px-4 py-3">
                   {row.cycles > 0 ? (
-                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border bg-amber-950/60 text-amber-200 border-amber-700 font-semibold">
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border bg-purple-950/70 text-purple-200 border-purple-700 font-semibold">
                       <Repeat className="size-3" />
                       {row.cycles}
                     </span>
@@ -776,7 +854,7 @@ const BouncingSection: React.FC<{ from: string; to: string; segments: AuctionSeg
                   <div className="flex items-center gap-2 w-24">
                     <span className="font-mono text-slate-200 w-4">{row.moves}</span>
                     <div className="h-1.5 flex-1 rounded-full bg-slate-800 overflow-hidden">
-                      <div className="h-full rounded-full bg-slate-400/70" style={{ width: `${(row.moves / maxMoves) * 100}%` }} />
+                      <div className="h-full rounded-full bg-sky-500/70" style={{ width: `${(row.moves / maxMoves) * 100}%` }} />
                     </div>
                   </div>
                 </td>

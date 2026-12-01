@@ -169,7 +169,7 @@ export const SegmentsView: React.FC = () => {
           </span>
         )}
         {m.cycling.length > 0 && (
-          <span className="inline-flex items-center gap-1 text-amber-300 whitespace-nowrap">
+          <span className="inline-flex items-center gap-1 text-purple-300 whitespace-nowrap">
             <Repeat className="size-3" />
             {m.cycling.length} bouncing
           </span>
@@ -266,7 +266,7 @@ export const SegmentsView: React.FC = () => {
         <div className="rounded-xl border border-slate-800 bg-slate-900/60 px-4 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
             <span className="flex items-center gap-2 text-slate-200 font-semibold">
-              <TrendingUp className="size-4 text-slate-400" />
+              <TrendingUp className="size-4 text-purple-400" />
               Segment stability
             </span>
             <a href={href(['movement'])} className="text-slate-400 hover:text-slate-200">
@@ -276,8 +276,8 @@ export const SegmentsView: React.FC = () => {
               </span>{' '}
               offers switching within a week
             </a>
-            <a href={href(['movement', 'past'])} className="text-slate-400 hover:text-slate-200">
-              <span className="text-amber-300 font-semibold text-sm font-mono">{movement.cycling}</span> bouncing ({MOVEMENT_DAYS} days)
+            <a href={href(['movement', 'cycles'])} className="text-slate-400 hover:text-slate-200">
+              <span className="text-purple-300 font-semibold text-sm font-mono">{movement.cycling}</span> bouncing ({MOVEMENT_DAYS} days)
             </a>
             {movement.busiest && (
               <a

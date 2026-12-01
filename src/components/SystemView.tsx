@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Activity,
   AlertCircle,
@@ -9,10 +9,12 @@ import {
   Clock,
   FileText,
   Filter,
+  GitCompareArrows,
   Layers,
   Play,
   RefreshCw,
   RotateCcw,
+  Sparkles,
   X,
   XCircle,
 } from 'lucide-react'
@@ -96,6 +98,9 @@ export const SystemView: React.FC = () => {
   const [stripRetry, setStripRetry] = useState<Partial<Record<RunType, RetryState>>>({})
   const [clusters, setClusters] = useState<Cluster[]>([])
   const [showRetired, setShowRetired] = useState(false)
+  const [promoBusyId, setPromoBusyId] = useState<number | null>(null)
+  const [promoError, setPromoError] = useState<string | null>(null)
+  const [promoNotice, setPromoNotice] = useState<string | null>(null)
 
   // Runs table state
   const [runs, setRuns] = useState<ClusteringRun[]>([])
@@ -203,9 +208,49 @@ export const SystemView: React.FC = () => {
     }
   }
 
-  const liveClusters = clusters.filter((c) => c.marking === 'Promoted')
-  const draftClusters = clusters.filter((c) => c.marking === 'Candidate')
+  const liveCluster = clusters.find((c) => c.marking === 'Promoted') ?? null
+  const activeClusters = clusters.filter((c) => c.marking !== 'Retired')
   const retiredClusters = clusters.filter((c) => c.marking === 'Retired')
+
+  const { runBatches, minInertiaByRun } = useMemo(() => {
+    const map = new Map<number | string, { runId: number | null; createdAt?: string; hasPromoted: boolean; clusters: Cluster[] }>()
+    const minMap = new Map<number | null, number>()
+    for (const c of activeClusters) {
+      const runId = c.trainingRun?.id ?? null
+      const key = runId ?? 'none'
+      if (!map.has(key)) map.set(key, { runId, createdAt: c.createdAt, hasPromoted: false, clusters: [] })
+      const grp = map.get(key)!
+      grp.clusters.push(c)
+      if (c.marking === 'Promoted') grp.hasPromoted = true
+      if (c.inertia !== null && c.inertia !== undefined) {
+        const cur = minMap.get(runId)
+        if (cur === undefined || c.inertia < cur) minMap.set(runId, c.inertia)
+      }
+    }
+    const batches = [...map.values()].sort((a, b) => (b.runId ?? -1) - (a.runId ?? -1))
+    for (const batch of batches) batch.clusters.sort((a, b) => a.segmentCount - b.segmentCount || a.id - b.id)
+    return { runBatches: batches, minInertiaByRun: minMap }
+  }, [activeClusters])
+
+  const promoteFromList = async (candidate: Cluster) => {
+    const consequence = liveCluster
+      ? `Promote grouping #${candidate.id} to live? This will retire the current live grouping #${liveCluster.id} and switch offer assignments to #${candidate.id}.`
+      : `Promote grouping #${candidate.id} to live? Offer assignments will use this grouping.`
+    if (!window.confirm(consequence)) return
+    setPromoBusyId(candidate.id)
+    setPromoError(null)
+    setPromoNotice(null)
+    try {
+      if (liveCluster) await api.transitionCluster(liveCluster.id, 'Retire')
+      await api.transitionCluster(candidate.id, 'Promote')
+      setPromoNotice(`Grouping #${candidate.id} promoted to live.`)
+      await loadStripAndGroupings()
+    } catch (err) {
+      setPromoError(errorMessage(err))
+    } finally {
+      setPromoBusyId(null)
+    }
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -281,62 +326,106 @@ export const SystemView: React.FC = () => {
         })}
       </section>
 
-      {/* Groupings (live, drafts, retired collapsed) + Single-form stage runner */}
-      <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-        <section className="lg:col-span-3 rounded-2xl border border-slate-800 bg-slate-900 p-5 flex flex-col gap-4" aria-label="Groupings">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-semibold text-slate-100 flex items-center gap-2">
-                <Layers className="size-4 text-slate-400" />
-                <span>Groupings</span>
-              </h2>
-              <p className="text-xs text-slate-400">Open any grouping to compare centroids, inspect traits, or make a draft live.</p>
-            </div>
-            <span className="text-xs font-mono text-slate-400">{clusters.length} total</span>
+      {/* Groupings by training batch (with Compare & Promote) */}
+      <section className="rounded-2xl border border-slate-800 bg-slate-900 p-5 flex flex-col gap-4" aria-label="Groupings">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-base font-semibold text-slate-100 flex items-center gap-2">
+              <Layers className="size-4 text-purple-400" />
+              <span>Groupings &amp; promotions</span>
+            </h2>
+            <p className="text-xs text-slate-400">
+              Trained in batches by k. Open any grouping to compare centroids against live, inspect 2D projections, or promote a draft to live.
+            </p>
           </div>
+          <span className="text-xs font-mono text-slate-400">
+            {clusters.length} total · {runBatches.length} {runBatches.length === 1 ? 'batch' : 'batches'}
+          </span>
+        </div>
 
-          <div className="flex flex-col gap-2">
-            {liveClusters.map((c) => (
-              <GroupingRow key={c.id} cluster={c} />
-            ))}
-            {draftClusters.map((c) => (
-              <GroupingRow key={c.id} cluster={c} />
-            ))}
-            {liveClusters.length === 0 && draftClusters.length === 0 && (
-              <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/50 text-xs text-slate-400">No live or draft groupings yet.</div>
+        {promoError && <ErrorBox message={promoError} />}
+        {promoNotice && <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-700 text-slate-200 text-xs">{promoNotice}</div>}
+
+        {runBatches.length === 0 ? (
+          <div className="p-4 rounded-xl border border-slate-800 bg-slate-950/50 text-xs text-slate-400">No live or draft groupings yet.</div>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {runBatches.map((batch) => {
+              const minInertia = minInertiaByRun.get(batch.runId)
+              return (
+                <div
+                  key={batch.runId ?? 'standalone'}
+                  className={`rounded-xl border p-4 flex flex-col gap-3 ${
+                    batch.hasPromoted ? 'border-purple-500/30 bg-purple-950/10' : 'border-slate-800 bg-slate-950/40'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="px-2 py-0.5 rounded font-mono font-semibold bg-slate-800 text-slate-200 border border-slate-700">
+                        {batch.runId ? `Training Run #${batch.runId}` : 'Untracked batch'}
+                      </span>
+                      <span className="text-slate-400">
+                        {batch.clusters.length} {batch.clusters.length === 1 ? 'grouping' : 'groupings'}
+                      </span>
+                      {batch.createdAt && <span className="font-mono text-slate-500">· {batch.createdAt.slice(0, 10)}</span>}
+                    </div>
+                    {batch.hasPromoted && (
+                      <span className="text-[11px] px-2 py-0.5 rounded-full bg-purple-600/20 text-purple-200 border border-purple-500/30 font-medium">
+                        Contains live grouping
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+                    {batch.clusters.map((c) => {
+                      const isBest = c.inertia !== null && minInertia !== undefined && Math.abs(c.inertia - minInertia) < 1e-4
+                      return (
+                        <GroupingCard
+                          key={c.id}
+                          cluster={c}
+                          isBestInertia={isBest}
+                          promoteBusy={promoBusyId === c.id}
+                          onPromote={c.marking === 'Candidate' ? () => promoteFromList(c) : undefined}
+                        />
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {retiredClusters.length > 0 && (
+          <div className="pt-2 border-t border-slate-800">
+            <button
+              onClick={() => setShowRetired((s) => !s)}
+              className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200"
+            >
+              {showRetired ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
+              <span>Retired groupings ({retiredClusters.length})</span>
+            </button>
+            {showRetired && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 mt-3">
+                {retiredClusters.map((c) => (
+                  <GroupingCard key={c.id} cluster={c} />
+                ))}
+              </div>
             )}
           </div>
+        )}
+      </section>
 
-          {retiredClusters.length > 0 && (
-            <div className="pt-2 border-t border-slate-800">
-              <button
-                onClick={() => setShowRetired((s) => !s)}
-                className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200"
-              >
-                {showRetired ? <ChevronDown className="size-3.5" /> : <ChevronRight className="size-3.5" />}
-                <span>Retired groupings ({retiredClusters.length})</span>
-              </button>
-              {showRetired && (
-                <div className="flex flex-col gap-2 mt-2">
-                  {retiredClusters.map((c) => (
-                    <GroupingRow key={c.id} cluster={c} />
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-        </section>
-
-        <section className="lg:col-span-2" aria-label="Run a stage">
-          <StageRunner onTriggered={() => setReloadRuns((n) => n + 1)} />
-        </section>
-      </div>
+      {/* Single-form stage runner */}
+      <section aria-label="Run a stage">
+        <StageRunner onTriggered={() => setReloadRuns((n) => n + 1)} />
+      </section>
 
       {/* Runs Table */}
       <section className="flex flex-col gap-4" aria-label="Pipeline runs">
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <Activity className="size-4 text-slate-400" />
+            <Activity className="size-4 text-purple-400" />
             <h2 className="text-base font-semibold text-slate-100">Runs</h2>
             {totalCount !== undefined && (
               <span className="text-xs text-slate-400 px-2 py-0.5 rounded bg-slate-800 border border-slate-700 font-mono">{totalCount}</span>
@@ -559,10 +648,15 @@ export const SystemView: React.FC = () => {
   )
 }
 
-const GroupingRow: React.FC<{ cluster: Cluster }> = ({ cluster }) => {
+const GroupingCard: React.FC<{
+  cluster: Cluster
+  isBestInertia?: boolean
+  promoteBusy?: boolean
+  onPromote?: () => void
+}> = ({ cluster, isBestInertia, promoteBusy, onPromote }) => {
   const badgeClass =
     cluster.marking === 'Promoted'
-      ? 'bg-slate-800 text-slate-100 border-slate-700'
+      ? 'bg-purple-600/20 text-purple-200 border-purple-500/40'
       : cluster.marking === 'Candidate'
         ? 'bg-amber-950/60 text-amber-200 border-amber-800'
         : 'bg-slate-900 text-slate-400 border-slate-800'
@@ -572,22 +666,56 @@ const GroupingRow: React.FC<{ cluster: Cluster }> = ({ cluster }) => {
   return (
     <div
       onClick={() => navigate(to)}
-      className="rounded-xl border border-slate-800 bg-slate-950/50 hover:border-slate-700 px-4 py-3 flex flex-wrap items-center justify-between gap-3 cursor-pointer transition-colors"
+      className={`rounded-xl border p-3.5 flex flex-col gap-2.5 cursor-pointer transition-colors ${
+        cluster.marking === 'Promoted'
+          ? 'border-purple-500/50 bg-purple-950/20'
+          : isBestInertia
+            ? 'border-emerald-600/50 bg-emerald-950/15 hover:border-emerald-400'
+            : 'border-slate-800 bg-slate-950/60 hover:border-slate-700'
+      }`}
     >
-      <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-        <a href={to} onClick={(e) => e.stopPropagation()} className="font-mono text-sm font-semibold text-slate-100 hover:underline">
+      <div className="flex items-center justify-between gap-2">
+        <a href={to} onClick={(e) => e.stopPropagation()} className="font-mono text-sm font-bold text-slate-100 hover:underline">
           Grouping #{cluster.id}
         </a>
         <span className={`px-2 py-0.5 rounded-full border text-[11px] font-medium ${badgeClass}`}>{label}</span>
-        <span className="text-xs text-slate-400">{cluster.segmentCount} segments</span>
-        {cluster.inertia !== null && <span className="text-xs font-mono text-slate-500">inertia {cluster.inertia.toFixed(1)}</span>}
       </div>
-      <div className="flex items-center gap-3 text-xs text-slate-400">
-        <span className="font-mono">{cluster.vectorVersion}</span>
-        <span>{cluster.createdAt ? cluster.createdAt.slice(0, 10) : ''}</span>
-        <span className="text-purple-300 inline-flex items-center gap-1 font-medium">
-          Review <ArrowRight className="size-3.5" />
-        </span>
+
+      <div className="grid grid-cols-2 gap-2 text-xs">
+        <div>
+          <span className="text-slate-500 block text-[11px]">Segments</span>
+          <span className="font-semibold text-slate-200">{cluster.segmentCount}</span>
+        </div>
+        <div>
+          <span className="text-slate-500 block text-[11px]">Inertia</span>
+          <span className={`font-mono font-semibold ${isBestInertia ? 'text-emerald-300' : 'text-slate-200'}`}>
+            {cluster.inertia !== null ? cluster.inertia.toFixed(1) : '—'}
+          </span>
+        </div>
+      </div>
+
+      <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between gap-2 text-xs">
+        <a
+          href={to}
+          onClick={(e) => e.stopPropagation()}
+          className="inline-flex items-center gap-1 text-purple-300 hover:text-purple-200 font-medium"
+        >
+          <GitCompareArrows className="size-3.5" />
+          <span>Compare</span>
+        </a>
+        {onPromote && (
+          <button
+            onClick={(e) => {
+              e.stopPropagation()
+              onPromote()
+            }}
+            disabled={promoteBusy}
+            className="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-purple-600 hover:bg-purple-500 text-white text-[11px] font-semibold disabled:opacity-50"
+          >
+            <Sparkles className="size-3" />
+            <span>{promoteBusy ? 'Promoting…' : 'Promote'}</span>
+          </button>
+        )}
       </div>
     </div>
   )
@@ -637,16 +765,16 @@ const StageRunner: React.FC<{ onTriggered: () => void }> = ({ onTriggered }) => 
   }
 
   return (
-    <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5 flex flex-col gap-4 h-full">
+    <div className="rounded-2xl border border-slate-800 bg-slate-900 p-5 flex flex-col gap-4">
       <div>
         <h2 className="text-base font-semibold text-slate-100 flex items-center gap-2">
-          <Play className="size-4 text-slate-400" />
+          <Play className="size-4 text-purple-400" />
           <span>Run a stage</span>
         </h2>
-        <p className="text-xs text-slate-400 mt-1">Dispatch one pipeline job manually.</p>
+        <p className="text-xs text-slate-400 mt-1">{current.hint}</p>
       </div>
 
-      <form onSubmit={submit} className="flex flex-col gap-3 flex-1">
+      <form onSubmit={submit} className="flex flex-col md:flex-row md:items-end gap-3 flex-wrap">
         <label className="flex flex-col gap-1 text-xs">
           <span className="text-slate-300 font-medium">Stage</span>
           <select
@@ -664,8 +792,6 @@ const StageRunner: React.FC<{ onTriggered: () => void }> = ({ onTriggered }) => 
             ))}
           </select>
         </label>
-
-        <p className="text-[11px] text-slate-400">{current.hint}</p>
 
         {stage === 'measure' ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
@@ -686,22 +812,22 @@ const StageRunner: React.FC<{ onTriggered: () => void }> = ({ onTriggered }) => 
         )}
 
         {stage === 'train' && (
-          <div className="grid grid-cols-2 gap-2 text-xs">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
             <label className="flex flex-col gap-1">
               <span className="text-slate-400">Min segments</span>
-              <input type="number" min={2} max={12} value={minSegments} onChange={(e) => setMinSegments(Number(e.target.value))} className={`${INPUT} font-mono`} />
+              <input type="number" min={2} max={12} value={minSegments} onChange={(e) => setMinSegments(Number(e.target.value))} className={`${INPUT} font-mono py-2`} />
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-slate-400">Max segments</span>
-              <input type="number" min={minSegments} max={16} value={maxSegments} onChange={(e) => setMaxSegments(Number(e.target.value))} className={`${INPUT} font-mono`} />
+              <input type="number" min={minSegments} max={16} value={maxSegments} onChange={(e) => setMaxSegments(Number(e.target.value))} className={`${INPUT} font-mono py-2`} />
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-slate-400">Iterations</span>
-              <input type="number" min={10} max={200} value={iterations} onChange={(e) => setIterations(Number(e.target.value))} className={`${INPUT} font-mono`} />
+              <input type="number" min={10} max={200} value={iterations} onChange={(e) => setIterations(Number(e.target.value))} className={`${INPUT} font-mono py-2`} />
             </label>
             <label className="flex flex-col gap-1">
               <span className="text-slate-400">Restarts</span>
-              <input type="number" min={1} max={20} value={restarts} onChange={(e) => setRestarts(Number(e.target.value))} className={`${INPUT} font-mono`} />
+              <input type="number" min={1} max={20} value={restarts} onChange={(e) => setRestarts(Number(e.target.value))} className={`${INPUT} font-mono py-2`} />
             </label>
           </div>
         )}
@@ -709,7 +835,7 @@ const StageRunner: React.FC<{ onTriggered: () => void }> = ({ onTriggered }) => 
         <button
           type="submit"
           disabled={busy}
-          className="mt-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold disabled:opacity-50"
+          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold disabled:opacity-50"
         >
           {busy ? <RefreshCw className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
           <span>Run stage</span>
@@ -717,7 +843,7 @@ const StageRunner: React.FC<{ onTriggered: () => void }> = ({ onTriggered }) => 
 
         {result && (
           <div
-            className={`p-3 rounded-lg border text-xs flex items-start gap-2 ${
+            className={`w-full p-3 rounded-lg border text-xs flex items-start gap-2 ${
               result.ok ? 'bg-slate-950/60 border-slate-700 text-slate-200' : 'bg-rose-950/40 border-rose-800 text-rose-300'
             }`}
           >

@@ -352,7 +352,7 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-sm font-semibold disabled:opacity-50"
               >
                 <Sparkles className="size-4" />
-                <span>Make live</span>
+                <span>Promote to live</span>
               </button>
             )}
             {(selected.marking === 'Candidate' || selected.marking === 'Promoted') && (

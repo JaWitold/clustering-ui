@@ -48,9 +48,10 @@ The UI uses hash routes (`#/…`) organized around five operational places:
 - **Sales**: 14-day units sold, revenue, profit, and price changes.
 - **Outlook & History** (last 30 days): switch-margin trend with event markers, distance to the 4 nearest segments, largest daily feature movers, and full event history.
 
-### 3. Movement (`#/movement`, `#/movement/past`)
+### 3. Movement (`#/movement`, `#/movement/cycles`, `#/movement/past`)
 - **Upcoming** (`#/movement`): forecast for a selected day (`?day=`), urgency tiles (`Switching tomorrow`, `In 2–3 days`, `In 4–7 days`, `Offers on the day`), and sortable/filterable forecast table.
-- **Past** (`#/movement/past`): period controls (`?from=&to=`), segment-to-segment flows heatmap and busiest routes, inline moves/events history (click any heatmap cell or route to filter `?fromSeg=&toSeg=`), and bouncing offers with day-by-day path timelines.
+- **Cycles** (`#/movement/cycles`): cycle tracking for a selected period (`?from=&to=`) — two-way segment pair diverging bar chart ("Where the cycling happens") and day-by-day path timeline with cycle counts and proposed/cancelled ticks.
+- **Flows & history** (`#/movement/past`): segment-to-segment flows heatmap, busiest routes, and inline recorded events (click any heatmap cell or route to filter `?fromSeg=&toSeg=`).
 
 ### 4. Pricing (`#/pricing`, `#/pricing/:id`, `#/pricing/:id/edit`, `#/pricing/new`)
 - **Programs list** (`#/pricing`): search by program or segment, "Needs fix" filter, segment chips showing where each program runs, and a language-version selector when more than one version exists.
@@ -64,7 +65,7 @@ Blocks and mapping:
 
 ### 5. System (`#/system`, `#/system/groupings/:id`, `#/system/capacity`)
 - **Status strip**: latest `DailyAssignment`, `WeeklyUpdate`, and `Training` runs, with pre-checked **Retry** on failed assignment/update runs.
-- **Groupings**: live, draft, and collapsed retired groupings; clicking any row opens **Grouping review** (`#/system/groupings/:id`) with `ClusterComparison` heatmap/table, PCA & feature-pair centroid map with drift arrows, 19-feature inspector, and **Make live** / **Retire** transitions with consequence confirmation.
+- **Groupings & promotions**: live and draft groupings grouped by training batch (with lowest inertia highlighted per batch), direct **Compare** links and **Promote** buttons; opening any row loads **Grouping review** (`#/system/groupings/:id`) with `ClusterComparison` heatmap/table, PCA & feature-pair centroid map with drift arrows, 19-feature inspector, and **Promote to live** / **Retire** transitions with consequence confirmation.
 - **Run a stage**: single-form manual stage dispatcher (`Assign`, `Update`, `Measure`, `Vectorize`, `Train`).
 - **Runs log**: auto-refreshing, filterable run table with inspection modal (summary JSON collapsed under Details, plus Retry pre-check).
 - **Capacity report** (`#/system/capacity`): OpenSearch and MariaDB sizing estimates linked from the bottom of System.

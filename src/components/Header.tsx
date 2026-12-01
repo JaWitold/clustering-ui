@@ -38,11 +38,13 @@ export const Header: React.FC<HeaderProps> = ({ place, onOpenSettings, isConnect
   return (
     <header className="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <a href={href(['segments'])} className="flex items-center gap-2 shrink-0" aria-label="Price engine, segments">
-          <span className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 flex items-center justify-center">
-            <Network className="w-4 h-4 text-slate-300" />
+        <a href={href(['segments'])} className="flex items-center gap-2.5 shrink-0" aria-label="Price engine, segments">
+          <span className="w-8 h-8 rounded-lg bg-gradient-to-tr from-purple-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-purple-500/20 shrink-0">
+            <Network className="w-4 h-4 text-white" />
           </span>
-          <span className="hidden lg:block font-semibold text-slate-100 whitespace-nowrap">Price engine</span>
+          <span className="hidden lg:block font-bold text-sm bg-gradient-to-r from-purple-400 via-indigo-300 to-white bg-clip-text text-transparent whitespace-nowrap">
+            Price engine
+          </span>
         </a>
 
         <nav className="flex items-center gap-1" aria-label="Main">
@@ -51,8 +53,10 @@ export const Header: React.FC<HeaderProps> = ({ place, onOpenSettings, isConnect
               key={item.id}
               href={href([item.id])}
               aria-current={place === item.id ? 'page' : undefined}
-              className={`px-2.5 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap ${
-                place === item.id ? 'bg-purple-600/20 text-purple-200' : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+              className={`px-2.5 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap border transition-colors ${
+                place === item.id
+                  ? 'bg-purple-600/20 text-purple-200 border-purple-500/30'
+                  : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
               }`}
             >
               {item.label}
