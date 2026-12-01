@@ -9,7 +9,9 @@ import { SegmentsView } from './components/SegmentsView'
 import { SegmentPage } from './components/SegmentPage'
 import { MovementView } from './components/MovementView'
 import { CapacityReport } from './components/CapacityReport'
-import { StrategyPrograms } from './components/StrategyPrograms'
+import { PricingView } from './components/PricingView'
+import { ProgramPage } from './components/ProgramPage'
+import { ProgramEdit } from './components/ProgramEdit'
 import { api } from './api/client'
 import { href, navigate, useRoute } from './router'
 
@@ -17,7 +19,7 @@ const openOffer = (offerId: string) => navigate(href(['offers', offerId]))
 
 export const App: React.FC = () => {
   const { path } = useRoute()
-  const [place = 'segments', id] = path
+  const [place = 'segments', id, sub] = path
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [isConnected, setIsConnected] = useState<boolean | null>(null)
   const [isChecking, setIsChecking] = useState(false)
@@ -42,7 +44,10 @@ export const App: React.FC = () => {
   const page = () => {
     if (place === 'offers' && id) return <OfferPage key={id} offerId={id} />
     if (place === 'movement') return <MovementView tab={id === 'past' ? 'past' : 'upcoming'} />
-    if (place === 'pricing') return <StrategyPrograms />
+    if (place === 'pricing' && id === 'new') return <ProgramEdit key="new" programId={null} />
+    if (place === 'pricing' && id && /^\d+$/.test(id) && sub === 'edit') return <ProgramEdit key={id} programId={Number(id)} />
+    if (place === 'pricing' && id && /^\d+$/.test(id)) return <ProgramPage key={id} programId={Number(id)} />
+    if (place === 'pricing') return <PricingView />
     if (place === 'system' && id === 'capacity') return <CapacityReport />
     if (place === 'system') {
       return (

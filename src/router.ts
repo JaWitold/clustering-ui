@@ -24,6 +24,7 @@ export const href = (path: (string | number)[], query: Query = {}): string => {
 
 /** `replace` keeps Back on the previous page: use it for filters, not for moving between pages. */
 export const navigate = (to: string, replace = false): void => {
+  if (!allowLeave(to)) return
   if (!replace) {
     window.location.hash = to
     return
@@ -32,9 +33,34 @@ export const navigate = (to: string, replace = false): void => {
   window.dispatchEvent(new HashChangeEvent('hashchange'))
 }
 
+let leaveGuard: (() => boolean) | null = null
+let settledHash = typeof window !== 'undefined' ? window.location.hash : ''
+
+const allowLeave = (nextHash: string): boolean => {
+  if (!leaveGuard || nextHash === settledHash) return true
+  return leaveGuard()
+}
+
+export const setLeaveGuard = (guard: (() => boolean) | null): (() => void) => {
+  leaveGuard = guard
+  return () => {
+    if (leaveGuard === guard) leaveGuard = null
+  }
+}
+
 const subscribe = (onChange: () => void) => {
-  window.addEventListener('hashchange', onChange)
-  return () => window.removeEventListener('hashchange', onChange)
+  settledHash = window.location.hash
+  const onHashChange = () => {
+    const next = window.location.hash
+    if (!allowLeave(next)) {
+      window.history.replaceState(null, '', settledHash || '#/')
+      return
+    }
+    settledHash = next
+    onChange()
+  }
+  window.addEventListener('hashchange', onHashChange)
+  return () => window.removeEventListener('hashchange', onHashChange)
 }
 
 export const useRoute = (): Route => {
