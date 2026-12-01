@@ -28,6 +28,16 @@ test('any offer of the clustering fixtures gets a decision, the same on every ru
   assert.equal(store.evaluate('no-such-offer', 'standard'), null)
 })
 
+test('a segment runs one program: assigning another moves it, null clears it', () => {
+  const own = createStore()
+  assert.deepEqual(own.segmentsOf('standard'), [6, 8])
+  own.assign(6, 2)
+  assert.deepEqual(own.segmentsOf('standard'), [8])
+  assert.deepEqual(own.segmentsOf('segment_busy'), [7, 6])
+  own.assign(6, null)
+  assert.deepEqual(own.segmentsOf('segment_busy'), [7])
+})
+
 test('missing data stops the program safely and records which condition got that far', () => {
   const trace = store.evaluate('1005', 'competitor_ladder')!
   assert.deepEqual(trace.outcome, { reason: 'no_data', at: { program: 'competitor_ladder', path: '/statements/0/branches/0/block/statements/0/branches/0/condition' } })

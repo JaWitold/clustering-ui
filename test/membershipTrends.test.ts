@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { rangeTotals, segmentTraces, stackedTraces } from '../src/utils/membershipTrends.ts'
+import { segmentTraces, stackedTraces } from '../src/utils/membershipTrends.ts'
 
 const color = (segmentId: number) => `#00000${segmentId}`
 const day = (d: string, profit: number, unitsSold = 0) => ({ day: d, priceChanges: 0, paidPriceChanges: 0, unitsSold, revenue: 0, profit })
@@ -29,12 +29,5 @@ test('stacked bars keep one trace per segment', () => {
   assert.deepEqual(traces.map((t) => [t.type, t.name, t.y]), [
     ['bar', 'calm', [0, 2]],
     ['bar', 'Segment #2', [0, 5]],
-  ])
-})
-
-test('range totals sum the days per segment, largest first', () => {
-  assert.deepEqual(rangeTotals(daily, 'profit'), [
-    { segmentId: 2, name: 'Segment #2', offers: 1, value: 10 },
-    { segmentId: 1, name: 'calm', offers: 3, value: 1 },
   ])
 })

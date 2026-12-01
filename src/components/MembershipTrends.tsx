@@ -4,7 +4,7 @@ import type { AuctionSegment, SegmentDailyMembershipTotals } from '../types/clus
 import { api } from '../api/client'
 import { addDays, errorMessage, segmentColor, yesterday } from '../utils/drift'
 import { money } from '../utils/featureFormat'
-import { rangeTotals, segmentTraces, stackedTraces, TREND_METRICS, type TrendMetric } from '../utils/membershipTrends'
+import { segmentTraces, stackedTraces, TREND_METRICS, type TrendMetric } from '../utils/membershipTrends'
 import { PlotlyChart } from './PlotlyChart'
 
 /** Daily stats are kept this many days (clustering.feature_retention_days). */
@@ -49,12 +49,11 @@ export const MembershipTrends: React.FC<MembershipTrendsProps> = ({ clusterId, s
   const days = daily[0]?.days ?? []
   const shownFrom = days[0]?.day
   const shownTo = days[days.length - 1]?.day
-  const { isMoney, metricLabel, totals, lines, stacked, bySegment } = useMemo(() => {
+  const { isMoney, metricLabel, lines, stacked } = useMemo(() => {
     const color = (segmentId: number) => segmentColor(segmentId, segments)
     const definition = TREND_METRICS.find((m) => m.key === metric)
     const isMoney = definition?.money ?? false
     const metricLabel = definition?.label ?? metric
-    const totals = rangeTotals(daily, metric)
     const dayCount = daily[0]?.days.length ?? 0
     const yaxis = { title: { text: isMoney ? `${metricLabel} (€)` : metricLabel }, tickformat: isMoney ? ',.0f' : ',d' }
     const xaxis = { type: 'date', tickformat: '%d.%m', dtick: 86400000 * Math.max(1, Math.ceil(dayCount / 15)) }
@@ -63,7 +62,6 @@ export const MembershipTrends: React.FC<MembershipTrendsProps> = ({ clusterId, s
     return {
       isMoney,
       metricLabel,
-      totals,
       lines: {
         data: segmentTraces(daily, metric, color),
         layout: { title: { text: `${metricLabel} per segment, day by day`, font: { size: 14 } }, xaxis, yaxis, legend, hovermode: 'x unified' },
@@ -72,28 +70,9 @@ export const MembershipTrends: React.FC<MembershipTrendsProps> = ({ clusterId, s
         data: stackedTraces(daily, metric, color),
         layout: { title: { text: `${metricLabel}, all segments together`, font: { size: 14 } }, barmode: 'relative', xaxis, yaxis, legend, hovermode: 'x unified' },
       },
-      bySegment: {
-        data: [
-          {
-            type: 'bar',
-            orientation: 'h',
-            x: totals.map((t) => t.value),
-            y: totals.map((t) => t.name),
-            customdata: totals.map((t) => t.offers),
-            marker: { color: totals.map((t) => color(t.segmentId)) },
-            hovertemplate: `%{y}<br>${metricLabel}: %{x:,}<br>%{customdata} auctions<extra></extra>`,
-          },
-        ],
-        layout: {
-          title: { text: `${metricLabel} over the range, by segment`, font: { size: 14 } },
-          xaxis: { tickformat: isMoney ? ',.0f' : ',d' },
-          yaxis: { autorange: 'reversed', automargin: true },
-          margin: { l: 160, r: 25, t: 50, b: 40 },
-        },
-      },
     }
   }, [daily, metric, segments])
-  const grandTotal = totals.reduce((sum, t) => sum + t.value, 0)
+  const grandTotal = daily.reduce((sum, segment) => sum + segment.days.reduce((total, d) => total + d[metric], 0), 0) / (isMoney ? 100 : 1)
   const format = (value: number) => (isMoney ? money(Math.round(value * 100)) : value.toLocaleString('en-US'))
 
   return (
@@ -101,7 +80,7 @@ export const MembershipTrends: React.FC<MembershipTrendsProps> = ({ clusterId, s
       <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 flex flex-col xl:flex-row xl:items-end gap-4 justify-between">
         <div className="space-y-2">
           <div className="text-xs text-slate-400">
-            Daily price changes and sales of the auctions in each segment
+            Daily price changes and sales of the offers in each segment
             {shownFrom && shownTo && (
               <>
                 {' '}
@@ -186,19 +165,14 @@ export const MembershipTrends: React.FC<MembershipTrendsProps> = ({ clusterId, s
               {metricLabel} over the range: <span className={`font-mono text-sm ${grandTotal < 0 ? 'text-rose-300' : 'text-slate-100'}`}>{format(grandTotal)}</span>
             </span>
             <span>
-              {daily.length} segments · {daily.reduce((sum, s) => sum + s.offers, 0).toLocaleString('en-US')} auctions · {days.length} days
+              {daily.length} segments · {daily.reduce((sum, s) => sum + s.offers, 0).toLocaleString('en-US')} offers · {days.length} days
             </span>
           </div>
           <div className="rounded-xl border border-slate-800 overflow-hidden">
             <PlotlyChart data={lines.data} layout={lines.layout} config={CHART_CONFIG} className="w-full h-[380px]" />
           </div>
-          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-            <div className="rounded-xl border border-slate-800 overflow-hidden">
-              <PlotlyChart data={stacked.data} layout={stacked.layout} config={CHART_CONFIG} className="w-full h-[380px]" />
-            </div>
-            <div className="rounded-xl border border-slate-800 overflow-hidden">
-              <PlotlyChart data={bySegment.data} layout={bySegment.layout} config={CHART_CONFIG} className="w-full h-[380px]" />
-            </div>
+          <div className="rounded-xl border border-slate-800 overflow-hidden">
+            <PlotlyChart data={stacked.data} layout={stacked.layout} config={CHART_CONFIG} className="w-full h-[380px]" />
           </div>
         </>
       )}

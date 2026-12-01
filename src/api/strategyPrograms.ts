@@ -50,6 +50,11 @@ export const programsApi = {
     return (await apiFetch<Validation>(`${BASE}/strategy-program-validations`, { method: 'POST', body: JSON.stringify(body) })).data
   },
 
+  /** Provisional until graph-v2 task 35 defines it: the program a segment runs, `null` for none (cut/hike mapping or global default apply). */
+  async assign(segmentId: number, program: number | null): Promise<void> {
+    await apiFetch(`${BASE}/strategy-program-assignments/${segmentId}`, { method: 'PUT', body: JSON.stringify({ program }) })
+  },
+
   /** Decision for the offer now. No program and no AST: the program assigned to the offer's segment. Nothing is saved or sent. */
   async evaluate(body: { offerId: string; program?: number; ast?: Program }): Promise<Trace> {
     return (await apiFetch<Trace>(`${BASE}/strategy-program-evaluations`, { method: 'POST', body: JSON.stringify(body) })).data

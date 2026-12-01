@@ -358,6 +358,11 @@ export function createStore() {
     return trace
   }
 
+  function assign(segmentId: number, programId: number | null) {
+    for (const program of programs) program.segmentIds = program.segmentIds.filter((id: number) => id !== segmentId)
+    programs.find((program) => program.id === programId)?.segmentIds.push(segmentId)
+  }
+
   // ------------------------------------------------------------------ routes
   async function handle(req: IncomingMessage, url: URL, res: ServerResponse, h: Helpers) {
     const [resource, idPart, action] = url.pathname.split('/').slice(3)
@@ -392,6 +397,15 @@ export function createStore() {
       if (!saved && !body.ast) return h.error(res, 409, `Offer ${offer.id} has no program assigned to its segment.`)
       const entry = { ...(saved ?? { id: 0, slug: 'draft', name: 'Draft', languageVersion: body.ast.version }), ...(body.ast ? { ast: body.ast } : {}) } as Row
       return h.send(res, 200, evaluate(offer.id, entry as never))
+    }
+
+    // provisional (graph-v2 task 35): one program per segment, among the programs the engine runs
+    if (resource === 'strategy-program-assignments' && method === 'PUT') {
+      const body = await h.readBody(req)
+      const target = body.program === null ? null : programs.find((program) => program.id === body.program && program.languageVersion === CURRENT_VERSION)
+      if (target === undefined) return h.invalid(res, 'program', 'Choose a program of the current language version, or null.')
+      assign(Number(idPart), target?.id ?? null)
+      return h.send(res, 200, { segment: Number(idPart), program: target?.id ?? null })
     }
 
     if (resource !== 'strategy-programs') return h.error(res, 404, 'No route found.')
@@ -456,7 +470,7 @@ export function createStore() {
     copy.needsFix = validate(copy.ast, copy.slug, 2).some((d) => d.severity === 'error')
   }
 
-  return { handle, evaluate: (offerId: string, slug: string, version = CURRENT_VERSION) => evaluate(offerId, bySlug(slug, version) as never), validate }
+  return { handle, evaluate: (offerId: string, slug: string, version = CURRENT_VERSION) => evaluate(offerId, bySlug(slug, version) as never), validate, assign, segmentsOf: (slug: string) => bySlug(slug, CURRENT_VERSION)?.segmentIds as number[] }
 }
 
 /** Calls `visit` on every AST node with its JSON Pointer (spec §6.2). */

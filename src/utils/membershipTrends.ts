@@ -36,20 +36,3 @@ export const stackedTraces = (daily: SegmentDailyMembershipTotals[], metric: Tre
     y: segment.days.map((d) => value(metric, d[metric])),
     marker: { color: color(segment.segmentId) },
   }))
-
-export interface SegmentRangeTotal {
-  segmentId: number
-  name: string
-  offers: number
-  value: number
-}
-
-export const rangeTotals = (daily: SegmentDailyMembershipTotals[], metric: TrendMetric): SegmentRangeTotal[] =>
-  daily
-    .map((segment) => ({
-      segmentId: segment.segmentId,
-      name: label(segment),
-      offers: segment.offers,
-      value: value(metric, segment.days.reduce((sum, d) => sum + d[metric], 0)),
-    }))
-    .sort((a, b) => b.value - a.value)
