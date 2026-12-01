@@ -440,7 +440,7 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                 <tr>
                   <th className="px-4 py-2.5 whitespace-nowrap">Segment</th>
                   <th className="px-4 py-2.5 whitespace-nowrap">Status</th>
-                  <th className="px-4 py-2.5 whitespace-nowrap">Auctions</th>
+                  <th className="px-4 py-2.5 whitespace-nowrap">Offers</th>
                   <th className="px-4 py-2.5 whitespace-nowrap">Centroid shift (scaled)</th>
                   <th className="px-4 py-2.5 whitespace-nowrap">Largest feature moves</th>
                 </tr>

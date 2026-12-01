@@ -209,7 +209,7 @@ export const ProgramOutline: React.FC<{ ast: Program; run: Run | null; functions
         {ast.statements.map((statement, index) => (
           <Rule key={index} node={statement} path={`/statements/${index}`} run={run} constants={ast.constants} />
         ))}
-        {ast.statements.length === 0 && <p className="text-sm text-slate-500">No rules: every auction gets the result below.</p>}
+        {ast.statements.length === 0 && <p className="text-sm text-slate-500">No rules: every offer gets the result below.</p>}
         <div className="rounded-xl border border-slate-800 bg-slate-900 p-3">
           <Result value={ast.result.value} path="/result" run={run} constants={ast.constants} comment={ast.result.comment} label="When no rule decided" />
         </div>
