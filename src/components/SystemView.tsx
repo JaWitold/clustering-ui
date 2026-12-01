@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Activity,
   AlertCircle,
+  ArrowLeft,
   ArrowRight,
   CheckCircle2,
   ChevronDown,
@@ -22,7 +23,6 @@ import type { Cluster, ClusteringRun, RunMarking, RunType } from '../types/clust
 import { api } from '../api/client'
 import { href } from '../router'
 import { addDays, errorMessage, yesterday } from '../utils/drift'
-import { SystemHeader } from './SystemHeader'
 import { ErrorBox, INPUT } from './ui'
 
 type StageId = 'measure' | 'vectorize' | 'train' | 'assign' | 'update'
@@ -294,12 +294,43 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
 
   return (
     <div className="flex flex-col gap-6">
-      <SystemHeader
-        tab={tab}
-        runCount={totalCount}
-        onRefresh={() => setReloadRuns((n) => n + 1)}
-        refreshing={tab === 'overview' ? overviewLoading : runsLoading}
-      />
+      {tab === 'overview' ? (
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h1 className="text-xl font-bold text-slate-100">System</h1>
+            <p className="text-xs text-slate-400 mt-1">
+              Pipeline health, post-training k-sweep review &amp; promotion, stage execution, and recent runs.
+            </p>
+          </div>
+          <button
+            onClick={() => setReloadRuns((n) => n + 1)}
+            disabled={overviewLoading}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 disabled:opacity-50"
+          >
+            <RefreshCw className={`size-3.5 ${overviewLoading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+        </header>
+      ) : (
+        <header className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <a href={href(['system'])} className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 mb-2">
+              <ArrowLeft className="size-3.5" />
+              <span>Back to System</span>
+            </a>
+            <h1 className="text-xl font-bold text-slate-100">Run logs</h1>
+            <p className="text-xs text-slate-400 mt-1">Filterable execution log for assignment, centroid update, and training jobs.</p>
+          </div>
+          <button
+            onClick={() => setReloadRuns((n) => n + 1)}
+            disabled={runsLoading}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 disabled:opacity-50"
+          >
+            <RefreshCw className={`size-3.5 ${runsLoading ? 'animate-spin' : ''}`} />
+            <span>Refresh</span>
+          </button>
+        </header>
+      )}
 
       {tab === 'overview' ? (
         <>
@@ -640,7 +671,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
             <StageRunner onTriggered={() => setReloadRuns((n) => n + 1)} />
           </section>
 
-          {/* Compact Latest 3 runs strip linking to dedicated Run logs sub-view */}
+          {/* Compact Latest 3 runs strip linking to dedicated Run logs sub-page */}
           <section aria-label="Recent runs" className="rounded-2xl border border-slate-800 bg-slate-900 p-4 flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -652,7 +683,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                 href={href(['system', 'logs'])}
                 className="inline-flex items-center gap-1 text-xs font-medium text-purple-300 hover:text-purple-200 hover:underline"
               >
-                <span>View all logs{totalCount !== undefined ? ` (${totalCount})` : ''}</span>
+                <span>All logs{totalCount !== undefined ? ` (${totalCount})` : ''}</span>
                 <ArrowRight className="size-3.5" />
               </a>
             </div>
@@ -692,6 +723,15 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
               </div>
             )}
           </section>
+
+          {/* Bottom link: Capacity report */}
+          <footer className="border-t border-slate-800 pt-4 flex items-center justify-between text-xs text-slate-400">
+            <span>Need sizing estimates for OpenSearch and worker queues?</span>
+            <a href={href(['system', 'capacity'])} className="inline-flex items-center gap-1 text-purple-300 hover:text-purple-200 hover:underline font-medium">
+              <span>Capacity report</span>
+              <ArrowRight className="size-3.5" />
+            </a>
+          </footer>
         </>
       ) : (
         /* Dedicated Run logs sub-view (#/system/logs) */

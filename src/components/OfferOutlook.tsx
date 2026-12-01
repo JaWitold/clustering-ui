@@ -1,19 +1,32 @@
 import React, { useMemo } from 'react'
-import { ArrowRight, TrendingDown, TrendingUp } from 'lucide-react'
+import { ArrowRight, Repeat, TrendingDown, TrendingUp } from 'lucide-react'
 import type { AssignmentChange, AuctionDynamics, AuctionSegment } from '../types/clustering'
 import { TRAITS } from '../utils/featureFormat'
-import { CHANGE_TYPES, featureLabel, segmentColor, segmentName, signed } from '../utils/drift'
+import { CHANGE_TYPES, addDays, featureLabel, segmentColor, segmentName, signed, yesterday } from '../utils/drift'
+import { summarizeOfferCycles } from '../utils/segmentMovement'
 import { PlotlyChart } from './PlotlyChart'
 
 export const TRAIL_DAYS = 30
 const CHART_MARGIN = { l: 48, r: 16, t: 16, b: 36 }
 
-/** One offer over the last days: where its switch margin is heading, which segments it approaches, which features move it, and what already happened. */
-export const OfferOutlook: React.FC<{ trail: AuctionDynamics[]; changes: AssignmentChange[]; segments: AuctionSegment[] }> = ({ trail, changes, segments }) => {
+/** One offer over the last days: where its switch margin is heading, which segments it approaches, which features move it, segment path & cycles, and event history. */
+export const OfferOutlook: React.FC<{
+  trail: AuctionDynamics[]
+  changes: AssignmentChange[]
+  segments: AuctionSegment[]
+  currentSegmentId?: number
+  asOfDay?: string
+}> = ({ trail, changes, segments, currentSegmentId, asOfDay }) => {
   const latest = trail.length > 0 ? trail[trail.length - 1] : null
   const previous = trail.length > 1 ? trail[trail.length - 2] : null
   const acceleration =
     latest?.switchMarginVelocity != null && previous?.switchMarginVelocity != null ? latest.switchMarginVelocity - previous.switchMarginVelocity : null
+  const endDay = latest?.day ?? asOfDay ?? yesterday()
+  const startDay = addDays(endDay, -(TRAIL_DAYS - 1))
+  const cycleSummary = useMemo(
+    () => summarizeOfferCycles(changes, currentSegmentId ?? latest?.segment ?? 0, startDay, endDay),
+    [changes, currentSegmentId, latest?.segment, startDay, endDay],
+  )
 
   const marginChart = useMemo(() => {
     const days = trail.map((row) => row.day)
@@ -84,7 +97,7 @@ export const OfferOutlook: React.FC<{ trail: AuctionDynamics[]; changes: Assignm
     <div className="space-y-5">
       {latest && (
         <>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-900 border border-slate-800 rounded-xl p-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-900/70 border border-slate-800 rounded-xl px-4 py-3">
             <Stat label="Switch margin" value={latest.switchMargin !== null ? latest.switchMargin.toFixed(3) : '—'} hint="distance to the runner-up minus distance to the held segment" />
             <Stat
               label="Margin per day"
@@ -135,11 +148,64 @@ export const OfferOutlook: React.FC<{ trail: AuctionDynamics[]; changes: Assignm
           </Panel>
         )}
 
-        <Panel title="History" hint="Every recorded segment event of this offer, newest first.">
+        <Panel title="Segment path, cycles & history" hint={`Last ${TRAIL_DAYS} days (${startDay} to ${endDay}) plus full event history, newest first.`}>
+          <div className="mb-4 rounded-lg border border-slate-800 bg-slate-950/50 p-3 flex flex-col gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                {cycleSummary.cycles > 0 ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border bg-purple-950/70 text-purple-200 border-purple-700 font-semibold">
+                    <Repeat className="size-3" />
+                    {cycleSummary.cycles} {cycleSummary.cycles === 1 ? 'cycle' : 'cycles'}
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-slate-800 bg-slate-900 text-slate-400">
+                    0 cycles
+                  </span>
+                )}
+                <span className="font-mono text-slate-300">{cycleSummary.moves} {cycleSummary.moves === 1 ? 'move' : 'moves'}</span>
+              </div>
+              <span className="font-mono text-[11px] text-slate-400">
+                Proposed / cancelled: {cycleSummary.proposals} / {cycleSummary.cancellations}
+              </span>
+            </div>
+
+            <div
+              className="relative h-5 rounded bg-slate-800 overflow-hidden"
+              role="img"
+              aria-label={`Segment path: ${cycleSummary.spans.map((span) => segmentName(span.segment, segments)).join(' then ')}`}
+            >
+              {cycleSummary.spans.map((span, index) => (
+                <div
+                  key={index}
+                  className="absolute inset-y-0 border-r border-slate-950/70"
+                  style={{ left: `${span.left}%`, width: `${span.width}%`, backgroundColor: segmentColor(span.segment, segments) }}
+                  title={`${segmentName(span.segment, segments)} · ${span.from} to ${span.to}`}
+                />
+              ))}
+              {cycleSummary.ticks.map((tick, index) => (
+                <div
+                  key={`tick-${index}`}
+                  className={`absolute -inset-y-0.5 w-0.5 ${tick.type === 'Cancelled' ? 'bg-slate-300' : 'bg-amber-300'}`}
+                  style={{ left: `${tick.left}%` }}
+                  title={`${CHANGE_TYPES[tick.type].label} · ${tick.day}`}
+                />
+              ))}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500 font-mono">
+              <span>{startDay}</span>
+              <span className="font-sans">
+                <span className="inline-block w-0.5 h-2.5 bg-amber-300 align-middle mr-1" />proposed / restarted{' '}
+                <span className="inline-block w-0.5 h-2.5 bg-slate-300 align-middle ml-2 mr-1" />cancelled
+              </span>
+              <span>{endDay}</span>
+            </div>
+          </div>
+
           {changes.length === 0 ? (
-            <div className="py-8 text-center text-xs text-slate-500">No recorded events yet.</div>
+            <div className="py-6 text-center text-xs text-slate-500">No recorded events yet.</div>
           ) : (
-            <ol className="space-y-2 max-h-72 overflow-y-auto pr-1 [scrollbar-color:#334155_transparent] [scrollbar-width:thin]">
+            <ol className="space-y-2 max-h-60 overflow-y-auto pr-1 [scrollbar-color:#334155_transparent] [scrollbar-width:thin]">
               {changes.map((change) => (
                 <li key={change.id} className="flex items-center gap-2 text-xs">
                   <span className="font-mono text-slate-500 w-20 shrink-0">{change.day}</span>

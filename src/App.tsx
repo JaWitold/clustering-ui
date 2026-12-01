@@ -40,7 +40,7 @@ export const App: React.FC = () => {
 
   const page = () => {
     if (place === 'offers' && id) return <OfferPage key={id} offerId={id} />
-    if (place === 'movement') return <MovementView tab={id === 'cycles' || id === 'past' ? 'cycles' : 'upcoming'} />
+    if (place === 'movement') return <MovementView />
     if (place === 'pricing' && id === 'new') return <ProgramEdit key="new" programId={null} />
     if (place === 'pricing' && id && /^\d+$/.test(id) && sub === 'edit') return <ProgramEdit key={id} programId={Number(id)} />
     if (place === 'pricing' && id && /^\d+$/.test(id)) return <ProgramPage key={id} programId={Number(id)} />

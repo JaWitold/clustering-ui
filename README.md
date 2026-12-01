@@ -46,11 +46,10 @@ The UI uses hash routes (`#/…`) organized around five operational places:
 - **Now**: segment chip, hysteresis state (`Stable` or `Switch pending` with candidate segment and streak start day), forecast (`in ~N days` or stays), and centroid distance.
 - **Decision**: live evaluation of the segment's assigned strategy program (`Verdict`), our price vs. cheapest rival, and a **See the rules** link to `#/pricing/:programId?offer=:offerId` (or "Global default applies" when no program is assigned).
 - **Sales**: 14-day units sold, revenue, profit, and price changes.
-- **Outlook & History** (last 30 days): switch-margin trend with event markers, distance to the 4 nearest segments, largest daily feature movers, and full event history.
+- **Outlook & History** (last 30 days): switch-margin trend with event markers, distance to the 4 nearest segments, largest daily feature movers, 30-day **Segment path & cycles** timeline (`cycles`, `moves`, proposed/cancelled ticks), and full event history.
 
-### 3. Movement (`#/movement`, `#/movement/cycles`)
-- **Upcoming** (`#/movement`): forecast for a selected day (`?day=`), urgency tiles (`Switching tomorrow`, `In 2–3 days`, `In 4–7 days`, `Offers on the day`), and sortable/filterable forecast table.
-- **Cycles** (`#/movement/cycles`): cycle tracking for a selected period (`?from=&to=`) — two-way segment pair diverging bar chart ("Where the cycling happens") and day-by-day path timeline with cycle counts and proposed/cancelled ticks.
+### 3. Movement (`#/movement`)
+- **Upcoming forecast**: forecast for a selected day (`?day=`), urgency tiles (`Switching tomorrow`, `In 2–3 days`, `In 4–7 days`, `Offers on the day`), and sortable/filterable forecast table.
 
 ### 4. Pricing (`#/pricing`, `#/pricing/:id`, `#/pricing/:id/edit`, `#/pricing/new`)
 - **Programs list** (`#/pricing`): search by program or segment, "Needs fix" filter, segment chips showing where each program runs, and a language-version selector when more than one version exists.
@@ -63,13 +62,13 @@ Blocks and mapping:
 - `fixtures/data/strategy-language/corpus/valid/`: frozen conformance corpus tested by `npm test` via AST → blocks → AST round-trips.
 
 ### 5. System (`#/system`, `#/system/logs`, `#/system/groupings/:id`, `#/system/capacity`)
-- **Pipeline & models (`#/system`)**:
+- **System (`#/system`)**:
   - **Status strip**: latest `DailyAssignment`, `WeeklyUpdate`, and `Training` runs, with pre-checked **Retry** on failed assignment/update runs.
   - **Post-training review & promotion**: current **Live** baseline alongside the latest training batch's **k-sweep elbow plot** (Inertia vs. `k` with geometric elbow detection, step-to-step `%` drops, and `%` delta vs. live), direct **Compare** links and **Promote** buttons (with older batches and retired groupings collapsed by default). Opening any grouping loads **Grouping review** (`#/system/groupings/:id`) with `ClusterComparison` heatmap/table, PCA & feature-pair centroid map with drift arrows, 19-feature inspector, and **Promote to live** / **Retire** transitions with consequence confirmation.
   - **Run a stage**: single-form manual stage dispatcher (`Assign`, `Update`, `Measure`, `Vectorize`, `Train`).
-  - **Latest activity**: compact list of the last 3 runs linking to the full logs sub-view.
-- **Run logs (`#/system/logs`)**: dedicated auto-refreshing, filterable run history table with inspection modal (summary JSON collapsed under Details, plus Retry pre-check).
-- **Capacity report (`#/system/capacity`)**: OpenSearch and MariaDB sizing estimates accessible directly from System sub-navigation.
+  - **Latest activity**: last 3 runs with an **All logs →** link to `#/system/logs` and a **Capacity report →** link in the footer.
+- **Run logs (`#/system/logs`)**: dedicated auto-refreshing, filterable run history table with inspection modal (summary JSON collapsed under Details, plus Retry pre-check) and **Back to System**.
+- **Capacity report (`#/system/capacity`)**: OpenSearch and MariaDB sizing estimates linked from the bottom of System.
 
 ---
 

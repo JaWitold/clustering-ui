@@ -317,12 +317,12 @@ export const SegmentsView: React.FC = () => {
               </span>{' '}
               offers switching within a week
             </a>
-            <a href={href(['movement', 'cycles'])} className="text-slate-400 hover:text-slate-200">
+            <span className="text-slate-400">
               <span className="text-purple-300 font-semibold text-sm font-mono">{movement.cycling}</span> bouncing ({MOVEMENT_DAYS} days)
-            </a>
+            </span>
             {movement.busiest && (
               <a
-                href={href(['movement', 'cycles'])}
+                href={href(['segments', movement.busiest.fromSegmentId])}
                 className="inline-flex flex-wrap items-center gap-1.5 max-w-full text-slate-400 hover:text-slate-200"
               >
                 <span>busiest route:</span>

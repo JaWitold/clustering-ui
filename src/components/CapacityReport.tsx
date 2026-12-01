@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react'
-import { AlertTriangle, CheckCircle2, Cloud, Cpu, Database, HardDrive, MemoryStick, Server, ShieldAlert } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, CheckCircle2, Cloud, Cpu, Database, HardDrive, MemoryStick, Server, ShieldAlert } from 'lucide-react'
+import { href } from '../router'
 import { PlotlyChart } from './PlotlyChart'
-import { SystemHeader } from './SystemHeader'
 import { benchConfigs, smallBenchConfigs, type BenchConfig, type BenchPhase } from '../data/capacityBench'
 
 const PHASE_LABELS: Record<string, string> = {
@@ -148,17 +148,21 @@ export const CapacityReport: React.FC = () => {
 
   return (
     <div className="space-y-6">
-      <SystemHeader tab="capacity" />
-
-      <header>
-        <h2 className="text-lg font-bold text-slate-100">Clustering capacity</h2>
-        <p className="text-sm text-slate-400 mt-1 max-w-3xl">
-          How much OpenSearch and PHP the clustering pipeline needs at production scale: 100k products, 100k own offers a day,
-          ~7 competitors per product, 30 days retained. Synthetic data on an isolated OpenSearch node, the real Symfony
-          commands in production mode (no profiler, no debug), three node sizes at 2 vCPU with heap = 50 % of RAM as on AWS.
-        </p>
-        <p className="text-xs text-slate-500 mt-1">Bench run 2026-10-29 on OpenSearch 3.5 (x86). All three sizes: 0 circuit-breaker trips, 0 rejected requests, 0 failed commands.</p>
-      </header>
+      <div>
+        <a href={href(['system'])} className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 mb-3">
+          <ArrowLeft className="size-3.5" />
+          <span>Back to System</span>
+        </a>
+        <header>
+          <h1 className="text-2xl font-bold text-slate-100">Clustering capacity</h1>
+          <p className="text-sm text-slate-400 mt-1 max-w-3xl">
+            How much OpenSearch and PHP the clustering pipeline needs at production scale: 100k products, 100k own offers a day,
+            ~7 competitors per product, 30 days retained. Synthetic data on an isolated OpenSearch node, the real Symfony
+            commands in production mode (no profiler, no debug), three node sizes at 2 vCPU with heap = 50 % of RAM as on AWS.
+          </p>
+          <p className="text-xs text-slate-500 mt-1">Bench run 2026-10-29 on OpenSearch 3.5 (x86). All three sizes: 0 circuit-breaker trips, 0 rejected requests, 0 failed commands.</p>
+        </header>
+      </div>
 
       <section className="p-5 rounded-2xl bg-emerald-950/30 border border-emerald-800/70 flex items-start space-x-3">
         <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />

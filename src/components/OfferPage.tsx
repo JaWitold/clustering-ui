@@ -185,33 +185,33 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
         </section>
       </div>
 
-      <section className={CARD} aria-label="Sales">
-        <div className={LABEL}>Sales in the 14 days before the grouping was made</div>
+      {trail !== null && (
+        <section aria-label="Outlook and history">
+          <h2 className="text-sm font-semibold text-slate-300 mb-3">Outlook and history, last {TRAIL_DAYS} days</h2>
+          <OfferOutlook trail={trail} changes={changes} segments={segments} currentSegmentId={assignment.segment.id} asOfDay={assignment.day} />
+        </section>
+      )}
+
+      <section className="bg-slate-900/60 border border-slate-800/80 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3" aria-label="Sales">
+        <div className={LABEL}>Sales in the 14 days before grouping</div>
         {membership ? (
-          <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-3">
-            <Figure label="Units sold" value={membership.unitsSold.toLocaleString('en-US')} />
+          <dl className="flex flex-wrap items-center gap-x-6 gap-y-1.5 text-xs">
+            <Figure label="Units" value={membership.unitsSold.toLocaleString('en-US')} />
             <Figure label="Revenue" value={money(membership.revenue)} />
             <Figure label="Profit" value={money(membership.profit)} bad={membership.profit < 0} />
             <Figure label="Price changes" value={`${membership.priceChanges} (${membership.paidPriceChanges} paid)`} />
           </dl>
         ) : (
-          <p className="text-sm text-slate-500 mt-2">No sales figures recorded for this offer.</p>
+          <p className="text-xs text-slate-500">No sales figures recorded for this offer.</p>
         )}
       </section>
-
-      {trail !== null && (
-        <section aria-label="Outlook and history">
-          <h2 className="text-sm font-semibold text-slate-300 mb-3">Outlook and history, last {TRAIL_DAYS} days</h2>
-          <OfferOutlook trail={trail} changes={changes} segments={segments} />
-        </section>
-      )}
     </div>
   )
 }
 
 const Figure: React.FC<{ label: string; value: string; bad?: boolean }> = ({ label, value, bad }) => (
-  <div>
-    <dt className="text-xs text-slate-500">{label}</dt>
-    <dd className={`text-lg font-semibold font-mono ${bad ? 'text-rose-300' : 'text-slate-100'}`}>{value}</dd>
+  <div className="flex items-baseline gap-1.5">
+    <dt className="text-slate-500">{label}</dt>
+    <dd className={`text-sm font-semibold font-mono ${bad ? 'text-rose-300' : 'text-slate-200'}`}>{value}</dd>
   </div>
 )
