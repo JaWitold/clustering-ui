@@ -12,8 +12,30 @@ const KEYWORDS = new Set([
 
 const VALUE = ['Number', 'Boolean']
 const NESTED = ['sl_if', 'sl_return']
-// 60-30-10: quiet, low-saturation blocks on the dark canvas; the accent purple marks results (what the program decides)
-const COLOUR = { program: '#3f3a5a', statement: '#475569', action: '#9333ea', logic: '#556b3a', number: '#3d4f6b', constant: '#7a5c3e', function: '#2a6670' }
+
+export const BLOCK_THEME = {
+  canvas: '#09090b',
+  surface: '#18181b',
+  programSurface: '#121215',
+  border: '#27272a',
+  programBorder: '#3f3f46',
+  text: '#fafafa',
+  accent: {
+    program: '#a1a1aa',
+    statement: '#71717a',
+    action: '#a78bfa',
+    logic: '#34d399',
+    number: '#60a5fa',
+    constant: '#fbbf24',
+    function: '#2dd4bf',
+    fnPrice: '#14b8a6',
+    fnCompetitors: '#38bdf8',
+    fnPriceChanges: '#f59e0b',
+    fnMargin: '#10b981',
+    fnTime: '#f472b6',
+    missing: '#fb7185',
+  },
+} as const
 export const FUNCTION_CATEGORIES: [string, string][] = [
   ['price', 'Price and corridor'],
   ['competitors', 'Competitors'],
@@ -115,7 +137,7 @@ export function defineBlocks(catalog: Catalog): void {
     ['no change', ''],
     ...catalog.strategies.filter((strategy) => strategy.direction === direction).map((strategy) => [strategy.name, strategy.name]),
   ]
-  const binary = (type: string, ops: string[], inputCheck: string | string[], output: string, colour: string) => ({
+  const binary = (type: string, ops: string[], inputCheck: string | string[], output: string, style: string) => ({
     type,
     message0: '%1 %2 %3',
     args0: [
@@ -125,7 +147,7 @@ export function defineBlocks(catalog: Catalog): void {
     ],
     inputsInline: true,
     output,
-    colour,
+    style,
   })
 
   Blockly.common.defineBlocksWithJsonArray([
@@ -139,7 +161,7 @@ export function defineBlocks(catalog: Catalog): void {
       args2: [{ type: 'input_statement', name: 'BODY', check: 'sl_if' }],
       message3: 'return %1',
       args3: [{ type: 'input_value', name: 'RESULT', check: 'Action' }],
-      colour: COLOUR.program,
+      style: 'sl_program',
       tooltip: 'The program. The final `return` is this fixed socket: it cannot be left out or moved.',
     },
     {
@@ -150,7 +172,7 @@ export function defineBlocks(catalog: Catalog): void {
       args1: [{ type: 'input_statement', name: 'DO0' }],
       previousStatement: 'sl_if',
       nextStatement: NESTED,
-      colour: COLOUR.statement,
+      style: 'sl_statement',
       mutator: 'controls_if_mutator',
       extensions: ['sl_if_statement_checks'],
     },
@@ -159,7 +181,7 @@ export function defineBlocks(catalog: Catalog): void {
       message0: 'return %1',
       args0: [{ type: 'input_value', name: 'RESULT', check: 'Action' }],
       previousStatement: 'sl_return',
-      colour: COLOUR.statement,
+      style: 'sl_statement',
       tooltip: 'Ends the program. Only inside `then` / `else`: at the top level use the socket of the program block.',
     },
     {
@@ -170,20 +192,20 @@ export function defineBlocks(catalog: Catalog): void {
         { type: 'field_dropdown', name: 'HIKE', options: strategyOptions('hike') },
       ],
       output: 'Action',
-      colour: COLOUR.action,
+      style: 'sl_action',
       tooltip: 'Strategy per direction. Both set to "no change" is `stay`.',
     },
-    binary('sl_logic', ['and', 'or'], 'Boolean', 'Boolean', COLOUR.logic),
-    binary('sl_compare', ['==', '!=', '<', '<=', '>', '>='], VALUE as unknown as string, 'Boolean', COLOUR.logic),
-    binary('sl_arith', ['+', '-', '*', '/'], 'Number', 'Number', COLOUR.number),
-    { type: 'sl_not', message0: 'not %1', args0: [{ type: 'input_value', name: 'A', check: 'Boolean' }], output: 'Boolean', colour: COLOUR.logic },
-    { type: 'sl_negate', message0: '- %1', args0: [{ type: 'input_value', name: 'A', check: 'Number' }], output: 'Number', colour: COLOUR.number },
+    binary('sl_logic', ['and', 'or'], 'Boolean', 'Boolean', 'sl_logic'),
+    binary('sl_compare', ['==', '!=', '<', '<=', '>', '>='], VALUE as unknown as string, 'Boolean', 'sl_logic'),
+    binary('sl_arith', ['+', '-', '*', '/'], 'Number', 'Number', 'sl_number'),
+    { type: 'sl_not', message0: 'not %1', args0: [{ type: 'input_value', name: 'A', check: 'Boolean' }], output: 'Boolean', style: 'sl_logic' },
+    { type: 'sl_negate', message0: '- %1', args0: [{ type: 'input_value', name: 'A', check: 'Number' }], output: 'Number', style: 'sl_number' },
     {
       type: 'sl_boolean',
       message0: '%1',
       args0: [{ type: 'field_dropdown', name: 'BOOL', options: [['true', 'true'], ['false', 'false']] }],
       output: 'Boolean',
-      colour: COLOUR.logic,
+      style: 'sl_logic',
     },
   ])
   defineFunctionBlocks(catalog.systemFunctions)
@@ -192,7 +214,7 @@ export function defineBlocks(catalog: Catalog): void {
     init(this: Blockly.Block) {
       this.appendDummyInput().appendField(new Blockly.FieldTextInput('0', (text: string) => normalizeNumber(text)), 'NUM')
       this.setOutput(true, 'Number')
-      this.setColour(COLOUR.number)
+      this.setStyle('sl_number')
     },
   }
 
@@ -229,7 +251,7 @@ export function defineBlocks(catalog: Catalog): void {
       this.appendValueInput('VALUE').setCheck(VALUE).appendField('const').appendField(name, 'NAME').appendField('=')
       this.setPreviousStatement(true, 'sl_const')
       this.setNextStatement(true, 'sl_const')
-      this.setColour(COLOUR.constant)
+      this.setStyle('sl_constant')
     },
   }
 
@@ -243,7 +265,7 @@ export function defineBlocks(catalog: Catalog): void {
       this.appendDummyInput().appendField(looseDropdown(names, 'no constants'), 'NAME')
       // shortcut: accepts both value types; the real type of a constant is checked by the backend (E0301/E0302)
       this.setOutput(true, VALUE)
-      this.setColour(COLOUR.constant)
+      this.setStyle('sl_constant')
     },
   }
 
@@ -257,7 +279,7 @@ export function defineBlocks(catalog: Catalog): void {
       })
       this.appendDummyInput().appendField('fn::').appendField(program, 'PROGRAM')
       this.setOutput(true, 'Action')
-      this.setColour(COLOUR.action)
+      this.setStyle('sl_action')
       this.setTooltip('Runs another program of the same language version. A filled socket overrides that constant of the called program; an empty one keeps its value.')
       this.updateShape_(program.getValue() ?? '')
     },
@@ -305,7 +327,7 @@ export function defineFunctionBlocks(functions: SystemFunction[]): void {
       init(this: Blockly.Block) {
         this.appendDummyInput().appendField(`${fn.name}()${fn.deprecation ? ' ⚠' : ''}`)
         this.setOutput(true, fn.returnType === 'bool' ? 'Boolean' : 'Number')
-        this.setColour(COLOUR.function)
+        this.setStyle('sl_function')
         this.setTooltip(fn.deprecation ? `Deprecated since v${fn.deprecation.since}: ${fn.deprecation.note}.${replacement}` : `${fn.description} (${fn.returnType})`)
       },
     }
@@ -326,7 +348,7 @@ function missingFunctionBlock(name: string): void {
     init(this: Blockly.Block) {
       this.appendDummyInput().appendField(`${name}() ✕`)
       this.setOutput(true, VALUE)
-      this.setColour('#7f1d1d')
+      this.setStyle('sl_missing')
       this.setTooltip('Not a function of this language version.')
     },
   }
@@ -339,20 +361,20 @@ export function toolbox(catalog: Catalog) {
   return {
     kind: 'categoryToolbox',
     contents: [
-      { kind: 'category', name: 'Rules', colour: COLOUR.statement, contents: blocks('sl_if', 'sl_return') },
-      { kind: 'category', name: 'Result', colour: COLOUR.action, contents: blocks('sl_action', 'sl_program_call') },
-      { kind: 'category', name: 'Logic', colour: COLOUR.logic, contents: blocks('sl_compare', 'sl_logic', 'sl_not', 'sl_boolean') },
-      { kind: 'category', name: 'Numbers', colour: COLOUR.number, contents: blocks('sl_number', 'sl_arith', 'sl_negate') },
+      { kind: 'category', name: 'Rules', categorystyle: 'sl_statement', contents: blocks('sl_if', 'sl_return') },
+      { kind: 'category', name: 'Result', categorystyle: 'sl_action', contents: blocks('sl_action', 'sl_program_call') },
+      { kind: 'category', name: 'Logic', categorystyle: 'sl_logic', contents: blocks('sl_compare', 'sl_logic', 'sl_not', 'sl_boolean') },
+      { kind: 'category', name: 'Numbers', categorystyle: 'sl_number', contents: blocks('sl_number', 'sl_arith', 'sl_negate') },
       {
         kind: 'category',
         name: 'Constants',
-        colour: COLOUR.constant,
+        categorystyle: 'sl_constant',
         contents: [{ kind: 'block', type: 'sl_const', fields: { NAME: 'limit' }, inputs: { VALUE: { block: { type: 'sl_number' } } } }, ...blocks('sl_const_ref')],
       },
       ...FUNCTION_CATEGORIES.map(([category, name]) => ({
         kind: 'category',
         name,
-        colour: COLOUR.function,
+        categorystyle: `sl_fn_${category}`,
         contents: blocks(...catalog.systemFunctions.filter((fn) => fn.category === category).map((fn) => FUNCTION_PREFIX + fn.name)),
       })),
     ],

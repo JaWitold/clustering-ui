@@ -17,15 +17,18 @@ const value = (metric: TrendMetric, raw: number): number => (isMoney(metric) ? r
 
 const label = (segment: SegmentDailyMembershipTotals): string => segment.segmentName || `Segment #${segment.segmentId}`
 
+const LINE_DASHES = ['solid', 'dash', 'dot', 'dashdot', 'longdash'] as const
+const MARKER_SYMBOLS = ['circle', 'square', 'diamond', 'triangle-up', 'cross'] as const
+
 export const segmentTraces = (daily: SegmentDailyMembershipTotals[], metric: TrendMetric, color: (segmentId: number) => string) =>
-  daily.map((segment) => ({
+  daily.map((segment, index) => ({
     type: 'scatter' as const,
     mode: 'lines+markers' as const,
     name: label(segment),
     x: segment.days.map((d) => d.day),
     y: segment.days.map((d) => value(metric, d[metric])),
-    line: { color: color(segment.segmentId), width: 2 },
-    marker: { size: 5 },
+    line: { color: color(segment.segmentId), width: 2.2, dash: LINE_DASHES[index % LINE_DASHES.length] },
+    marker: { size: 5.5, symbol: MARKER_SYMBOLS[index % MARKER_SYMBOLS.length] },
   }))
 
 export const stackedTraces = (daily: SegmentDailyMembershipTotals[], metric: TrendMetric, color: (segmentId: number) => string) =>

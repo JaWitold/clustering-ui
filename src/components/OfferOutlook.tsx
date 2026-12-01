@@ -1,14 +1,14 @@
-import React, { useMemo } from 'react'
+import React, { useMemo, useState } from 'react'
 import { ArrowRight, Repeat, TrendingDown, TrendingUp } from 'lucide-react'
 import type { AssignmentChange, AuctionDynamics, AuctionSegment } from '../types/clustering'
 import { TRAITS } from '../utils/featureFormat'
 import { CHANGE_TYPES, addDays, featureLabel, segmentName, signed, yesterday } from '../utils/drift'
 import { summarizeOfferCycles } from '../utils/segmentMovement'
 import { PlotlyChart } from './PlotlyChart'
-import { Badge } from './ui'
+import { Badge, SegmentedControl } from './ui'
 
 export const TRAIL_DAYS = 30
-const CHART_MARGIN = { l: 48, r: 16, t: 16, b: 36 }
+const CHART_MARGIN = { l: 44, r: 12, t: 12, b: 32 }
 const MAX_SHIFTS = 5
 
 const EVENT_DOT: Record<string, string> = {
@@ -20,7 +20,7 @@ const EVENT_DOT: Record<string, string> = {
   New: 'bg-slate-500',
 }
 
-/** Last 30 days of trajectory charts, top 5 feature shifts, and segment history (showing cycle path bar only when bouncing). */
+/** Last 30 days: single switched trajectory chart (margin or distances), top 5 feature shifts, and segment history. */
 export const OfferOutlook: React.FC<{
   trail: AuctionDynamics[]
   changes: AssignmentChange[]
@@ -28,6 +28,7 @@ export const OfferOutlook: React.FC<{
   currentSegmentId?: number
   asOfDay?: string
 }> = ({ trail, changes, segments, currentSegmentId, asOfDay }) => {
+  const [chartMode, setChartMode] = useState<'margin' | 'distances'>('margin')
   const latest = trail.length > 0 ? trail[trail.length - 1] : null
   const endDay = latest?.day ?? asOfDay ?? yesterday()
   const startDay = addDays(endDay, -(TRAIL_DAYS - 1))
@@ -43,6 +44,10 @@ export const OfferOutlook: React.FC<{
     const eventRows = changes.filter((c) => c.type !== 'New' && days.includes(c.day))
     const moves = eventRows.filter((c) => c.type === 'Switched' || c.type === 'Promoted')
     const signals = eventRows.filter((c) => c.type !== 'Switched' && c.type !== 'Promoted')
+    const margins = trail.map((row) => row.switchMargin).filter((v): v is number => v !== null)
+    const minY = margins.length ? Math.min(...margins, 0) : -1
+    const maxY = margins.length ? Math.max(...margins, 0) : 0.2
+    const span = Math.max(maxY - minY, 0.2)
 
     return {
       data: [
@@ -64,7 +69,7 @@ export const OfferOutlook: React.FC<{
           type: 'scatter',
           mode: 'markers',
           name: 'Proposed / cancelled',
-          marker: { size: 7, symbol: 'diamond-open', color: '#94a3b8', line: { color: '#94a3b8', width: 1.5 } },
+          marker: { size: 9, symbol: 'diamond', color: '#0f172a', line: { color: '#fbbf24', width: 2 } },
           hovertemplate: '%{x}<br>%{text}<extra></extra>',
         },
         {
@@ -74,15 +79,19 @@ export const OfferOutlook: React.FC<{
           type: 'scatter',
           mode: 'markers',
           name: 'Switched',
-          marker: { size: 9, symbol: 'circle', color: '#c084fc', line: { color: '#0f172a', width: 1.5 } },
+          marker: { size: 11, symbol: 'circle', color: '#c084fc', line: { color: '#f8fafc', width: 1.5 } },
           hovertemplate: '%{x}<br>%{text}<extra></extra>',
         },
       ],
       layout: {
         margin: CHART_MARGIN,
         showlegend: false,
-        yaxis: { title: { text: 'margin', font: { size: 11 } }, zeroline: false },
-        xaxis: { type: 'date', tickformat: '%b %d' },
+        yaxis: {
+          title: { text: 'margin', font: { size: 11 } },
+          zeroline: false,
+          range: [minY - span * 0.1, Math.max(0.15, maxY + span * 0.12)],
+        },
+        xaxis: { type: 'date', tickformat: '%Y-%m-%d', nticks: 5 },
         shapes: [
           {
             type: 'line',
@@ -92,7 +101,7 @@ export const OfferOutlook: React.FC<{
             yref: 'y',
             y0: 0,
             y1: 0,
-            line: { color: 'rgba(251, 113, 133, 0.55)', width: 1.2, dash: 'dot' },
+            line: { color: 'rgba(251, 113, 133, 0.7)', width: 1.4, dash: 'dot' },
           },
         ],
       },
@@ -125,9 +134,9 @@ export const OfferOutlook: React.FC<{
       }),
       layout: {
         margin: CHART_MARGIN,
-        legend: { orientation: 'h', y: -0.25, font: { size: 10 } },
-        yaxis: { title: { text: 'distance to segment centre', font: { size: 11 } } },
-        xaxis: { type: 'date', tickformat: '%b %d' },
+        legend: { orientation: 'h', y: -0.28, x: 0, font: { size: 10 } },
+        yaxis: { title: { text: 'distance to centre', font: { size: 11 } }, automargin: true },
+        xaxis: { type: 'date', tickformat: '%Y-%m-%d', nticks: 5, automargin: true },
       },
     }
   }, [trail, latest, segments])
@@ -143,14 +152,34 @@ export const OfferOutlook: React.FC<{
   return (
     <div className="space-y-4">
       {latest && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <Panel title="Switch margin" hint="Below the dashed line another segment is nearer. Purple dots mark switches; diamonds mark proposals.">
-            <PlotlyChart data={marginChart.data} layout={marginChart.layout} className="w-full h-64" />
-          </Panel>
-          <Panel title="Distance to nearest segments" hint="Held segment is solid white; runner-up is dashed purple; others are muted.">
-            <PlotlyChart data={distanceChart.data} layout={distanceChart.layout} className="w-full h-64" />
-          </Panel>
-        </div>
+        <section className="bg-card border border-border rounded-xl p-4" aria-label="Trajectory chart">
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+            <div>
+              <h3 className="text-sm font-semibold text-foreground">
+                {chartMode === 'margin' ? 'Switch margin' : 'Distance to nearest segments'}
+              </h3>
+              <p className="text-[11px] text-muted-foreground">
+                {chartMode === 'margin'
+                  ? 'Below the dashed line another segment is nearer. Purple dots mark switches; diamonds mark proposals.'
+                  : 'Held segment is solid white; runner-up is dashed purple; others are muted.'}
+              </p>
+            </div>
+            <SegmentedControl
+              value={chartMode}
+              ariaLabel="Trajectory view"
+              options={[
+                { value: 'margin', label: 'Switch margin' },
+                { value: 'distances', label: 'Segment distances' },
+              ]}
+              onChange={setChartMode}
+            />
+          </div>
+          {chartMode === 'margin' ? (
+            <PlotlyChart data={marginChart.data} layout={marginChart.layout} className="w-full h-56 sm:h-64" />
+          ) : (
+            <PlotlyChart data={distanceChart.data} layout={distanceChart.layout} className="w-full h-56 sm:h-64" />
+          )}
+        </section>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -160,22 +189,30 @@ export const OfferOutlook: React.FC<{
               <div className="py-8 text-center text-xs text-muted-foreground">No prior day recorded for comparison.</div>
             ) : (
               <ul className="space-y-3">
-                {movers.map((mover) => (
-                  <li key={mover.feature} className="text-xs">
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-foreground/90 truncate" title={TRAITS[mover.feature]?.hint}>
-                        {featureLabel(mover.feature)}
-                      </span>
-                      <span className="font-mono text-muted-foreground flex items-center gap-1 tabular-nums">
-                        {mover.value < 0 ? <TrendingDown className="w-3 h-3" /> : <TrendingUp className="w-3 h-3" />}
-                        <span className="text-foreground">{signed(mover.value)}</span>
-                      </span>
-                    </div>
-                    <div className="h-1.5 mt-1.5 rounded-full bg-slate-800/80 overflow-hidden">
-                      <div className="h-full rounded-full bg-slate-500/75" style={{ width: `${mover.share}%` }} />
-                    </div>
-                  </li>
-                ))}
+                {movers.map((mover) => {
+                  const neg = mover.value < 0
+                  const halfWidth = `${mover.share / 2}%`
+                  return (
+                    <li key={mover.feature} className="text-xs">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-foreground/90 truncate" title={TRAITS[mover.feature]?.hint}>
+                          {featureLabel(mover.feature)}
+                        </span>
+                        <span className={`font-mono flex items-center gap-1 tabular-nums ${neg ? 'text-sky-300' : 'text-emerald-300'}`}>
+                          {neg ? <TrendingDown className="w-3 h-3" /> : <TrendingUp className="w-3 h-3" />}
+                          <span>{signed(mover.value)}</span>
+                        </span>
+                      </div>
+                      <div className="relative h-1.5 mt-1.5 rounded-full bg-slate-800/80 overflow-hidden">
+                        <div className="absolute inset-y-0 left-1/2 w-px bg-slate-600/80" />
+                        <div
+                          className={`absolute inset-y-0 rounded-full ${neg ? 'bg-sky-400/80' : 'bg-emerald-400/80'}`}
+                          style={neg ? { right: '50%', width: halfWidth } : { left: '50%', width: halfWidth }}
+                        />
+                      </div>
+                    </li>
+                  )
+                })}
               </ul>
             )}
           </Panel>
@@ -242,17 +279,19 @@ export const OfferOutlook: React.FC<{
           ) : (
             <ol className="divide-y divide-border/50 max-h-60 overflow-y-auto pr-1 [scrollbar-color:#334155_transparent] [scrollbar-width:thin]">
               {changes.map((change) => (
-                <li key={change.id} className="py-1.5 flex items-center gap-2.5 text-xs">
-                  <span className="font-mono text-muted-foreground w-20 shrink-0">{change.day}</span>
-                  <span className="inline-flex items-center gap-1.5 w-20 shrink-0 text-foreground/90 font-medium" title={CHANGE_TYPES[change.type].hint}>
-                    <span className={`size-1.5 rounded-full shrink-0 ${EVENT_DOT[change.type] ?? 'bg-slate-400'}`} />
-                    <span>{CHANGE_TYPES[change.type].label}</span>
-                  </span>
-                  <span className="text-muted-foreground truncate">
+                <li key={change.id} className="py-2 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2.5 text-xs">
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <span className="font-mono text-muted-foreground w-20 shrink-0">{change.day}</span>
+                    <span className="inline-flex items-center gap-1.5 w-20 shrink-0 text-foreground/90 font-medium" title={CHANGE_TYPES[change.type].hint}>
+                      <span className={`size-1.5 rounded-full shrink-0 ${EVENT_DOT[change.type] ?? 'bg-slate-400'}`} />
+                      <span>{CHANGE_TYPES[change.type].label}</span>
+                    </span>
+                  </div>
+                  <span className="text-muted-foreground break-words leading-snug">
                     {change.fromSegment ? (
                       <>
                         {segmentName(change.fromSegment.id, segments)}
-                        <ArrowRight className="w-3 h-3 inline mx-1 text-slate-600" />
+                        <ArrowRight className="w-3 h-3 inline mx-1 text-slate-500" />
                       </>
                     ) : null}
                     <span className="text-foreground">{segmentName(change.toSegment.id, segments)}</span>

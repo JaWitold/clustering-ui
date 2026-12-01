@@ -36,30 +36,32 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({
         color: '#94a3b8',
         family: 'system-ui, -apple-system, sans-serif',
       },
-      margin: { l: 50, r: 25, t: 50, b: 50 },
+      margin: { l: 44, r: 16, t: 20, b: 36 },
       hoverlabel: {
         bgcolor: '#1e293b',
         bordercolor: '#64748b',
         font: { color: '#f8fafc', size: 12 },
       },
+      ...layout,
       xaxis: {
         gridcolor: '#1e293b',
         zerolinecolor: '#334155',
         tickcolor: '#334155',
+        automargin: true,
         ...(layout.xaxis || {}),
       },
       yaxis: {
         gridcolor: '#1e293b',
         zerolinecolor: '#334155',
         tickcolor: '#334155',
+        automargin: true,
         ...(layout.yaxis || {}),
       },
-      ...layout,
     }
 
     const mergedConfig = {
       responsive: true,
-      displayModeBar: 'hover',
+      displayModeBar: false,
       displaylogo: false,
       modeBarButtonsToRemove: ['lasso2d', 'select2d'],
       ...config,

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import {
   AlertTriangle,
   ArrowLeft,
@@ -10,7 +10,8 @@ import {
   FlaskConical,
   ListChecks,
   Loader2,
-  MoreHorizontal,
+  PanelLeft,
+  Plus,
   RefreshCw,
   Search,
   XCircle,
@@ -22,6 +23,7 @@ import type { SystemFunction } from '../strategyLanguage/catalog'
 import { humanize } from '../strategyLanguage/describe'
 import type { Hole } from '../strategyLanguage/mapping'
 import { href, navigate, setLeaveGuard, useRoute } from '../router'
+import { SegmentedControl } from './ui'
 import { StrategyProgramEditor, type BlockMark, type EditorChange, type EditorHandle } from './StrategyProgramEditor'
 import { Verdict } from './ProgramOutline'
 import {
@@ -38,8 +40,16 @@ import { CopyButton, OfferTestForm, PricingBanner } from './pricingShared'
 
 type Panel = 'problems' | 'test' | 'functions' | 'text' | 'ast'
 
-/** Blockly editor for creating or editing a strategy program, with Problems, Test, Functions, and More (Text/AST). */
+const subscribeNarrowEditor = (cb: () => void) => {
+  const mql = window.matchMedia('(max-width: 1023px)')
+  mql.addEventListener('change', cb)
+  return () => mql.removeEventListener('change', cb)
+}
+const getNarrowEditor = () => window.matchMedia('(max-width: 1023px)').matches
+
+/** Blockly editor for creating or editing a strategy program, with Problems, Test, Functions, and Text/AST. */
 export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId }) => {
+  const isNarrowEditor = useSyncExternalStore(subscribeNarrowEditor, getNarrowEditor, () => false)
   const { query } = useRoute()
   const initialOffer = query.offer?.trim() || null
   const requestedVersion = query.version && /^\d+$/.test(query.version) ? Number(query.version) : null
@@ -58,23 +68,15 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
   const [validating, setValidating] = useState(false)
   const [busy, setBusy] = useState(false)
   const [panel, setPanel] = useState<Panel>(initialOffer ? 'test' : 'problems')
+  const [mobilePane, setMobilePane] = useState<'blocks' | 'panel'>('blocks')
+  const [mobileToolboxOpen, setMobileToolboxOpen] = useState(false)
   const [fnSearch, setFnSearch] = useState('')
-  const [moreOpen, setMoreOpen] = useState(false)
   const [testOffer, setTestOffer] = useState<string | null>(initialOffer)
   const [test, setTest] = useState<{ saved: Trace | null; draft: Trace | null; error: string | null } | null>(null)
   const [paste, setPaste] = useState<string | null>(null)
 
   const editor = useRef<EditorHandle>(null)
-  const moreRef = useRef<HTMLDivElement>(null)
   const bypassGuard = useRef(false)
-
-  useEffect(() => {
-    const onDown = (event: MouseEvent) => {
-      if (moreRef.current && !moreRef.current.contains(event.target as Node)) setMoreOpen(false)
-    }
-    window.addEventListener('mousedown', onDown)
-    return () => window.removeEventListener('mousedown', onDown)
-  }, [])
 
   useEffect(() => {
     let stale = false
@@ -259,7 +261,11 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
       ? { tone: 'text-rose-300 bg-rose-500/10', icon: <XCircle className="size-3.5" />, text: `${errors} error${errors > 1 ? 's' : ''}` }
       : validating || !fresh
         ? { tone: 'text-slate-400 bg-slate-800', icon: <Loader2 className="size-3.5 animate-spin" />, text: 'Checking…' }
-        : { tone: 'text-emerald-300 bg-emerald-500/10', icon: <CheckCircle2 className="size-3.5" />, text: dirty ? 'Valid · unsaved' : 'Valid · saved' }
+        : programId === null && (!name.trim() || !isValidName(slug))
+          ? { tone: 'text-slate-300 bg-slate-800', icon: <FileText className="size-3.5" />, text: 'Draft · needs name & slug' }
+          : programId === null
+            ? { tone: 'text-emerald-300 bg-emerald-500/10', icon: <CheckCircle2 className="size-3.5" />, text: 'Ready · unsaved' }
+            : { tone: 'text-emerald-300 bg-emerald-500/10', icon: <CheckCircle2 className="size-3.5" />, text: dirty ? 'Valid · unsaved' : 'Valid · saved' }
 
   const canSave = dirty && !busy && !holes.length && !errors && fresh && name.trim() !== '' && (programId !== null || isValidName(slug))
   const text = (fresh ? validation.text : null) ?? (!dirty ? (selected?.source ?? null) : null)
@@ -285,14 +291,14 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
 
       {banner && <PricingBanner text={banner} onClose={() => setBanner(null)} />}
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate-900 p-2.5">
-        <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Program name" className={`${pricingInput} w-56`} aria-label="Program name" />
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-2.5">
+        <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Program name" className={`${pricingInput} w-full sm:w-56`} aria-label="Program name" />
         {programId === null && (
           <input
             value={slug}
             onChange={(event) => setSlug(event.target.value)}
             placeholder="slug_for_fn_calls"
-            className={`${pricingInput} w-48 font-mono ${slug && !isValidName(slug) ? 'border-rose-700' : ''}`}
+            className={`${pricingInput} w-full sm:w-48 font-mono ${slug && !isValidName(slug) ? 'border-rose-500/60' : ''}`}
             aria-label="Slug"
             title="Lowercase letters, digits and _; used in fn::slug() and cannot change later"
           />
@@ -314,77 +320,73 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
         </div>
       </div>
 
+      <div className="lg:hidden flex items-center justify-between gap-2">
+        <SegmentedControl
+          value={mobilePane}
+          ariaLabel="Editor view"
+          options={[
+            { value: 'blocks', label: 'Blocks' },
+            { value: 'panel', label: `Inspector${holes.length + diagnostics.length > 0 ? ` (${holes.length + diagnostics.length})` : ''}` },
+          ]}
+          onChange={setMobilePane}
+        />
+        {mobilePane === 'blocks' && (
+          <button
+            type="button"
+            aria-pressed={mobileToolboxOpen}
+            onClick={() => setMobileToolboxOpen((v) => !v)}
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+              mobileToolboxOpen ? 'border-primary/60 bg-primary/15 text-foreground' : 'border-border bg-card text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            <PanelLeft className="size-3.5" />
+            <span>Toolbox</span>
+          </button>
+        )}
+      </div>
+
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_23rem]">
-        <div className="h-[70vh] min-h-[28rem] overflow-hidden rounded-xl border border-slate-800">
-          <StrategyProgramEditor ref={editor} program={loaded} functions={functions} onChange={setDraft} marks={marks} highlight={highlight} />
+        <div className={`${mobilePane === 'blocks' ? 'block' : 'hidden lg:block'} h-[65vh] lg:h-[70vh] min-h-[24rem] lg:min-h-[28rem] overflow-hidden rounded-xl border border-border`}>
+          <StrategyProgramEditor
+            ref={editor}
+            program={loaded}
+            functions={functions}
+            onChange={setDraft}
+            marks={marks}
+            highlight={highlight}
+            toolboxVisible={!isNarrowEditor || mobileToolboxOpen}
+          />
         </div>
 
-        <aside className="flex h-[70vh] min-h-[28rem] flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-900">
-          <div className="flex items-center border-b border-slate-800 px-1" role="tablist">
+        <aside className={`${mobilePane === 'panel' ? 'flex' : 'hidden lg:flex'} h-[65vh] lg:h-[70vh] min-h-[24rem] lg:min-h-[28rem] flex-col overflow-hidden rounded-xl border border-border bg-card`}>
+          <div className="flex items-center border-b border-border px-1 overflow-x-auto [scrollbar-width:none]" role="tablist">
             {(
               [
                 ['problems', 'Problems', <ListChecks key="p" className="size-4" />, holes.length + diagnostics.length],
                 ['test', 'Test', <FlaskConical key="t" className="size-4" />, 0],
                 ['functions', 'Functions', <BookOpen key="f" className="size-4" />, 0],
+                ['text', 'Text', <FileText key="x" className="size-4" />, 0],
               ] as const
             ).map(([id, label, icon, count]) => (
               <button
                 key={id}
                 role="tab"
-                aria-selected={panel === id}
+                aria-selected={panel === id || (id === 'text' && panel === 'ast')}
                 onClick={() => setPanel(id)}
-                className={`flex items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-medium ${
-                  panel === id ? 'border-purple-500 text-slate-50' : 'border-transparent text-slate-400 hover:text-slate-200'
+                className={`flex items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-medium whitespace-nowrap ${
+                  panel === id || (id === 'text' && panel === 'ast')
+                    ? 'border-primary text-foreground'
+                    : 'border-transparent text-muted-foreground hover:text-foreground'
                 }`}
               >
                 {icon}
                 <span>{label}</span>
-                {count > 0 && <span className="rounded-full bg-slate-800 px-1.5 text-[11px] text-slate-300">{count}</span>}
+                {count > 0 && <span className="rounded-full bg-muted px-1.5 text-[11px] text-muted-foreground">{count}</span>}
               </button>
             ))}
-
-            <div className="relative ml-auto" ref={moreRef}>
-              <button
-                onClick={() => setMoreOpen((o) => !o)}
-                aria-haspopup="menu"
-                aria-expanded={moreOpen}
-                className={`flex items-center gap-1 border-b-2 px-2.5 py-2 text-xs font-medium ${
-                  panel === 'text' || panel === 'ast' ? 'border-purple-500 text-slate-50' : 'border-transparent text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                <MoreHorizontal className="size-4" />
-                <span>{panel === 'text' ? 'Text' : panel === 'ast' ? 'AST' : 'More'}</span>
-              </button>
-              {moreOpen && (
-                <div role="menu" className="absolute right-0 mt-1 w-32 rounded-xl border border-slate-700 bg-slate-900 shadow-2xl p-1 z-30 flex flex-col">
-                  <button
-                    role="menuitem"
-                    onClick={() => {
-                      setPanel('text')
-                      setMoreOpen(false)
-                    }}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-slate-200 hover:bg-slate-800 text-left"
-                  >
-                    <FileText className="size-3.5 text-slate-400" />
-                    <span>Text</span>
-                  </button>
-                  <button
-                    role="menuitem"
-                    onClick={() => {
-                      setPanel('ast')
-                      setMoreOpen(false)
-                    }}
-                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs text-slate-200 hover:bg-slate-800 text-left"
-                  >
-                    <Braces className="size-3.5 text-slate-400" />
-                    <span>AST</span>
-                  </button>
-                </div>
-              )}
-            </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-auto p-3">
+          <div className="min-h-0 flex-1 overflow-y-auto p-3 flex flex-col">
             {panel === 'problems' && (
               <ul className="flex flex-col gap-1.5">
                 {holes.map((hole, index) => (
@@ -424,7 +426,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
             {panel === 'test' && (
               <div className="flex flex-col gap-3">
                 <p className="text-xs text-slate-400">Run this draft on an offer. It reruns after every change; nothing is saved or sent.</p>
-                <OfferTestForm key={testOffer ?? ''} onSubmit={(offerId) => setTestOffer(offerId)} busy={validating} label="Run" initial={testOffer ?? ''} />
+                <OfferTestForm key={testOffer ?? ''} onSubmit={(offerId) => setTestOffer(offerId)} busy={validating} label="Run test" initial={testOffer ?? ''} />
                 {holes.length > 0 && testOffer && <p className="text-sm text-amber-300">Fill the empty sockets to run the test.</p>}
                 {test?.error && <p className="text-sm text-rose-300">{test.error}</p>}
                 {test?.draft && (
@@ -456,10 +458,22 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
                         <h3 className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</h3>
                         {inCategory.map((fn) => (
                           <div key={fn.name} className="rounded-lg px-2 py-2 hover:bg-slate-800/60">
-                            <div className="flex items-baseline gap-2">
+                            <div className="flex items-center gap-2">
                               <span className="text-sm text-slate-200">{humanize(fn.name)}</span>
                               {fn.deprecation && <span className="rounded bg-amber-500/15 px-1.5 text-[10px] text-amber-300">deprecated</span>}
                               <span className="ml-auto shrink-0 text-[11px] text-slate-500">{kindOfFunction(fn)}</span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  editor.current?.insertFunction(fn.name)
+                                  if (isNarrowEditor) setMobilePane('blocks')
+                                }}
+                                title={`Insert ${fn.name}() block`}
+                                className="inline-flex items-center gap-0.5 rounded border border-border bg-background/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-200 hover:border-purple-400/60 hover:text-purple-200"
+                              >
+                                <Plus className="size-3" />
+                                <span>Insert</span>
+                              </button>
                             </div>
                             <div className="font-mono text-xs text-slate-500">{fn.name}()</div>
                             <p className="mt-0.5 text-xs text-slate-400">{fn.description}</p>
@@ -485,13 +499,18 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
             )}
 
             {panel === 'text' && (
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between">
-                  <p className="text-xs text-slate-400">Canonical text, printed by the backend</p>
-                  {text && <CopyButton text={text} />}
+              <div className="flex min-h-0 flex-1 flex-col gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+                  <p className="text-xs text-slate-400">Canonical text</p>
+                  <div className="flex items-center gap-1">
+                    {text && <CopyButton text={text} />}
+                    <button className={pricingBtn.ghost} onClick={() => setPanel('ast')}>
+                      <Braces className="size-3.5" /> AST
+                    </button>
+                  </div>
                 </div>
                 {text ? (
-                  <pre className="overflow-auto rounded-lg bg-slate-950 p-3 font-mono text-xs leading-5 text-slate-200">{text}</pre>
+                  <pre className="min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-slate-950 p-3 font-mono text-xs leading-5 text-slate-200">{text}</pre>
                 ) : (
                   <p className="rounded-lg bg-slate-950 p-3 text-sm text-slate-500">
                     {holes.length ? 'Fill the empty sockets first.' : 'No text for this version yet: the fixture backend only prints known programs.'}
@@ -501,10 +520,13 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
             )}
 
             {panel === 'ast' && (
-              <div className="flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs text-slate-400">AST JSON: paste it to an assistant, paste one back</p>
-                  <div className="flex">
+              <div className="flex min-h-0 flex-1 flex-col gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
+                  <p className="text-xs text-slate-400">AST JSON</p>
+                  <div className="flex items-center gap-1">
+                    <button className={pricingBtn.ghost} onClick={() => setPanel('text')}>
+                      <FileText className="size-3.5" /> Text
+                    </button>
                     {draft?.ast && <CopyButton text={JSON.stringify(draft.ast, null, 2)} />}
                     <button className={pricingBtn.ghost} onClick={() => setPaste(paste === null ? '' : null)}>
                       {paste === null ? 'Paste' : 'Cancel'}
@@ -525,7 +547,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
                     </button>
                   </div>
                 ) : (
-                  <pre className="overflow-auto rounded-lg bg-slate-950 p-3 font-mono text-xs leading-5 text-slate-300">{JSON.stringify(draft?.ast, null, 2)}</pre>
+                  <pre className="min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-slate-950 p-3 font-mono text-xs leading-5 text-slate-300">{JSON.stringify(draft?.ast, null, 2)}</pre>
                 )}
               </div>
             )}

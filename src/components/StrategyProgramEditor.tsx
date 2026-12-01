@@ -1,30 +1,62 @@
 import React, { useEffect, useImperativeHandle, useRef } from 'react'
 import * as Blockly from 'blockly'
 import { fixtureCatalog, type SystemFunction } from '../strategyLanguage/catalog'
-import { CONNECTION_CHECKER, defineBlocks, defineFunctionBlocks, defineMissingFunctionBlocks, foldNegations, toolbox } from '../strategyLanguage/blocks'
+import { BLOCK_THEME, CONNECTION_CHECKER, defineBlocks, defineFunctionBlocks, defineMissingFunctionBlocks, foldNegations, toolbox } from '../strategyLanguage/blocks'
 import { astToState, blockAt, functionNames, stateToAst, type BlockMap, type Hole, type WorkspaceState } from '../strategyLanguage/mapping'
 import type { Program } from '../strategyLanguage/ast'
 
 export type EditorChange = { ast: Program | null; holes: Hole[]; blocks: BlockMap }
 /** A message shown on a block: by block id (empty socket) or by AST path (backend diagnostic). */
 export type BlockMark = { blockId?: string; path?: string | null; text: string }
-export type EditorHandle = { select: (mark: Omit<BlockMark, 'text'>) => void }
+export type EditorHandle = {
+  select: (mark: Omit<BlockMark, 'text'>) => void
+  insertFunction: (name: string) => void
+}
 
-// 60-30-10: canvas = base slate-950, toolbox and flyout = slate-900/800 surfaces, accent purple for selection
+const blockStyle = (fill: string, stroke: string) => ({
+  colourPrimary: fill,
+  colourSecondary: BLOCK_THEME.border,
+  colourTertiary: stroke,
+})
+
+// Shadcn dark surfaces (#18181b) on zinc-950 (#09090b) dot-grid canvas with subtle semantic border accents
 const theme = Blockly.Theme.defineTheme('strategy_programs', {
   name: 'strategy_programs',
   base: Blockly.Themes.Zelos,
+  blockStyles: {
+    sl_program: blockStyle(BLOCK_THEME.programSurface, BLOCK_THEME.programBorder),
+    sl_statement: blockStyle(BLOCK_THEME.surface, BLOCK_THEME.accent.statement),
+    sl_action: blockStyle(BLOCK_THEME.surface, BLOCK_THEME.accent.action),
+    sl_logic: blockStyle(BLOCK_THEME.surface, BLOCK_THEME.accent.logic),
+    sl_number: blockStyle(BLOCK_THEME.surface, BLOCK_THEME.accent.number),
+    sl_constant: blockStyle(BLOCK_THEME.surface, BLOCK_THEME.accent.constant),
+    sl_function: blockStyle(BLOCK_THEME.surface, BLOCK_THEME.accent.function),
+    sl_missing: blockStyle('#1f1215', BLOCK_THEME.accent.missing),
+  },
+  categoryStyles: {
+    sl_statement: { colour: BLOCK_THEME.accent.statement },
+    sl_action: { colour: BLOCK_THEME.accent.action },
+    sl_logic: { colour: BLOCK_THEME.accent.logic },
+    sl_number: { colour: BLOCK_THEME.accent.number },
+    sl_constant: { colour: BLOCK_THEME.accent.constant },
+    sl_function: { colour: BLOCK_THEME.accent.function },
+    sl_fn_price: { colour: BLOCK_THEME.accent.fnPrice },
+    sl_fn_competitors: { colour: BLOCK_THEME.accent.fnCompetitors },
+    sl_fn_price_changes: { colour: BLOCK_THEME.accent.fnPriceChanges },
+    sl_fn_margin: { colour: BLOCK_THEME.accent.fnMargin },
+    sl_fn_time: { colour: BLOCK_THEME.accent.fnTime },
+  },
   componentStyles: {
-    workspaceBackgroundColour: '#020617',
-    toolboxBackgroundColour: '#0f172a',
-    toolboxForegroundColour: '#cbd5e1',
-    flyoutBackgroundColour: '#1e293b',
-    flyoutForegroundColour: '#e2e8f0',
-    flyoutOpacity: 0.97,
-    scrollbarColour: '#334155',
-    insertionMarkerColour: '#ffffff',
-    insertionMarkerOpacity: 0.3,
-    selectedGlowColour: '#a855f7',
+    workspaceBackgroundColour: BLOCK_THEME.canvas,
+    toolboxBackgroundColour: BLOCK_THEME.surface,
+    toolboxForegroundColour: BLOCK_THEME.text,
+    flyoutBackgroundColour: BLOCK_THEME.surface,
+    flyoutForegroundColour: BLOCK_THEME.text,
+    flyoutOpacity: 0.98,
+    scrollbarColour: '#3f3f46',
+    insertionMarkerColour: BLOCK_THEME.text,
+    insertionMarkerOpacity: 0.25,
+    selectedGlowColour: BLOCK_THEME.accent.action,
   },
   fontStyle: { family: 'system-ui, sans-serif', weight: '500', size: 11 },
 })
@@ -38,10 +70,22 @@ type Props = {
   marks: BlockMark[]
   /** AST paths to glow: the path a test decision took. */
   highlight: string[]
+  toolboxVisible?: boolean
   ref?: React.Ref<EditorHandle>
 }
 
-export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onChange, marks, highlight, ref }) => {
+const resetViewportToProgram = (target: Blockly.WorkspaceSvg) => {
+  Blockly.svgResize(target)
+  const root = target.getBlocksByType('sl_program')[0]
+  if (root) {
+    const xy = root.getRelativeToSurfaceXY()
+    target.scroll(-xy.x + 16, -xy.y + 16)
+  } else {
+    target.scroll(16, 16)
+  }
+}
+
+export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onChange, marks, highlight, toolboxVisible = true, ref }) => {
   const container = useRef<HTMLDivElement>(null)
   const workspace = useRef<Blockly.WorkspaceSvg | null>(null)
   const blocks = useRef<BlockMap>({})
@@ -58,6 +102,7 @@ export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onC
       renderer: 'zelos',
       theme,
       plugins: { connectionChecker: CONNECTION_CHECKER },
+      grid: { spacing: 20, length: 2, colour: BLOCK_THEME.border, snap: true },
       zoom: { controls: true, wheel: true, startScale: 0.75 },
       trashcan: true,
       move: { scrollbars: true, drag: true, wheel: false },
@@ -84,7 +129,10 @@ export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onC
 
   useEffect(() => {
     defineFunctionBlocks(functions)
-    workspace.current?.updateToolbox(toolbox({ ...fixtureCatalog, systemFunctions: functions }))
+    const target = workspace.current
+    if (!target) return
+    target.updateToolbox(toolbox({ ...fixtureCatalog, systemFunctions: functions }))
+    requestAnimationFrame(() => resetViewportToProgram(target))
   }, [functions])
 
   useEffect(() => {
@@ -94,8 +142,14 @@ export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onC
     Blockly.serialization.workspaces.load(astToState(program), target)
     // the program block is the program: it cannot be deleted
     target.getBlocksByType('sl_program')[0]?.setDeletable(false)
-    target.scroll(0, 0)
+    requestAnimationFrame(() => resetViewportToProgram(target))
   }, [program])
+
+  useEffect(() => {
+    const target = workspace.current
+    if (!target) return
+    requestAnimationFrame(() => resetViewportToProgram(target))
+  }, [toolboxVisible])
 
   useEffect(() => {
     const target = workspace.current
@@ -127,7 +181,17 @@ export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onC
       Blockly.common.setSelected(block)
       target.centerOnBlock(block.id)
     },
+    insertFunction(name) {
+      const target = workspace.current
+      if (!target) return
+      const block = target.newBlock(`sl_fn_${name}`)
+      block.initSvg()
+      block.render()
+      block.moveBy(60, 60)
+      Blockly.common.setSelected(block)
+      target.centerOnBlock(block.id)
+    },
   }))
 
-  return <div ref={container} className="h-full w-full" />
+  return <div ref={container} className={`h-full w-full ${toolboxVisible ? '' : 'sl-toolbox-hidden'}`} />
 }

@@ -81,3 +81,28 @@
   stroke: #c084fc;
   stroke-width: 2px;
 }
+
+/* Dark-surface styling for Blockly Zelos literal & dropdown fields */
+.injectionDiv .blocklyEditableField > rect.blocklyFieldRect {
+  fill: #27272a !important;
+  stroke: #3f3f46 !important;
+  stroke-width: 1px !important;
+}
+.injectionDiv .blocklyEditableField > text.blocklyText,
+.injectionDiv .blocklyEditableField > tspan.blocklyText {
+  fill: #f4f4f5 !important;
+}
+.injectionDiv .blocklyDropdownText {
+  fill: #f4f4f5 !important;
+}
+.injectionDiv input.blocklyHtmlInput {
+  background-color: #18181b !important;
+  color: #f4f4f5 !important;
+  border-color: #52525b !important;
+}
+
+/* Collapsible toolbox on narrow screens */
+.sl-toolbox-hidden .blocklyToolboxDiv,
+.sl-toolbox-hidden .blocklyToolbox {
+  display: none !important;
+}
