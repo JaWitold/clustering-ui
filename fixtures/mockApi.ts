@@ -1,9 +1,10 @@
-// Serves /v2.0/price-engine/clustering/* from fixtures/data/*.json (in memory; writes are lost on restart).
+// Serves /v2.0/price-engine/clustering/* (and strategy-programs*, see strategyPrograms.ts) from fixtures/data/*.json (in memory; writes are lost on restart).
 // Mirrors graph-v2 list/detail serialization groups, Yii filter/sort/search and 0-based pagination headers.
 import { readFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 import { addDays, drifts, dynamicsOf, generateChanges, transitions } from './drift.ts'
+import { createStore } from './strategyPrograms.ts'
 
 type Row = Record<string, any>
 
@@ -460,7 +461,11 @@ export function fixturesApi(): Plugin {
   return {
     name: 'clustering-fixtures-api',
     configureServer(server) {
+      const programs = createStore()
       server.middlewares.use((req, res, next) => {
+        if (req.url?.startsWith('/v2.0/price-engine/strategy-')) {
+          return programs.handle(req, new URL(req.url, 'http://fixtures'), res, { send, error, invalid, readBody }).catch((e: Error) => error(res, 500, e.message))
+        }
         if (!req.url?.startsWith(PREFIX)) return next()
         handle(req, res).catch((e: Error) => error(res, 500, e.message))
       })

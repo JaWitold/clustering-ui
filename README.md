@@ -77,9 +77,19 @@ npm run fixtures       # regenerate fixtures (optional date: npm run fixtures --
 - **Auction drill-down** (click any row): 30-day switch-margin trend with event markers, distance to the four nearest segments, the features that moved most on the day, acceleration (difference of two days' margin change) and the auction's full history.
 - Forecast, Drift and Flows need `Clustering:report`; History needs `Clustering:list`. In fixtures mode the data is derived from the assignments by `fixtures/drift.ts`.
 
-### 7. Strategy program editor (prototype)
+### 7. Strategy programs
 
-Block editor (Blockly 13) for the price-engine strategy language v1, the check that its grammar maps to blocks one to one. Tab **Programs**. Runs on fixtures only: nothing is saved, no backend call.
+Tab **Programs**, built around the operator's main question: *why did this offer get this decision?* The backend endpoints (graph-v2 plan tasks 23, 24, 25, 34) do not exist yet; `npm run dev:fixtures` serves them from `fixtures/strategyPrograms.ts` (in memory, fixture offers `1001`–`1006`).
+
+- **Explain an offer** (top bar): `POST /price-engine/strategy-program-evaluations {offerId}` runs the program assigned to the offer's segment. The verdict card shows direction, strategy and target price, or the plain-language reason for no change. The program below is drawn as readable rules (`src/components/ProgramOutline.tsx`): each condition carries live function values and true / false, unreached rules are dimmed, the deciding `return` is marked, delegated programs follow in call order, and an interrupted run shows where it stopped.
+- **Language version** (side panel): opens on the current version, the one the engine runs (`GET /price-engine/strategy-language/versions`); other versions are a select away, with a "not running" note. Programs, functions and the editor palette follow the selected version.
+- **Program list**: search, "needs fix" filter, new, duplicate, delete (409 when called by another program or assigned to a segment).
+- **Functions list**: system functions of the version (`GET /price-engine/strategy-language/system-functions`), grouped as in the palette, with unit, description and deprecation (replacement). A deprecated function is marked ⚠ on blocks and rules (W1001), a removed one ✕ (E0408).
+- Fixtures: v1 is current; v2 holds copies of the v1 programs and drops `mapped_margin_ratio` (deprecated in v1), so its copy of *Cooldown and margin guard* needs a fix.
+- **Edit** (focus mode, list hidden): blocks plus a side panel. *Problems*: empty sockets and backend diagnostics, click to jump to the block; diagnostics sit on blocks by AST path (`stateToAst` returns the path → block map). *Test*: runs the draft on an offer after every change, next to the saved program's decision, and lights the path it took on the blocks. *Text*: canonical text from the backend, copy. *AST*: copy, or paste an AST back into blocks (for AI help). Live validation is debounced; **Check** asks for a logged check (spec §11.7).
+- Colours follow 60-30-10: slate-950 base, slate-900/800 surfaces, purple only for the primary action, the selection and the decision; green / rose / amber only for status.
+
+Blocks and mapping:
 
 - `src/strategyLanguage/blocks.ts`: one block per grammar production (graph-v2 `docs/price-engine/strategy-language/spec-v1.md` §6). Socket shapes carry the types (Boolean, Number, Action).
 - `src/strategyLanguage/mapping.ts`: AST JSON (spec §6.1) ⇄ Blockly workspace state, pure functions. An empty socket is reported as a hole and the AST is not sendable.
@@ -89,7 +99,7 @@ Block editor (Blockly 13) for the price-engine strategy language v1, the check t
 - Catalogue (26 system functions, 17 strategies, callable programs) comes from `fixtures/data/strategy-language/*.json`, generated from spec §12.
 - `fixtures/data/strategy-language/corpus/valid/` is a copy of the frozen conformance corpus (`graph-v2/symfony/tests/Assets/strategy-language/v1/valid/`). `npm test` runs every case through AST → blocks → AST and expects no difference. Refresh the copy with `cp -r` when the corpus gains cases.
 
-Not in the prototype: text printing (the backend prints canonical text from the AST), diagnostics on blocks, saving.
+Not yet: segment assignment and the error log view (graph-v2 task 35), the editor palette reading catalogues from the API (task 26; callable programs come from the program list). The fixture backend prints text only for corpus programs and evaluates with JS numbers and a placeholder price formula.
 
 ### 8. Interactive API Explorer
 - Test every endpoint in the flow with preloaded templates, editable HTTP methods, request bodies, and real-time response inspection (headers, status, timing, JSON body).

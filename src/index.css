@@ -12,3 +12,16 @@
 .injectionDiv svg[display='none'] {
   display: none;
 }
+
+/* toolbox categories at body-text size, not Blockly's default 16px */
+.blocklyToolboxCategoryLabel,
+.blocklyTreeLabel {
+  font-size: 13px;
+}
+
+/* path a test decision took: accent outline instead of Blockly's pale emboss, which reads as "disabled" */
+.injectionDiv .blocklyHighlighted > .blocklyPath {
+  filter: drop-shadow(0 0 5px rgb(168 85 247 / 0.8));
+  stroke: #c084fc;
+  stroke-width: 2px;
+}

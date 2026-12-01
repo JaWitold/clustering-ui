@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import * as Blockly from 'blockly'
 import { fixtureCatalog } from '../src/strategyLanguage/catalog.ts'
 import { CONNECTION_CHECKER, defineBlocks, foldNegations, isValidName } from '../src/strategyLanguage/blocks.ts'
-import { astToState, normalizeNumber, stateToAst, type WorkspaceState } from '../src/strategyLanguage/mapping.ts'
+import { astToState, blockAt, normalizeNumber, stateToAst, type WorkspaceState } from '../src/strategyLanguage/mapping.ts'
 
 const corpus = new URL('../fixtures/data/strategy-language/corpus/valid/', import.meta.url)
 const cases = readdirSync(corpus).filter((file) => file.endsWith('.ast.json'))
@@ -119,4 +119,30 @@ test('number literals follow the lexer rules', () => {
 test('constant names follow the identifier rules', () => {
   const rows: [string, boolean][] = [['limit', true], ['a'.repeat(64), true], ['a'.repeat(65), false], ['Limit', false], ['let', false], ['v2', false], ['2x', false], ['', false]]
   for (const [name, expected] of rows) assert.equal(isValidName(name), expected, name)
+})
+
+const pointer = (root: unknown, path: string) =>
+  path.split('/').slice(1).reduce<unknown>((node, key) => (node as Record<string, unknown> | undefined)?.[key], root)
+
+for (const file of cases) {
+  test(`every block has one AST path and every path names a node: ${file}`, () => {
+    const ast = JSON.parse(readFileSync(new URL(file, corpus), 'utf8'))
+    const workspace = load(astToState(ast))
+    const { blocks } = stateToAst(save(workspace))
+    for (const path of Object.keys(blocks)) assert.equal(typeof pointer(ast, path), 'object', path)
+    assert.deepEqual(new Set(Object.values(blocks)), new Set(workspace.getAllBlocks(false).map((block) => block.id)))
+  })
+}
+
+test('a diagnostic path without a block of its own lands on the nearest block above it', () => {
+  assert.equal(blockAt({ '': 'root', '/statements/0': 'if' }, '/statements/0/branches/1'), 'if')
+  assert.equal(blockAt({ '': 'root' }, '/result/value/overrides/0'), 'root')
+  assert.equal(blockAt({}, '/x'), undefined)
+})
+
+test('a program call to an unknown program shows that slug, not the first known one', () => {
+  const workspace = load(program({ RESULT: { block: { type: 'sl_program_call', fields: { PROGRAM: 'standrd' } } } }))
+  const field = workspace.getBlocksByType('sl_program_call')[0].getField('PROGRAM')!
+  assert.equal(field.getValue(), 'standrd')
+  assert.equal(field.getText(), 'standrd')
 })
