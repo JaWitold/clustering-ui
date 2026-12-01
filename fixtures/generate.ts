@@ -159,7 +159,13 @@ const offsets = (profile: string) => {
   const o = PROFILES[profile] ?? LEGACY_PROFILES[profile]
   return FEATURE_NAMES.map((f) => o[f] ?? 0.0)
 }
-const source = (scaled: number[]) => scaled.map((v, i) => round(v * SCALER_STATS[FEATURE_NAMES[i]][1] + SCALER_STATS[FEATURE_NAMES[i]][0], 6))
+const SHARE_FEATURES = new Set(['firstPositionShare', 'reactionTimeMissing'])
+const source = (scaled: number[]) =>
+  scaled.map((v, i) => {
+    const raw = v * SCALER_STATS[FEATURE_NAMES[i]][1] + SCALER_STATS[FEATURE_NAMES[i]][0]
+    const clamped = SHARE_FEATURES.has(FEATURE_NAMES[i]) ? Math.max(0, Math.min(1, raw)) : raw
+    return round(clamped, 6)
+  })
 const jitter = (rng: Rng, c: number[], spread: number) => c.map((v) => round(Math.max(-SCALED_LIMIT, Math.min(SCALED_LIMIT, v + rng.getFloat(-spread, spread))), 6))
 const distance = (a: number[], b: number[]) => round(Math.sqrt(a.reduce((sum, v, i) => sum + (v - b[i]) ** 2, 0)), 6)
 const weeklyDrift = (index: number) => round(0.05 + 0.02 * (index % 6), 4)

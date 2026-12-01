@@ -18,6 +18,7 @@ import {
   type Unit,
 } from '../strategyLanguage/describe'
 import { money } from '../utils/featureFormat'
+import { CopyUuid } from './ui'
 
 // system functions of the program's language version, for tooltips and deprecation marks
 const Functions = createContext<SystemFunction[]>([])
@@ -110,24 +111,30 @@ const Result: React.FC<{ value: Action | ProgramCall; path: string; run: Run | n
   return (
     <div id={decided ? 'decision' : undefined} className={dim ? 'opacity-40' : ''}>
       <Comment text={comment} />
-      <div className={`flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 ${taken ? 'bg-purple-500/10 ring-1 ring-purple-500/60' : 'bg-slate-950/60'}`}>
-        {label && <span className="text-xs font-semibold uppercase tracking-wide text-slate-400">{label}</span>}
-        <ArrowRight className={`h-4 w-4 ${taken ? 'text-purple-300' : 'text-slate-500'}`} />
-        {value.type === 'action' ? (
-          <span className="text-sm text-slate-100">{actionText(value)}</span>
-        ) : (
-          <span className="text-sm text-slate-100">
-            run program <span className="font-mono text-purple-200">{value.slug}</span>
-            {value.overrides.map((override) => (
-              <span key={override.name} className="ml-2 text-slate-300">
-                with {humanize(override.name).toLowerCase()} ={' '}
-                <Expression expr={override.value} run={run} constants={constants} unit={unitOf(override.name)} />
-              </span>
-            ))}
+      <div className={`flex flex-wrap items-start gap-2 rounded-lg px-3 py-2 ${taken ? 'bg-purple-500/10 ring-1 ring-purple-500/60' : 'bg-slate-950/60'}`}>
+        <div className="flex items-start gap-2 min-w-0 flex-1">
+          {label && <span className="text-xs font-semibold uppercase tracking-wide text-slate-400 shrink-0 mt-0.5">{label}</span>}
+          <ArrowRight className={`h-4 w-4 shrink-0 mt-0.5 ${taken ? 'text-purple-300' : 'text-slate-500'}`} />
+          {value.type === 'action' ? (
+            <span className="text-sm text-slate-100 leading-snug">{actionText(value)}</span>
+          ) : (
+            <span className="text-sm text-slate-100 leading-snug">
+              run program <span className="font-mono text-purple-200">{value.slug}</span>
+              {value.overrides.map((override) => (
+                <span key={override.name} className="ml-2 text-slate-300">
+                  with {humanize(override.name).toLowerCase()} ={' '}
+                  <Expression expr={override.value} run={run} constants={constants} unit={unitOf(override.name)} />
+                </span>
+              ))}
+            </span>
+          )}
+        </div>
+        {decided && (
+          <span className="ml-auto shrink-0 rounded-full border border-purple-500/40 bg-purple-500/15 px-2.5 py-0.5 text-xs font-medium text-purple-200">
+            Decision
           </span>
         )}
-        {decided && <span className="ml-auto rounded-full bg-purple-600 px-2 py-0.5 text-xs font-medium text-white">Decision</span>}
-        {taken && !decided && <span className="ml-auto rounded-full border border-purple-500/60 px-2 py-0.5 text-xs text-purple-200">Handed over ↓</span>}
+        {taken && !decided && <span className="ml-auto shrink-0 rounded-full border border-purple-500/60 px-2 py-0.5 text-xs text-purple-200">Handed over ↓</span>}
       </div>
     </div>
   )
@@ -183,7 +190,7 @@ export const ProgramOutline: React.FC<{ ast: Program; run: Run | null; functions
     {ast.constants.length > 0 && (
       <section>
         <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Settings</h4>
-        <div className="grid gap-2 sm:grid-cols-2">
+        <div className={`grid gap-2 ${ast.constants.length > 1 ? 'sm:grid-cols-2' : 'grid-cols-1'}`}>
           {ast.constants.map((constant) => {
             const overridden = run?.overridden.includes(constant.name)
             const value = run?.constants?.[constant.name]
@@ -221,46 +228,48 @@ export const ProgramOutline: React.FC<{ ast: Program; run: Run | null; functions
 
 // ---------------------------------------------------------------------------- verdict
 
-export const Verdict: React.FC<{ trace: Trace; compact?: boolean; title?: string }> = ({ trace, compact, title }) => {
+export const Verdict: React.FC<{ trace: Trace; compact?: boolean; embedded?: boolean; title?: string }> = ({ trace, compact, embedded, title }) => {
   const { offer, outcome } = trace
   const chain = trace.programs.map((program) => program.slug)
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900 p-4">
-      {title && <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-400">{title}</p>}
+    <div className={embedded ? '' : 'rounded-xl border border-border bg-card p-4'}>
+      {title && <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</p>}
       {!compact && (
-        <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="font-medium text-slate-100">{offer.name}</span>
-          <span className="font-mono text-xs text-slate-500">#{offer.id}</span>
-          <span className="text-xs text-slate-400">{offer.segment}</span>
-          <span className="ml-auto text-xs text-slate-400">
-            our price <span className="text-slate-200">{money(offer.priceInCents)}</span> · cheapest rival{' '}
-            <span className="text-slate-200">{offer.cheapestCompetitorInCents === null ? 'none' : money(offer.cheapestCompetitorInCents)}</span>
+        <div className="mb-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-baseline gap-x-3 gap-y-1">
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            <span className="font-medium text-foreground">{offer.name}</span>
+            <CopyUuid id={offer.id} />
+            <span className="text-xs text-muted-foreground">{offer.segment}</span>
+          </div>
+          <span className="sm:ml-auto text-xs text-muted-foreground">
+            our price <span className="text-foreground font-mono">{money(offer.priceInCents)}</span> · cheapest rival{' '}
+            <span className="text-foreground font-mono">{offer.cheapestCompetitorInCents === null ? 'none' : money(offer.cheapestCompetitorInCents)}</span>
           </span>
         </div>
       )}
       {outcome.strategy !== undefined ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className={`${compact ? 'text-base' : 'text-xl'} font-semibold text-slate-50`}>
+          <span className={`${compact ? 'text-lg sm:text-xl' : 'text-xl'} font-semibold text-foreground`}>
             {trace.direction === 'cut' ? 'Cut' : 'Hike'} · {strategyText(outcome.strategy)}
           </span>
-          <span className="font-mono text-sm text-slate-300">
-            {money(offer.priceInCents)} → <span className="text-slate-50">{money(outcome.targetPriceInCents)}</span>
+          <span className="font-mono text-sm text-muted-foreground">
+            {money(offer.priceInCents)} → <span className="text-foreground font-semibold">{money(outcome.targetPriceInCents)}</span>
           </span>
-          {outcome.paid && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs text-amber-300">paid change</span>}
+          {outcome.paid && <span className="rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-200">paid change</span>}
         </div>
       ) : (
         <div>
-          <span className={`${compact ? 'text-base' : 'text-xl'} font-semibold text-slate-50`}>No price change</span>
-          <p className="mt-0.5 text-sm text-slate-300">{reasonText(outcome.reason)}</p>
+          <span className={`${compact ? 'text-lg sm:text-xl' : 'text-xl'} font-semibold text-foreground`}>No price change</span>
+          <p className="mt-1 text-xs text-muted-foreground">{reasonText(outcome.reason)}</p>
         </div>
       )}
       {!compact && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-400">
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span>
-            Engine direction: <span className="text-slate-200">{trace.direction}</span>{' '}
+            Engine direction: <span className="text-foreground">{trace.direction}</span>{' '}
             {trace.direction === 'cut' ? '(we are above the cheapest rival)' : offer.cheapestCompetitorInCents === null ? '(no rival in reach)' : '(we are at or below the cheapest rival)'}
           </span>
-          {trace.decision && <span>Program said: <span className="text-slate-200">{actionText(trace.decision.action)}</span></span>}
+          {trace.decision && <span>Program said: <span className="text-foreground">{actionText(trace.decision.action)}</span></span>}
           {chain.length > 1 && (
             <span className="inline-flex items-center gap-1">
               <CornerDownRight className="h-3.5 w-3.5" /> {chain.join(' → ')}

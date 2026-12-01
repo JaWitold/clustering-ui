@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, Plus, Search } from 'lucide-react'
+import { ArrowRight, Plus } from 'lucide-react'
 import type { AuctionSegment } from '../types/clustering'
 import { api } from '../api/client'
 import { programsApi, type LanguageVersion, type StrategyProgram } from '../api/strategyPrograms'
 import { href, navigate, useRoute } from '../router'
 import { segmentColor, segmentName } from '../utils/drift'
-import { pricingBtn, pricingInput, programErrorText, publishCallable } from '../utils/pricing'
+import { pricingInput, programErrorText, publishCallable } from '../utils/pricing'
 import { PricingBanner } from './pricingShared'
-import { Badge, Button } from './ui'
+import { Badge, Button, PageHeader, Toolbar } from './ui'
 
 /** Pricing programs index: Stripe-style 4-column table, segment usage links, Needs fix filter, and version switch. */
 export const PricingView: React.FC = () => {
@@ -90,51 +90,44 @@ export const PricingView: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-foreground">Pricing</h1>
-          <p className="text-xs text-muted-foreground mt-1">Strategy programs that decide whether and how the engine adjusts offer prices.</p>
-        </div>
-        <Button href={newHref} variant="default" className="self-start sm:self-auto">
-          <Plus className="size-4" />
-          <span>New program</span>
-        </Button>
-      </div>
+      <PageHeader
+        title="Pricing"
+        subtitle="Strategy programs that decide whether and how the engine adjusts offer prices."
+        actions={
+          <Button href={newHref} variant="default">
+            <Plus className="size-4" />
+            <span>New program</span>
+          </Button>
+        }
+      />
 
       {error && <PricingBanner text={error} />}
 
       {activeVersion !== null && currentVersion !== null && activeVersion !== currentVersion && (
-        <div className="rounded-xl border border-amber-500/35 bg-amber-950/30 px-4 py-3 text-xs text-amber-200">
+        <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
           Not running: the engine currently runs v{currentVersion}. Programs in v{activeVersion} start deciding prices when v{activeVersion} becomes the current version.
         </div>
       )}
 
-      <div className="bg-card/70 border border-border rounded-xl px-4 py-3 flex flex-wrap items-center gap-3">
-        <div className="relative flex-1 min-w-52 max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search programs or segments…"
-            aria-label="Search programs"
-            className={`${pricingInput} w-full pl-9`}
-          />
-        </div>
-
+      <Toolbar
+        search={search}
+        placeholder="Search programs or segments…"
+        onSearch={setSearch}
+      >
         <button
+          type="button"
           aria-pressed={needsFix}
           onClick={() => setNeedsFix((v) => !v)}
-          className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
-            needsFix
-              ? 'border-amber-500/50 bg-amber-500/15 text-amber-200'
-              : 'border-border text-muted-foreground hover:text-foreground'
+          className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors inline-flex items-center gap-1.5 ${
+            needsFix ? 'border-amber-500/50 bg-amber-500/15 text-amber-200' : 'border-border bg-card/60 text-muted-foreground hover:text-foreground'
           }`}
         >
-          Needs fix{needsFixCount > 0 ? ` (${needsFixCount})` : ''}
+          <span>Needs fix</span>
+          <span className="font-mono text-[11px] opacity-80">({needsFixCount})</span>
         </button>
 
         {versions.length > 1 && (
-          <label className="flex items-center gap-2 text-xs text-muted-foreground ml-auto">
+          <label className="flex items-center gap-2 text-xs text-muted-foreground">
             <span>Version</span>
             <select
               value={activeVersion ?? ''}
@@ -155,7 +148,7 @@ export const PricingView: React.FC = () => {
             </select>
           </label>
         )}
-      </div>
+      </Toolbar>
 
       {loading && programs.length === 0 ? (
         <div className="rounded-xl border border-border bg-card/60 p-4 space-y-2.5" aria-label="Loading programs">
@@ -174,26 +167,82 @@ export const PricingView: React.FC = () => {
       ) : shown.length === 0 && !error ? (
         <div className="rounded-xl border border-border bg-card/60 p-8 text-center flex flex-col items-center gap-3">
           <p className="text-sm text-muted-foreground">No programs match the current filters.</p>
-          <button
+          <Button
+            variant="outline"
             onClick={() => {
               setSearch('')
               setNeedsFix(false)
             }}
-            className={pricingBtn.secondary}
           >
             Reset filters
-          </button>
+          </Button>
         </div>
       ) : (
         <div className={`rounded-xl border border-border bg-card/60 overflow-hidden transition-opacity ${loading ? 'opacity-60' : ''}`}>
-          <div className="overflow-x-auto">
+          <div className="md:hidden divide-y divide-border/60">
+            {shown.map((program) => {
+              const destination = href(['pricing', program.id])
+              return (
+                <div
+                  key={program.id}
+                  onClick={(e) => {
+                    if ((e.target as HTMLElement).closest('a')) return
+                    navigate(destination)
+                  }}
+                  className="p-3.5 hover:bg-muted/35 transition-colors cursor-pointer flex flex-col gap-2 text-xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 flex-1">
+                      <a href={destination} className="font-semibold text-foreground hover:text-purple-200 hover:underline leading-snug">
+                        <span>{program.name}</span>{' '}
+                        <span className="font-mono font-normal text-[11px] text-muted-foreground">({program.slug})</span>
+                        <ArrowRight className="inline-block size-3.5 ml-1 text-muted-foreground align-middle" />
+                      </a>
+                    </div>
+                    {program.needsFix && (
+                      <div className="shrink-0">
+                        <Badge variant="warning">Needs fix</Badge>
+                      </div>
+                    )}
+                  </div>
+                  {program.description && (
+                    <p className="text-[11px] text-muted-foreground line-clamp-2">{program.description}</p>
+                  )}
+                  <div className="text-[11px]">
+                    {program.segments.length > 0 ? (
+                      <div className="flex items-start gap-2">
+                        <span className="text-muted-foreground shrink-0 pt-0.5">Used by:</span>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+                          {program.segments.map((s) => (
+                            <a
+                              key={s.id}
+                              href={href(['segments', s.id])}
+                              className="inline-flex items-center gap-1.5 text-foreground/90 hover:text-purple-200 hover:underline max-w-full"
+                            >
+                              <span
+                                className="size-2 rounded-full shrink-0"
+                                style={{ backgroundColor: segmentColor(s.id, segments.length ? segments : program.segments) }}
+                              />
+                              <span className="truncate">{segmentName(s.id, segments.length ? segments : program.segments)}</span>
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <span className="text-muted-foreground">Unassigned</span>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-xs text-left">
               <thead className="border-b border-border bg-background/60 text-muted-foreground">
                 <tr>
                   <th className="py-3 pl-4 pr-3 font-medium">Program</th>
                   <th className="px-3 py-3 font-medium whitespace-nowrap">Status</th>
-                  <th className="px-3 py-3 font-medium">Used by</th>
-                  <th className="py-3 pl-3 pr-4 font-medium text-right whitespace-nowrap">Slug</th>
+                  <th className="py-3 pl-3 pr-4 font-medium">Used by</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -208,9 +257,10 @@ export const PricingView: React.FC = () => {
                       }}
                       className="hover:bg-muted/35 transition-colors cursor-pointer align-middle"
                     >
-                      <td className="py-3 pl-4 pr-3 max-w-[24rem]">
+                      <td className="py-3 pl-4 pr-3 max-w-[26rem]">
                         <a href={destination} className="font-semibold text-foreground hover:text-purple-200 hover:underline inline-flex items-center gap-1.5">
                           <span>{program.name}</span>
+                          <span className="font-mono font-normal text-[11px] text-muted-foreground">({program.slug})</span>
                           <ArrowRight className="size-3.5 text-muted-foreground shrink-0" />
                         </a>
                         {program.description && (
@@ -220,9 +270,15 @@ export const PricingView: React.FC = () => {
                         )}
                       </td>
                       <td className="px-3 py-3 whitespace-nowrap">
-                        {program.needsFix && <Badge variant="warning">Needs fix</Badge>}
+                        {program.needsFix ? (
+                          <Badge variant="warning">Needs fix</Badge>
+                        ) : program.segments.length > 0 ? (
+                          <Badge variant="neutral">Active</Badge>
+                        ) : (
+                          <span className="text-muted-foreground">Unassigned</span>
+                        )}
                       </td>
-                      <td className="px-3 py-3 max-w-[22rem]">
+                      <td className="py-3 pl-3 pr-4 max-w-[24rem]">
                         {program.segments.length > 0 ? (
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                             {program.segments.map((s) => (
@@ -240,10 +296,9 @@ export const PricingView: React.FC = () => {
                             ))}
                           </div>
                         ) : (
-                          <span className="text-muted-foreground">—</span>
+                          <span className="text-muted-foreground">Unassigned</span>
                         )}
                       </td>
-                      <td className="py-3 pl-3 pr-4 text-right font-mono text-muted-foreground whitespace-nowrap">{program.slug}</td>
                     </tr>
                   )
                 })}

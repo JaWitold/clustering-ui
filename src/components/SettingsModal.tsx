@@ -1,18 +1,24 @@
 import React, { useState } from 'react'
-import { X, Key, Globe, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Eye, EyeOff, Globe, Key, RefreshCw, X } from 'lucide-react'
 import { getStoredConfig, saveStoredConfig, apiFetch } from '../api/client'
+import { Badge } from './ui'
 
 interface SettingsModalProps {
   isOpen: boolean
+  isConnected?: boolean | null
   onClose: () => void
   onSaved: () => void
 }
 
+const IS_DEV = import.meta.env.DEV
 const DEFAULT_DEV_TOKEN =
   'eyJ0eXAiOiJKV1QiLCJhbGciOiJFZERTQSIsImtpZCI6ImF1dGgta2V5LTIwMjYtMDUifQ.eyJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjgwODEiLCJleHAiOjE3OTMzNTc5MTEsImlhdCI6MTc5MzM1MDcxMSwidWlkIjoxMX0._UTafhHcoQdqNl3UiIMTMUaXztDGjP09ShMmFVsfo7htkz4BveYaocC90uqXipg8pPkOiAaMTnvBX7SBqm9dBQ'
 
-export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, onSaved }) => {
-  const [config, setConfig] = useState(getStoredConfig())
+export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, isConnected, onClose, onSaved }) => {
+  const initial = getStoredConfig()
+  const [config, setConfig] = useState(initial)
+  const [showToken, setShowToken] = useState(false)
+  const [showDevTools, setShowDevTools] = useState(false)
   const [testStatus, setTestStatus] = useState<{
     loading: boolean
     success?: boolean
@@ -21,6 +27,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
   }>({ loading: false })
 
   if (!isOpen) return null
+
+  const dirty = config.baseUrl.trim() !== initial.baseUrl.trim() || config.token.trim() !== initial.token.trim()
 
   const handleTestConnection = async () => {
     setTestStatus({ loading: true })
@@ -56,127 +64,167 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, o
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+      <div role="dialog" aria-modal="true" aria-label="API Connection Settings" className="bg-card border border-border rounded-xl w-full max-w-lg shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-800 bg-slate-950/40">
-          <div className="flex items-center space-x-2">
-            <Globe className="w-5 h-5 text-purple-400" />
-            <h2 className="text-lg font-semibold text-slate-100">API Connection Settings</h2>
+        <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-background/50">
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <Globe className="w-4 h-4 text-muted-foreground" />
+            <h2 className="text-base font-semibold text-foreground">API Connection Settings</h2>
+            {isConnected === true && <Badge variant="neutral">Connected</Badge>}
+            {isConnected === false && <Badge variant="destructive">Offline</Badge>}
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition-colors"
+            aria-label="Close"
+            className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Form Body */}
-        <div className="p-6 space-y-5">
+        <div className="p-5 sm:p-6 space-y-5 max-h-[75vh] overflow-y-auto">
           {/* Base URL */}
           <div>
-            <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-1.5">
+            <label htmlFor="settings-base-url" className="block text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">
               API Base URL
             </label>
             <input
+              id="settings-base-url"
               type="text"
               value={config.baseUrl}
               onChange={(e) => setConfig({ ...config, baseUrl: e.target.value })}
               placeholder="http://localhost:2080/v2.0"
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-sm text-slate-200 focus:outline-none focus:border-purple-500 font-mono"
+              className="w-full bg-background border border-border rounded-lg px-3.5 py-2 text-xs text-foreground focus:outline-none focus:border-primary font-mono"
             />
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-1.5">
-              <span className="text-xs text-slate-500">Presets:</span>
-              <button
-                type="button"
-                onClick={() => setConfig({ ...config, baseUrl: 'http://localhost:2080/v2.0' })}
-                className="text-xs text-purple-400 hover:underline"
-              >
-                Local API (http://localhost:2080/v2.0)
-              </button>
-              <span className="text-slate-600">•</span>
-              <button
-                type="button"
-                onClick={() => setConfig({ ...config, baseUrl: '/v2.0' })}
-                className="text-xs text-purple-400 hover:underline"
-              >
-                Vite Proxy (/v2.0)
-              </button>
-            </div>
           </div>
 
           {/* JWT Bearer Token */}
           <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-xs font-semibold text-slate-300 uppercase tracking-wider">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+              <label htmlFor="settings-token" className="block text-[11px] font-semibold text-muted-foreground uppercase tracking-wider">
                 JWT Bearer Token
               </label>
               <button
                 type="button"
-                onClick={handleResetToken}
-                className="text-xs text-purple-400 hover:underline flex items-center space-x-1"
+                onClick={() => setShowToken((v) => !v)}
+                aria-label={showToken ? 'Hide token' : 'Show token'}
+                className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1"
               >
-                <Key className="w-3 h-3" />
-                <span>Fill Dev Token (User 11)</span>
+                {showToken ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
+                <span>{showToken ? 'Hide' : 'Show'}</span>
               </button>
             </div>
-            <textarea
-              rows={4}
-              value={config.token}
-              onChange={(e) => setConfig({ ...config, token: e.target.value })}
-              placeholder="eyJhbGciOiJFZERTQ..."
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs text-slate-200 focus:outline-none focus:border-purple-500 font-mono resize-none"
-            />
-            <p className="text-xs text-slate-500 mt-1">
-              Token requires <code className="text-purple-300">Clustering:list</code>,{' '}
-              <code className="text-purple-300">Clustering:manage</code>, and{' '}
-              <code className="text-purple-300">Clustering:train</code> permissions.
+            {showToken ? (
+              <textarea
+                id="settings-token"
+                rows={4}
+                value={config.token}
+                onChange={(e) => setConfig({ ...config, token: e.target.value })}
+                placeholder="eyJhbGciOiJFZERTQ..."
+                className="w-full bg-background border border-border rounded-lg p-3 text-xs text-foreground focus:outline-none focus:border-primary font-mono resize-none"
+              />
+            ) : (
+              <input
+                id="settings-token"
+                type="password"
+                value={config.token}
+                onChange={(e) => setConfig({ ...config, token: e.target.value })}
+                placeholder="Paste bearer token…"
+                className="w-full bg-background border border-border rounded-lg px-3.5 py-2 text-xs text-foreground focus:outline-none focus:border-primary font-mono"
+              />
+            )}
+            <p className="text-xs text-muted-foreground mt-1.5">
+              Requires <code className="text-foreground">Clustering:list</code>,{' '}
+              <code className="text-foreground">Clustering:manage</code>, and{' '}
+              <code className="text-foreground">Clustering:train</code> permissions.
             </p>
           </div>
+
+          {IS_DEV && (
+            <div className="border-t border-border/60 pt-3">
+              <button
+                type="button"
+                onClick={() => setShowDevTools((v) => !v)}
+                className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1.5"
+              >
+                <span>{showDevTools ? '▾' : '▸'} Developer tools</span>
+              </button>
+              {showDevTools && (
+                <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+                  <span className="text-muted-foreground">Presets:</span>
+                  <button
+                    type="button"
+                    onClick={() => setConfig({ ...config, baseUrl: 'http://localhost:2080/v2.0' })}
+                    className="text-purple-300 hover:underline"
+                  >
+                    Local API
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfig({ ...config, baseUrl: '/v2.0' })}
+                    className="text-purple-300 hover:underline"
+                  >
+                    Vite Proxy
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleResetToken}
+                    className="text-purple-300 hover:underline inline-flex items-center gap-1"
+                  >
+                    <Key className="w-3 h-3" />
+                    <span>Fill dev token</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Connection Test Result */}
           {testStatus.message && (
             <div
-              className={`p-3 rounded-lg border text-xs flex items-start space-x-2 ${
+              className={`p-3 rounded-lg border text-xs flex items-start gap-2 ${
                 testStatus.success
-                  ? 'bg-emerald-950/40 border-emerald-800/80 text-emerald-300'
-                  : 'bg-rose-950/40 border-rose-800/80 text-rose-300'
+                  ? 'bg-muted/50 border-border text-foreground'
+                  : 'bg-rose-950/35 border-rose-500/35 text-rose-200'
               }`}
             >
               {testStatus.success ? (
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <CheckCircle2 className="w-4 h-4 text-success shrink-0 mt-0.5" />
               ) : (
-                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <AlertCircle className="w-4 h-4 text-destructive shrink-0 mt-0.5" />
               )}
               <span>{testStatus.message}</span>
             </div>
           )}
         </div>
 
-        {/* Footer Actions */}
-        <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 px-6 py-4 border-t border-slate-800 bg-slate-950/40">
+        {/* Footer Actions: Test Connection first on narrow mobile workflow */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 px-5 sm:px-6 py-4 border-t border-border bg-background/50">
           <button
             type="button"
             onClick={handleTestConnection}
             disabled={testStatus.loading}
-            className="flex items-center justify-center space-x-1.5 px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium transition-colors"
+            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-border bg-transparent hover:bg-muted text-foreground text-xs font-semibold transition-colors"
           >
-            <RefreshCw className={`w-4 h-4 ${testStatus.loading ? 'animate-spin' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${testStatus.loading ? 'animate-spin' : ''}`} />
             <span>Test Connection</span>
           </button>
-          <div className="flex items-center justify-end space-x-2">
+          <div className="grid grid-cols-2 sm:flex items-center justify-end gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800 text-sm font-medium transition-colors"
+              className="px-3.5 py-2 rounded-lg border border-border bg-transparent text-foreground hover:bg-muted text-xs font-semibold transition-colors"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleSave}
-              className="px-5 py-2 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-sm font-medium transition-colors shadow-lg shadow-purple-600/30"
+              disabled={!dirty}
+              className="px-4 py-2 rounded-lg bg-primary hover:bg-purple-500 disabled:opacity-50 disabled:pointer-events-none text-primary-foreground text-xs font-semibold transition-colors"
             >
               Save Changes
             </button>

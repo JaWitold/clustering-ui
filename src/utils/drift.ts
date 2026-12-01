@@ -12,13 +12,41 @@ export const addDays = (day: string, days: number): string => {
 
 export const yesterday = (): string => addDays(isoDay(new Date()), -1)
 
-const SEGMENT_COLORS = ['#a78bfa', '#38bdf8', '#34d399', '#fbbf24', '#f472b6', '#fb923c', '#2dd4bf', '#818cf8', '#a3e635', '#f87171']
+const SEGMENT_COLORS = [
+  '#f59e0b', // 0: amber
+  '#fb923c', // 1: orange
+  '#2dd4bf', // 2: teal
+  '#60a5fa', // 3: blue
+  '#e879f9', // 4: fuchsia
+  '#a3e635', // 5: lime
+  '#10b981', // 6: emerald
+  '#38bdf8', // 7: sky
+  '#a78bfa', // 8: violet
+  '#fb7185', // 9: rose
+]
 
-/** Stable color per segment: its position among the known segments. */
-export const segmentColor = (id: number, segments: AuctionSegment[]): string => {
-  const index = segments.findIndex((s) => s.id === id)
-  return SEGMENT_COLORS[(index < 0 ? id : index) % SEGMENT_COLORS.length]
+/** Deterministic color per segment id so search dropdowns, tables, and charts stay in sync. */
+export const segmentColor = (id: number, _segments?: AuctionSegment[]): string =>
+  SEGMENT_COLORS[Math.abs(id) % SEGMENT_COLORS.length]
+
+/** Formats an ISO timestamp as 24-hour HH:MM:SS (UTC/local consistent with time display). */
+export const formatTime24 = (iso?: string | null): string => {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return '—'
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
 }
+
+export const JOB_LABELS: Record<string, string> = {
+  DailyAssignment: 'Daily assignment',
+  WeeklyUpdate: 'Weekly centroid update',
+  Training: 'Model training',
+  Measure: 'Measure market days',
+  Vectorize: 'Vectorize features',
+}
+
+export const formatJobType = (type: string): string => JOB_LABELS[type] ?? type
 
 export const segmentName = (id: number | null, segments: AuctionSegment[]): string =>
   id === null ? '—' : segments.find((s) => s.id === id)?.name || `Segment #${id}`

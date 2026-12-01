@@ -5,7 +5,7 @@
     "returnType": "int",
     "parameters": [],
     "category": "price",
-    "description": "nasza obecna cena na aukcji",
+    "description": "our current price on this offer",
     "deprecation": null
   },
   {
@@ -14,7 +14,7 @@
     "returnType": "int",
     "parameters": [],
     "category": "price",
-    "description": "podłoga: najniższa cena, na jaką silnik pozwoli (z ceny minimalnej oferty, ceny minimalnej produktu i minimalnego zysku). 0, gdy oferta nie ma żadnej podłogi",
+    "description": "floor: lowest price the engine allows (from offer min price, product min price, and min profit). 0 when the offer has no floor",
     "deprecation": null
   },
   {
@@ -23,7 +23,7 @@
     "returnType": "int",
     "parameters": [],
     "category": "price",
-    "description": "sufit: najwyższa cena, na jaką silnik pozwoli. Gdy jest konkurent w zasięgu, najwyżej jego cena minus 1 cent",
+    "description": "ceiling: highest price the engine allows. When a competitor is in reach, at most their price minus 1 cent",
     "deprecation": null
   },
   {
@@ -32,7 +32,7 @@
     "returnType": "int",
     "parameters": [],
     "category": "competitors",
-    "description": "liczba konkurentów w zasięgu",
+    "description": "number of competitors within reach",
     "deprecation": null
   },
   {
@@ -41,7 +41,7 @@
     "returnType": "int",
     "parameters": [],
     "category": "competitors",
-    "description": "liczba konkurentów poza zasięgiem",
+    "description": "number of competitors out of reach",
     "deprecation": null
   },
   {
@@ -50,7 +50,7 @@
     "returnType": "int",
     "parameters": [],
     "category": "competitors",
-    "description": "cena najtańszego konkurenta w zasięgu. Jest to cena skuteczna: niższa z jego ceny bieżącej i najniższej ceny, jaką u niego widzieliśmy w ostatnich 3 dniach",
+    "description": "price of the cheapest competitor within reach. Effective price: the lower of their current price and the lowest price seen for them in the last 3 days",
     "deprecation": null
   },
   {
@@ -59,7 +59,7 @@
     "returnType": "int",
     "parameters": [],
     "category": "price_changes",
-    "description": "liczba darmowych zmian ceny, które zostały ofercie do najbliższego odnowienia; nigdy ujemna",
+    "description": "free price changes remaining on this offer until the next renewal; never negative",
     "deprecation": null
   },
   {
@@ -68,7 +68,7 @@
     "returnType": "bool",
     "parameters": [],
     "category": "price_changes",
-    "description": "czy cena tej aukcji była kiedykolwiek zmieniana (jest zapisany czas ostatniej zmiany)",
+    "description": "whether this offer's price has ever been changed (last-change timestamp is recorded)",
     "deprecation": null
   },
   {
@@ -77,7 +77,7 @@
     "returnType": "int",
     "parameters": [],
     "category": "price_changes",
-    "description": "sekundy od ostatniej zmiany ceny tej aukcji do chwili decyzji; nigdy ujemna",
+    "description": "seconds elapsed from this offer's last price change to decision time; never negative",
     "deprecation": null
   },
   {
@@ -86,7 +86,7 @@
     "returnType": "int",
     "parameters": [],
     "category": "time",
-    "description": "godzina chwili decyzji, 0–23, w czasie UTC",
+    "description": "hour of decision time, 0–23 in UTC",
     "deprecation": null
   },
   {
@@ -95,7 +95,7 @@
     "returnType": "int",
     "parameters": [],
     "category": "time",
-    "description": "dzień tygodnia chwili decyzji w czasie UTC: 1 = poniedziałek … 7 = niedziela",
+    "description": "day of week at decision time in UTC: 1 = Monday … 7 = Sunday",
     "deprecation": null
   },
   {
@@ -104,7 +104,7 @@
     "returnType": "bool",
     "parameters": [],
     "category": "competitors",
-    "description": "czy jest konkurent przed nami",
+    "description": "whether there is a competitor priced ahead of us",
     "deprecation": null
   },
   {
@@ -113,7 +113,7 @@
     "returnType": "bool",
     "parameters": [],
     "category": "competitors",
-    "description": "czy jest konkurent za nami",
+    "description": "whether there is a competitor priced behind us",
     "deprecation": null
   },
   {
@@ -122,7 +122,7 @@
     "returnType": "bool",
     "parameters": [],
     "category": "competitors",
-    "description": "czy konkurent przed nami jest sprzedawcą VAT. Gdy kolejności kilku konkurentów w tej samej cenie nie da się ustalić z historii: prawda, jeśli którykolwiek z nich jest sprzedawcą VAT. Fałsz także wtedy, gdy sprzedawca nie został jeszcze rozpoznany",
+    "description": "whether the competitor ahead of us is a VAT seller. If ties at the same price cannot be ordered from history: true if any of them is a VAT seller; false if the seller is not yet identified",
     "deprecation": null
   },
   {
@@ -131,7 +131,7 @@
     "returnType": "bool",
     "parameters": [],
     "category": "competitors",
-    "description": "czy konkurent za nami jest sprzedawcą VAT. Gdy kolejności kilku konkurentów w tej samej cenie nie da się ustalić z historii: prawda, jeśli którykolwiek z nich jest sprzedawcą VAT. Fałsz także wtedy, gdy sprzedawca nie został jeszcze rozpoznany",
+    "description": "whether the competitor behind us is a VAT seller. If ties at the same price cannot be ordered from history: true if any of them is a VAT seller; false if the seller is not yet identified",
     "deprecation": null
   },
   {
@@ -140,7 +140,7 @@
     "returnType": "bool",
     "parameters": [],
     "category": "margin",
-    "description": "czy marżę zmapowaną da się policzyć: zapas ma dodatnią cenę zakupu po mapowaniu",
+    "description": "whether mapped margin can be computed: stock has a positive mapped purchase price",
     "deprecation": null
   },
   {
@@ -149,7 +149,7 @@
     "returnType": "int",
     "parameters": [],
     "category": "margin",
-    "description": "marża zmapowana przy obecnej cenie, w centach. Ujemna, gdy sprzedajemy poniżej zmapowanej ceny zakupu z opłatami",
+    "description": "mapped margin at current price, in cents. Negative when selling below mapped purchase price plus fees",
     "deprecation": null
   },
   {
@@ -158,7 +158,7 @@
     "returnType": "decimal",
     "parameters": [],
     "category": "margin",
-    "description": "marża zmapowana jako część obecnej ceny: 3% to 0.03. Dokładnie mapped_margin_in_cents() / my_price_in_cents(), z obcięciem jak każde dzielenie (§9.4)",
+    "description": "mapped margin as a share of current price: 3% is 0.03. Computed as mapped_margin_in_cents() / my_price_in_cents(), truncated like all division (§9.4)",
     "deprecation": null
   },
   {
@@ -167,7 +167,7 @@
     "returnType": "bool",
     "parameters": [],
     "category": "margin",
-    "description": "czy marżę rzeczywistą da się policzyć: zapas ma dodatnią faktyczną cenę zakupu",
+    "description": "whether real margin can be computed: stock has a positive actual purchase price",
     "deprecation": null
   },
   {
@@ -176,7 +176,7 @@
     "returnType": "int",
     "parameters": [],
     "category": "margin",
-    "description": "marża rzeczywista przy obecnej cenie, w centach. Ujemna, gdy naprawdę tracimy na sztuce",
+    "description": "real margin at current price, in cents. Negative when actually losing money per unit",
     "deprecation": null
   },
   {
@@ -185,7 +185,7 @@
     "returnType": "decimal",
     "parameters": [],
     "category": "margin",
-    "description": "marża rzeczywista jako część obecnej ceny. Dokładnie real_margin_in_cents() / my_price_in_cents(), z obcięciem (§9.4)",
+    "description": "real margin as a share of current price. Computed as real_margin_in_cents() / my_price_in_cents(), truncated like all division (§9.4)",
     "deprecation": null
   },
   {
@@ -194,7 +194,7 @@
     "returnType": "int",
     "parameters": [],
     "category": "price_changes",
-    "description": "ile razy zmieniła się nasza cena na tej aukcji w krótkim okresie (ostatnia godzina)",
+    "description": "how many times our price changed on this offer in the short window (last hour)",
     "deprecation": null
   },
   {
@@ -203,7 +203,7 @@
     "returnType": "int",
     "parameters": [],
     "category": "price_changes",
-    "description": "ile razy zmieniły się ceny konkurentów na tej aukcji w krótkim okresie, zsumowane po wszystkich konkurentach, także tych poza zasięgiem",
+    "description": "how many times competitor prices changed on this offer in the short window, summed across all competitors including those out of reach",
     "deprecation": null
   },
   {
@@ -212,7 +212,7 @@
     "returnType": "decimal",
     "parameters": [],
     "category": "price_changes",
-    "description": "średnia dobowa zmian naszej ceny na tej aukcji. 0.0, gdy statystyki są, a zmian nie było",
+    "description": "average daily changes of our price on this offer. 0.0 when statistics exist and no changes occurred",
     "deprecation": null
   },
   {
@@ -221,7 +221,7 @@
     "returnType": "decimal",
     "parameters": [],
     "category": "price_changes",
-    "description": "średnia dobowa zmian cen konkurentów na tej aukcji, zsumowana po wszystkich obecnych konkurentach. 0.0, gdy statystyki są, a zmian nie było",
+    "description": "average daily competitor price changes on this offer, summed across all present competitors. 0.0 when statistics exist and no changes occurred",
     "deprecation": null
   },
   {
@@ -230,7 +230,7 @@
     "returnType": "bool",
     "parameters": [],
     "category": "price_changes",
-    "description": "czy dla tej aukcji istnieją statystyki zmian cen: parser śledzi aukcję i policzył już licznik zmian dla naszej oferty",
+    "description": "whether price change statistics exist for this offer: the parser tracks it and has computed change counts",
     "deprecation": null
   }
 ]

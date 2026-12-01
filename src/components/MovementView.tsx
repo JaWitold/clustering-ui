@@ -1,10 +1,12 @@
-import React, { useEffect, useState } from 'react'
-import { ArrowRight, Radar, TrendingDown, TrendingUp } from 'lucide-react'
-import type { AuctionDynamics, AuctionSegment } from '../types/clustering'
+import React, { useEffect, useMemo, useState } from 'react'
+import { ArrowRight } from 'lucide-react'
+import type { AuctionDynamics, AuctionSegment, SegmentStrategy } from '../types/clustering'
 import { api } from '../api/client'
+import { programsApi, type StrategyProgram } from '../api/strategyPrograms'
 import { href, navigate, useRoute } from '../router'
-import { errorMessage, segmentName, signed, urgencyClass, yesterday } from '../utils/drift'
-import { EmptyRow, ErrorBox, INPUT, OfferCell, SegmentChip, SegmentSelect, TableCard, Tile, Toolbar } from './ui'
+import { errorMessage, segmentName, signed, yesterday } from '../utils/drift'
+import { formatStrategyPair } from '../utils/featureFormat'
+import { Badge, Button, CopyUuid, EmptyRow, ErrorBox, INPUT, IsoDateInput, OfferCell, SegmentChip, SegmentSelect, SegmentedControl, SummaryStrip, TableCard, Toolbar } from './ui'
 
 const PER_PAGE = 20
 
@@ -16,76 +18,110 @@ const FORECAST_SORTS = [
   { value: 'productName', label: 'Product name A–Z' },
 ]
 
-/** Segment movement: upcoming switch forecast for a selected day. */
+/** Segment movement triage: upcoming switches, cross-rule pricing impact, and tracked offer drift. */
 export const MovementView: React.FC = () => {
   const { query } = useRoute()
-  const [segments, setSegments] = useState<AuctionSegment[]>([])
-
   const defaultDay = yesterday()
   const day = query.day || defaultDay
+  const scope = query.scope === 'all' ? 'all' : 'switching'
+  const segmentFilter = query.segment && /^\d+$/.test(query.segment) ? query.segment : ''
+  const sort = FORECAST_SORTS.some((s) => s.value === query.sort) ? query.sort : 'daysToSwitch'
+  const searchQuery = query.q ?? ''
+  const page = query.page && /^\d+$/.test(query.page) ? Number(query.page) : 0
 
-  useEffect(() => {
-    api.listAllSegments().then(setSegments).catch(console.error)
-  }, [])
+  const [segments, setSegments] = useState<AuctionSegment[]>([])
+  const [programs, setPrograms] = useState<StrategyProgram[]>([])
+  const [strategies, setStrategies] = useState<SegmentStrategy[]>([])
+  const [searchDraft, setSearchDraft] = useState<{ url: string; value: string }>({ url: searchQuery, value: searchQuery })
+  const searchInput = searchDraft.url === searchQuery ? searchDraft.value : searchQuery
+  const setSearchInput = (value: string) => setSearchDraft({ url: searchQuery, value })
 
-  const updateDay = (nextDay?: string) => {
-    navigate(href(['movement'], nextDay && nextDay !== defaultDay ? { day: nextDay } : {}), true)
-  }
-
-  return (
-    <div className="flex flex-col gap-6">
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-100 flex items-center gap-2">
-            <Radar className="size-5 text-purple-400" />
-            <span>Movement</span>
-          </h1>
-          <p className="text-xs text-slate-400 mt-1 max-w-2xl">
-            Offers nearing a segment switch based on recent drift velocity. Click any row for the full offer outlook, 30-day segment path, and cycles.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="text-[11px] uppercase tracking-wider text-slate-500" htmlFor="movement-day">
-            Day
-          </label>
-          <input
-            id="movement-day"
-            type="date"
-            value={day}
-            max={defaultDay}
-            onChange={(e) => e.target.value && updateDay(e.target.value)}
-            className={INPUT}
-          />
-          <button
-            onClick={() => updateDay()}
-            className="px-2.5 py-1.5 rounded-lg text-xs text-slate-300 bg-slate-800 hover:bg-slate-700"
-          >
-            Yesterday
-          </button>
-        </div>
-      </div>
-
-      <UpcomingSection day={day} segments={segments} />
-    </div>
-  )
-}
-
-const UpcomingSection: React.FC<{ day: string; segments: AuctionSegment[] }> = ({ day, segments }) => {
   const [rows, setRows] = useState<AuctionDynamics[]>([])
-  const [soon, setSoon] = useState<AuctionDynamics[]>([])
+  const [switchingAll, setSwitchingAll] = useState<AuctionDynamics[]>([])
   const [totalCount, setTotalCount] = useState<number>()
   const [totalPages, setTotalPages] = useState<number>()
-  const [sort, setSort] = useState('daysToSwitch')
-  const [segment, setSegment] = useState('')
-  const [search, setSearch] = useState('')
-  const [query, setQuery] = useState('')
-  const [page, setPage] = useState(0)
+  const [capped, setCapped] = useState(false)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [reload, setReload] = useState(0)
 
+  const patchQuery = (patch: Record<string, string | number | undefined>, replace = true) => {
+    const next = {
+      day: day === defaultDay ? undefined : day,
+      scope: scope === 'all' ? 'all' : undefined,
+      segment: segmentFilter || undefined,
+      sort: sort === 'daysToSwitch' ? undefined : sort,
+      q: searchQuery || undefined,
+      page: page > 0 ? page : undefined,
+      ...patch,
+    }
+    if (next.day === defaultDay) next.day = undefined
+    if (next.scope === 'switching') next.scope = undefined
+    if (next.sort === 'daysToSwitch') next.sort = undefined
+    if (!next.page || Number(next.page) <= 0) next.page = undefined
+    navigate(href(['movement'], next), replace)
+  }
+
+  // Debounce search query changes into URL
   useEffect(() => {
+    if (searchInput === searchQuery) return
+    const timer = setTimeout(() => {
+      patchQuery({ q: searchInput.trim() || undefined, page: undefined })
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [searchInput]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    api.listAllSegments().then(setSegments).catch(console.error)
+    api.listSegmentStrategies().then(setStrategies).catch(() => setStrategies([]))
+    programsApi
+      .versions()
+      .then((versions) => {
+        const current = versions.find((v) => v.current)?.version ?? versions[0]?.version
+        return current ? programsApi.list({ languageVersion: current }) : []
+      })
+      .then(setPrograms)
+      .catch(() => setPrograms([]))
+  }, [])
+
+  // Fetch soonest switching offers (up to 3 pages of 100) for summary counts and the default triage scope
+  useEffect(() => {
+    let cancelled = false
+    const loadSoon = async () => {
+      const collected: AuctionDynamics[] = []
+      let isCapped = false
+      let trackedTotal: number | undefined
+      for (let p = 0; p < 3; p++) {
+        const res = await api.listAuctionDynamics({ day, sort: 'daysToSwitch', page: p, 'per-page': 100 })
+        if (p === 0) trackedTotal = res.totalCount
+        collected.push(...res.dynamics.filter((r) => r.daysToSwitch !== null))
+        const exhausted = res.dynamics.length < 100 || res.dynamics.some((r) => r.daysToSwitch === null)
+        if (exhausted) break
+        if (p === 2) isCapped = true
+      }
+      if (cancelled) return
+      setSwitchingAll(collected)
+      setCapped(isCapped)
+      if (scope === 'switching') setTotalCount(trackedTotal)
+    }
+
+    if (scope === 'switching') Promise.resolve().then(() => !cancelled && setLoading(true))
+    loadSoon()
+      .catch((err) => {
+        if (!cancelled && scope === 'switching') setError(errorMessage(err))
+      })
+      .finally(() => {
+        if (!cancelled && scope === 'switching') setLoading(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [day, reload, scope])
+
+  // Fetch server-paginated table when viewing all tracked offers
+  useEffect(() => {
+    if (scope !== 'all') return
     let cancelled = false
     Promise.resolve()
       .then(() => {
@@ -93,7 +129,14 @@ const UpcomingSection: React.FC<{ day: string; segments: AuctionSegment[] }> = (
           setLoading(true)
           setError(null)
         }
-        return api.listAuctionDynamics({ day, sort, search: query || undefined, segment: segment ? Number(segment) : undefined, page, 'per-page': PER_PAGE })
+        return api.listAuctionDynamics({
+          day,
+          sort,
+          search: searchQuery || undefined,
+          segment: segmentFilter ? Number(segmentFilter) : undefined,
+          page,
+          'per-page': PER_PAGE,
+        })
       })
       .then((res) => {
         if (cancelled) return
@@ -107,123 +150,325 @@ const UpcomingSection: React.FC<{ day: string; segments: AuctionSegment[] }> = (
     return () => {
       cancelled = true
     }
-  }, [day, sort, segment, query, page, reload])
+  }, [scope, day, sort, searchQuery, segmentFilter, page, reload])
 
-  useEffect(() => {
-    let cancelled = false
-    api
-      .listAuctionDynamics({ day, sort: 'daysToSwitch', 'per-page': 100 })
-      .then((res) => !cancelled && setSoon(res.dynamics.filter((row) => row.daysToSwitch !== null)))
-      .catch(() => !cancelled && setSoon([]))
-
-    return () => {
-      cancelled = true
+  const pricingLabelOf = useMemo(() => {
+    const bySeg = new Map<number, string>()
+    for (const s of strategies) {
+      bySeg.set(s.segment.id, s.enabled ? formatStrategyPair(s.cutStrategy, s.hikeStrategy) : 'Global default')
     }
-  }, [day, reload])
+    for (const p of programs) {
+      for (const s of p.segments) bySeg.set(s.id, p.name)
+    }
+    return (segId: number) => bySeg.get(segId) ?? 'Global default'
+  }, [programs, strategies])
 
-  const capped = soon.length === 100
-  const bucket = (min: number, max: number) => soon.filter((row) => row.daysToSwitch! >= min && row.daysToSwitch! <= max).length
-  const maxMargin = Math.max(...rows.map((row) => Math.abs(row.switchMargin ?? 0)), 1e-9)
+  const filteredSwitching = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    const segNum = segmentFilter ? Number(segmentFilter) : null
+    const list = switchingAll.filter((r) => {
+      if (segNum !== null && r.segment !== segNum && r.predictedSegment !== segNum) return false
+      if (!q) return true
+      return (r.productName ?? '').toLowerCase().includes(q) || r.offerId.toLowerCase().includes(q) || r.productId.toLowerCase().includes(q)
+    })
+    return [...list].sort((a, b) => {
+      if (sort === 'productName') return (a.productName ?? a.offerId).localeCompare(b.productName ?? b.offerId)
+      if (sort === 'switchMargin') return (a.switchMargin ?? Infinity) - (b.switchMargin ?? Infinity)
+      if (sort === 'switchMarginVelocity') return (a.switchMarginVelocity ?? Infinity) - (b.switchMarginVelocity ?? Infinity)
+      if (sort === '-speed') return (b.speed ?? -Infinity) - (a.speed ?? -Infinity)
+      return (a.daysToSwitch ?? Infinity) - (b.daysToSwitch ?? Infinity)
+    })
+  }, [switchingAll, searchQuery, segmentFilter, sort])
+
+  const visibleRows = useMemo(() => {
+    if (scope === 'all') return rows
+    const start = page * PER_PAGE
+    return filteredSwitching.slice(start, start + PER_PAGE)
+  }, [scope, rows, filteredSwitching, page])
+
+  const computedTotalPages = scope === 'all' ? totalPages : Math.max(1, Math.ceil(filteredSwitching.length / PER_PAGE))
+
+  const tomorrowCount = switchingAll.filter((r) => r.daysToSwitch === 1).length
+  const twoToThreeCount = switchingAll.filter((r) => r.daysToSwitch !== null && r.daysToSwitch >= 2 && r.daysToSwitch <= 3).length
+  const fourPlusCount = switchingAll.filter((r) => r.daysToSwitch !== null && r.daysToSwitch >= 4).length
+  const ruleChangeCount = switchingAll.filter(
+    (r) => r.predictedSegment !== null && pricingLabelOf(r.segment) !== pricingLabelOf(r.predictedSegment),
+  ).length
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <Tile label="Switching tomorrow" value={bucket(1, 1)} capped={capped} tone="rose" hint="forecast or already nearer another segment" />
-        <Tile label="In 2–3 days" value={bucket(2, 3)} capped={capped} tone="amber" hint="at the pace of the last day" />
-        <Tile label="In 4–7 days" value={bucket(4, 99)} capped={capped} tone="sky" hint="inside the forecast horizon" />
-        <Tile label="Offers on the day" value={totalCount ?? 0} tone="slate" hint={segment || query ? 'matching the filters' : `with a vector on ${day}`} />
-      </div>
+    <div className="flex flex-col gap-3.5">
+      <header className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h1 className="text-xl font-bold text-foreground">Movement</h1>
+          <div className="flex items-center gap-2 shrink-0">
+            <label className="hidden sm:inline text-[11px] uppercase tracking-wider text-muted-foreground" htmlFor="movement-day">
+              Day
+            </label>
+            <IsoDateInput
+              id="movement-day"
+              value={day}
+              max={defaultDay}
+              ariaLabel="Forecast day"
+              onChange={(next) => next && patchQuery({ day: next, page: undefined })}
+              className="w-36"
+            />
+            {day !== defaultDay && (
+              <Button variant="outline" onClick={() => patchQuery({ day: defaultDay, page: undefined })}>
+                Yesterday
+              </Button>
+            )}
+          </div>
+        </div>
+        <p className="text-xs text-muted-foreground">Offers nearing a segment switch and whether their pricing rule will change.</p>
+      </header>
+
+      <SummaryStrip
+        items={[
+          { label: 'Tomorrow', value: `${tomorrowCount}${capped ? '+' : ''}`, tone: tomorrowCount > 0 ? 'warning' : 'neutral' },
+          { label: '2–3 days', value: `${twoToThreeCount}${capped ? '+' : ''}` },
+          { label: '4–7 days', value: `${fourPlusCount}${capped ? '+' : ''}` },
+          { label: 'Rule changes', value: `${ruleChangeCount}${capped ? '+' : ''}`, tone: ruleChangeCount > 0 ? 'warning' : 'neutral' },
+          { label: 'Tracked', value: totalCount !== undefined ? totalCount.toLocaleString('en-US') : '—' },
+        ]}
+      />
 
       <Toolbar
-        search={search}
-        placeholder="Product name, offer or product ID…"
-        onSearch={setSearch}
-        onSubmit={() => {
-          setPage(0)
-          setQuery(search.trim())
-        }}
+        search={searchInput}
+        placeholder="Filter table by product or ID…"
+        onSearch={setSearchInput}
         loading={loading}
         onRefresh={() => setReload((n) => n + 1)}
       >
-        <SegmentSelect value={segment} segments={segments} label="All segments" onChange={(value) => (setSegment(value), setPage(0))} />
-        <select value={sort} onChange={(e) => (setSort(e.target.value), setPage(0))} aria-label="Sort forecast" className={INPUT}>
-          {FORECAST_SORTS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </select>
+        <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto min-w-0">
+          <div className="self-start sm:self-auto">
+            <SegmentedControl
+              value={scope}
+              ariaLabel="Offer scope"
+              options={[
+                { value: 'switching', label: `Switching soon (${switchingAll.length}${capped ? '+' : ''})` },
+                { value: 'all', label: `All tracked (${totalCount !== undefined ? totalCount.toLocaleString('en-US') : '…'})` },
+              ]}
+              onChange={(next) => patchQuery({ scope: next, page: undefined })}
+            />
+          </div>
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto min-w-0">
+            <SegmentSelect
+              value={segmentFilter}
+              segments={segments}
+              label="All segments"
+              onChange={(value) => patchQuery({ segment: value || undefined, page: undefined })}
+            />
+            <select
+              value={sort}
+              onChange={(e) => patchQuery({ sort: e.target.value, page: undefined })}
+              aria-label="Sort movement"
+              className={`${INPUT} w-full sm:w-auto max-w-full min-w-0`}
+            >
+              {FORECAST_SORTS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
       </Toolbar>
 
       {error && <ErrorBox message={error} />}
 
-      <TableCard page={page} totalPages={totalPages} loading={loading} onPage={setPage}>
-        <thead className="bg-slate-950/80 text-slate-400 font-semibold uppercase tracking-wider">
-          <tr>
-            <th className="px-4 py-3">Offer</th>
-            <th className="px-4 py-3">Now</th>
-            <th className="px-4 py-3">Forecast</th>
-            <th className="px-4 py-3">Switch margin</th>
-            <th className="px-4 py-3 whitespace-nowrap">Margin / day</th>
-            <th className="px-4 py-3">Speed</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-800/80 bg-slate-900/40">
-          {rows.map((row) => (
-            <tr
-              key={row.offerId}
-              onClick={() => navigate(href(['offers', row.offerId]))}
-              className="hover:bg-slate-800/50 transition-colors cursor-pointer"
-            >
-              <OfferCell productName={row.productName} offerId={row.offerId} />
-              <td className="px-4 py-3">
-                <SegmentChip id={row.segment} segments={segments} />
-              </td>
-              <td className="px-4 py-3 whitespace-nowrap">
-                {row.daysToSwitch !== null && row.predictedSegment !== null ? (
-                  <div className="flex items-center gap-2">
-                    <ArrowRight className="size-3.5 text-slate-600" />
-                    <SegmentChip id={row.predictedSegment} segments={segments} />
-                    <span className={`px-1.5 py-0.5 rounded border text-[11px] font-semibold ${urgencyClass(row.daysToSwitch)}`}>
-                      {row.daysToSwitch === 1 ? 'tomorrow' : `${row.daysToSwitch} days`}
-                    </span>
-                  </div>
-                ) : (
-                  <span className="text-slate-500">stays</span>
-                )}
-              </td>
-              <td className="px-4 py-3">
-                {row.switchMargin === null ? (
-                  <span className="text-slate-500">—</span>
-                ) : (
-                  <div className="w-36" title={row.switchMargin < 0 ? 'Another segment is already nearer' : `Runner-up: ${segmentName(row.runnerUpSegment, segments)}`}>
-                    <div className={`font-mono font-semibold ${row.switchMargin < 0 ? 'text-rose-300' : 'text-slate-200'}`}>{row.switchMargin.toFixed(3)}</div>
-                    <div className="h-1.5 mt-1 rounded-full bg-slate-800 overflow-hidden">
-                      <div
-                        className={`h-full rounded-full ${row.switchMargin < 0 ? 'bg-rose-500/80' : 'bg-slate-400/70'}`}
-                        style={{ width: `${(Math.abs(row.switchMargin) / maxMargin) * 100}%` }}
-                      />
+      <TableCard
+        page={page}
+        totalPages={computedTotalPages}
+        loading={loading}
+        onPage={(nextPage) => patchQuery({ page: nextPage })}
+        breakpoint="lg"
+        cards={
+          <div className="divide-y divide-border/60 bg-card/40">
+            {visibleRows.map((row) => {
+              const currentRule = pricingLabelOf(row.segment)
+              const nextRule = row.predictedSegment !== null ? pricingLabelOf(row.predictedSegment) : null
+              const ruleChanges = nextRule !== null && nextRule !== currentRule
+              return (
+                <div
+                  key={row.offerId}
+                  onClick={(e) => {
+                    if ((e.target as HTMLElement).closest('a')) return
+                    navigate(href(['offers', row.offerId]))
+                  }}
+                  className="p-3.5 hover:bg-muted/35 transition-colors cursor-pointer flex flex-col gap-2 text-xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <a
+                        href={href(['offers', row.offerId])}
+                        onClick={(e) => e.stopPropagation()}
+                        className="font-medium text-foreground hover:underline line-clamp-2"
+                      >
+                        {row.productName}
+                      </a>
+                      <CopyUuid id={row.offerId} prefix="Offer " className="mt-0.5" />
+                    </div>
+                    <div className="shrink-0">
+                      {row.daysToSwitch !== null ? (
+                        <Badge variant={row.daysToSwitch <= 1 ? 'destructive' : row.daysToSwitch <= 3 ? 'warning' : 'neutral'}>
+                          {row.daysToSwitch === 1 ? 'tomorrow' : `${row.daysToSwitch} days`}
+                        </Badge>
+                      ) : (
+                        <span className="text-[11px] text-muted-foreground">Stays</span>
+                      )}
                     </div>
                   </div>
-                )}
-              </td>
-              <td className="px-4 py-3 whitespace-nowrap font-mono">
-                {row.switchMarginVelocity === null ? (
-                  <span className="text-slate-500">—</span>
-                ) : (
-                  <span className={`inline-flex items-center gap-1 ${row.switchMarginVelocity < 0 ? 'text-rose-300' : 'text-slate-300'}`}>
-                    {row.switchMarginVelocity < 0 ? <TrendingDown className="size-3.5" /> : <TrendingUp className="size-3.5" />}
-                    {signed(row.switchMarginVelocity)}
-                  </span>
-                )}
-              </td>
-              <td className="px-4 py-3 font-mono text-slate-400">{row.speed !== null ? row.speed.toFixed(3) : '—'}</td>
-            </tr>
-          ))}
-          {rows.length === 0 && loading && <EmptyRow columns={6}>Loading…</EmptyRow>}
-          {rows.length === 0 && !loading && (
-            <EmptyRow columns={6}>
-              No forecast recorded for {day}. Try yesterday or check System to see if the daily assignment ran.
+
+                  <div className="flex flex-col gap-1 text-[11px]">
+                    <SegmentChip id={row.segment} segments={segments} />
+                    {row.daysToSwitch !== null && row.predictedSegment !== null ? (
+                      <div className="flex items-center gap-1.5">
+                        <ArrowRight className="size-3.5 text-muted-foreground shrink-0" />
+                        <SegmentChip id={row.predictedSegment} segments={segments} />
+                      </div>
+                    ) : row.runnerUpSegment !== null ? (
+                      <span className="text-muted-foreground">nearest {segmentName(row.runnerUpSegment, segments)}</span>
+                    ) : null}
+                  </div>
+
+                  {row.daysToSwitch !== null && row.predictedSegment !== null && ruleChanges && (
+                    <div className="text-[11px] text-warning leading-snug" title={`${currentRule} -> ${nextRule}`}>
+                      Pricing: {currentRule} → {nextRule}
+                    </div>
+                  )}
+
+                  {row.switchMargin !== null && (
+                    <div className="flex items-center justify-between text-[11px] text-muted-foreground pt-1 border-t border-border/40">
+                      <span>Margin / pace</span>
+                      <span className="font-mono tabular-nums text-foreground">
+                        {row.switchMargin.toFixed(3)}
+                        {row.switchMarginVelocity !== null && (
+                          <span className="text-muted-foreground"> · {signed(row.switchMarginVelocity)}/d</span>
+                        )}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+            {visibleRows.length === 0 && loading && (
+              <div className="p-8 text-center text-xs text-muted-foreground">Loading movement…</div>
+            )}
+            {visibleRows.length === 0 && !loading && (
+              <div className="p-8 text-center text-xs text-muted-foreground flex flex-col items-center gap-2">
+                <span>
+                  {scope === 'switching'
+                    ? `No offers matching these filters are forecast to switch within 7 days on ${day}.`
+                    : `No forecast recorded for ${day}.`}
+                </span>
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  {(searchQuery || segmentFilter) && (
+                    <Button variant="outline" onClick={() => patchQuery({ q: undefined, segment: undefined, page: undefined })}>
+                      Reset filters
+                    </Button>
+                  )}
+                  {scope === 'switching' && (
+                    <Button variant="ghost" onClick={() => patchQuery({ scope: 'all', page: undefined })}>
+                      View all tracked offers
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        }
+      >
+        <thead className="bg-background/60 text-muted-foreground font-medium border-b border-border">
+          <tr>
+            <th className="px-4 py-3">Offer</th>
+            <th className="px-4 py-3">Current segment</th>
+            <th className="px-4 py-3">Forecast &amp; pricing impact</th>
+            <th className="px-4 py-3 text-right whitespace-nowrap">Timing</th>
+            <th className="px-4 py-3 text-right whitespace-nowrap">Margin / pace</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border/60 bg-card/40">
+          {visibleRows.map((row) => {
+            const currentRule = pricingLabelOf(row.segment)
+            const nextRule = row.predictedSegment !== null ? pricingLabelOf(row.predictedSegment) : null
+            const ruleChanges = nextRule !== null && nextRule !== currentRule
+            return (
+              <tr
+                key={row.offerId}
+                onClick={() => navigate(href(['offers', row.offerId]))}
+                className="hover:bg-muted/35 transition-colors cursor-pointer align-middle"
+              >
+                <OfferCell productName={row.productName} offerId={row.offerId} />
+                <td className="px-4 py-3">
+                  <SegmentChip id={row.segment} segments={segments} />
+                </td>
+                <td className="px-4 py-3">
+                  {row.daysToSwitch !== null && row.predictedSegment !== null ? (
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center gap-1.5">
+                        <ArrowRight className="size-3.5 text-muted-foreground shrink-0" />
+                        <SegmentChip id={row.predictedSegment} segments={segments} />
+                      </div>
+                      {ruleChanges && (
+                        <div className="text-[11px] text-warning pl-5 truncate" title={`${currentRule} -> ${nextRule}`}>
+                          {currentRule} → {nextRule}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-muted-foreground">
+                      Stays{row.runnerUpSegment !== null ? ` · nearest ${segmentName(row.runnerUpSegment, segments)}` : ''}
+                    </span>
+                  )}
+                </td>
+                <td className="px-4 py-3 text-right whitespace-nowrap">
+                  {row.daysToSwitch !== null ? (
+                    <Badge variant={row.daysToSwitch <= 1 ? 'destructive' : row.daysToSwitch <= 3 ? 'warning' : 'neutral'}>
+                      {row.daysToSwitch === 1 ? 'tomorrow' : `${row.daysToSwitch} days`}
+                    </Badge>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
+                </td>
+                <td className="px-4 py-3 text-right font-mono tabular-nums whitespace-nowrap">
+                  {row.switchMargin !== null ? (
+                    <div>
+                      <span className="text-foreground font-medium">{row.switchMargin.toFixed(3)}</span>
+                      {row.switchMarginVelocity !== null && (
+                        <div className="text-[11px] text-muted-foreground">
+                          {signed(row.switchMarginVelocity)}/d
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-muted-foreground">—</span>
+                  )}
+                </td>
+              </tr>
+            )
+          })}
+          {visibleRows.length === 0 && loading && <EmptyRow columns={5}>Loading movement…</EmptyRow>}
+          {visibleRows.length === 0 && !loading && (
+            <EmptyRow columns={5}>
+              <div className="flex flex-col items-center gap-2 py-2">
+                <span>
+                  {scope === 'switching'
+                    ? `No offers matching these filters are forecast to switch within 7 days on ${day}.`
+                    : `No forecast recorded for ${day}.`}
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {(searchQuery || segmentFilter) && (
+                    <Button variant="outline" onClick={() => patchQuery({ q: undefined, segment: undefined, page: undefined })}>
+                      Reset filters
+                    </Button>
+                  )}
+                  {scope === 'switching' && (
+                    <Button variant="ghost" onClick={() => patchQuery({ scope: 'all', page: undefined })}>
+                      View all tracked offers
+                    </Button>
+                  )}
+                </div>
+              </div>
             </EmptyRow>
           )}
         </tbody>

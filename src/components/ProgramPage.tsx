@@ -7,9 +7,9 @@ import type { SystemFunction } from '../strategyLanguage/catalog'
 import { runOf } from '../strategyLanguage/programs'
 import { href, navigate, useRoute } from '../router'
 import { ProgramOutline, Verdict } from './ProgramOutline'
-import { pricingBtn, programErrorText } from '../utils/pricing'
+import { programErrorText } from '../utils/pricing'
 import { OfferTestForm, PricingBanner } from './pricingShared'
-import { SegmentChip } from './ui'
+import { Badge, Button, PageHeader, SegmentChip } from './ui'
 
 /** Program detail page: readable rules, assigned segments, callers/callees, and live offer path highlight (`?offer=`). */
 export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
@@ -166,106 +166,121 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col gap-3">
-        <a href={href(['pricing'])} className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200 self-start">
-          <ArrowLeft className="size-3.5" /> Pricing
-        </a>
-
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0 flex flex-col gap-1.5">
-            <div className="flex flex-wrap items-baseline gap-2.5">
-              <h1 className="text-xl font-bold text-slate-100">{program.name}</h1>
-              <span className="font-mono text-xs text-slate-500">{program.slug}</span>
-              <span className="rounded bg-slate-800 px-1.5 py-0.5 text-xs text-slate-400">v{program.languageVersion}</span>
-              {program.needsFix && <span className="rounded bg-amber-500/15 px-2 py-0.5 text-xs text-amber-300">needs fix</span>}
-            </div>
-
-            {program.description && <p className="text-xs text-slate-400">{program.description}</p>}
-
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-400 pt-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span>Used by segments:</span>
-                {program.segments.length > 0 ? (
-                  program.segments.map((s) => (
+      <PageHeader
+        backHref={href(['pricing'])}
+        backLabel="Pricing"
+        title={
+          <>
+            <h1 className="text-xl font-bold text-foreground">{program.name}</h1>
+            <span className="font-mono text-xs text-muted-foreground">{program.slug}</span>
+            <Badge variant="neutral">v{program.languageVersion}</Badge>
+            {program.needsFix && <Badge variant="warning">Needs fix</Badge>}
+          </>
+        }
+        subtitle={program.description ?? undefined}
+        meta={
+          <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
+            <div className="flex items-start gap-2">
+              <span className="shrink-0 py-0.5">Used by segments:</span>
+              {program.segments.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                  {program.segments.map((s) => (
                     <a
                       key={s.id}
                       href={href(['segments', s.id])}
-                      className="rounded-md border border-slate-800 bg-slate-900 px-2 py-0.5 hover:border-slate-600"
+                      className="rounded-md border border-border bg-card px-2 py-0.5 hover:bg-muted/60"
                     >
                       <SegmentChip id={s.id} segments={segments.length ? segments : program.segments} />
                     </a>
-                  ))
-                ) : (
-                  <span className="text-slate-500">none</span>
-                )}
-              </div>
+                  ))}
+                </div>
+              ) : (
+                <span className="py-0.5">none</span>
+              )}
+            </div>
 
-              {program.calls.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span>Calls:</span>
+            {program.calls.length > 0 && (
+              <div className="flex items-start gap-2">
+                <span className="shrink-0 py-0.5">Calls:</span>
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                   {program.calls.map((slug) => {
                     const target = bySlug.get(slug)
                     return target ? (
-                      <a key={slug} href={href(['pricing', target.id])} className="font-mono text-purple-300 hover:underline">
+                      <a
+                        key={slug}
+                        href={href(['pricing', target.id])}
+                        className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-foreground hover:border-purple-400/60 hover:text-purple-200 transition-colors"
+                      >
                         {slug}
                       </a>
                     ) : (
-                      <span key={slug} className="font-mono text-slate-300">{slug}</span>
+                      <span key={slug} className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-foreground">
+                        {slug}
+                      </span>
                     )
                   })}
                 </div>
-              )}
+              </div>
+            )}
 
-              {program.calledBy.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span>Called by:</span>
+            {program.calledBy.length > 0 && (
+              <div className="flex items-start gap-2">
+                <span className="shrink-0 py-0.5">Called by:</span>
+                <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                   {program.calledBy.map((slug) => {
                     const caller = bySlug.get(slug)
                     return caller ? (
-                      <a key={slug} href={href(['pricing', caller.id])} className="font-mono text-purple-300 hover:underline">
+                      <a
+                        key={slug}
+                        href={href(['pricing', caller.id])}
+                        className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-foreground hover:border-purple-400/60 hover:text-purple-200 transition-colors"
+                      >
                         {slug}
                       </a>
                     ) : (
-                      <span key={slug} className="font-mono text-slate-300">{slug}</span>
+                      <span key={slug} className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-foreground">
+                        {slug}
+                      </span>
                     )
                   })}
                 </div>
-              )}
-            </div>
+              </div>
+            )}
           </div>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <a href={href(['pricing', program.id, 'edit'], { offer: offerQuery || undefined })} className={pricingBtn.primary}>
-              <Pencil className="size-4" />
+        }
+        actions={
+          <>
+            <Button href={href(['pricing', program.id, 'edit'], { offer: offerQuery || undefined })} variant="default">
+              <Pencil className="size-3.5" />
               <span>Edit</span>
-            </a>
+            </Button>
 
             <div className="relative" ref={menuRef}>
-              <button
+              <Button
+                variant="outline"
                 onClick={() => setMenuOpen((o) => !o)}
                 disabled={busy}
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
                 aria-label="More actions"
-                className={pricingBtn.secondary}
               >
                 <MoreHorizontal className="size-4" />
                 <span>More</span>
-              </button>
+              </Button>
               {menuOpen && (
-                <div role="menu" className="absolute right-0 mt-1 w-44 rounded-xl border border-slate-700 bg-slate-900 shadow-2xl p-1 z-30 flex flex-col">
+                <div role="menu" className="absolute right-0 mt-1 w-44 rounded-xl border border-border bg-card shadow-2xl p-1 z-30 flex flex-col">
                   <button
+                    type="button"
                     role="menuitem"
                     onClick={duplicate}
-                    className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-slate-200 hover:bg-slate-800 text-left"
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-foreground hover:bg-muted text-left"
                   >
-                    <Copy className="size-3.5 text-slate-400" />
+                    <Copy className="size-3.5 text-muted-foreground" />
                     <span>Duplicate</span>
                   </button>
                   <button
+                    type="button"
                     role="menuitem"
                     onClick={remove}
-                    className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-rose-300 hover:bg-rose-950/50 text-left"
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-destructive hover:bg-rose-950/40 text-left"
                   >
                     <Trash2 className="size-3.5" />
                     <span>Delete</span>
@@ -273,52 +288,48 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
                 </div>
               )}
             </div>
-          </div>
-        </header>
-      </div>
+          </>
+        }
+      />
 
       {error && <PricingBanner text={error} onClose={() => setError(null)} />}
 
-      {trace ? (
-        <div className="flex flex-col gap-3">
-          <Verdict trace={trace} />
-          <div className="flex flex-wrap items-center gap-2">
-            <a href={href(['pricing', program.id, 'edit'], { offer: trace.offer.id })} className={pricingBtn.secondary}>
-              Fix in editor and retest offer {trace.offer.id}
-            </a>
-            <a href={href(['offers', trace.offer.id])} className={pricingBtn.ghost}>
-              Open offer page
-            </a>
-            <button onClick={() => navigate(href(['pricing', program.id]), true)} className={pricingBtn.ghost}>
-              Clear offer trace
-            </button>
-          </div>
+      <div className="rounded-xl border border-border bg-card/70 p-4 flex flex-col gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <p className="text-xs text-muted-foreground">See what this program decides for an offer right now and highlight the rules it takes.</p>
+          {trace && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <Button href={href(['offers', trace.offer.id])} variant="outline">
+                Open offer page
+              </Button>
+              <Button variant="ghost" onClick={() => navigate(href(['pricing', program.id]), true)}>
+                Clear trace
+              </Button>
+            </div>
+          )}
         </div>
-      ) : (
-        <div className="rounded-xl border border-slate-800 bg-slate-900 p-4 flex flex-col gap-2">
-          <p className="text-xs text-slate-300">See what this program decides for an offer right now and highlight the rules it takes.</p>
-          <div className="max-w-md">
-            <OfferTestForm
-              key={offerQuery}
-              initial={offerQuery}
-              busy={evaluating}
-              label="Test"
-              onSubmit={(id) => navigate(href(['pricing', program.id], { offer: id }), true)}
-            />
-          </div>
+        <div className="max-w-md">
+          <OfferTestForm
+            key={offerQuery}
+            initial={offerQuery}
+            busy={evaluating}
+            label="Run test"
+            onSubmit={(id) => navigate(href(['pricing', program.id], { offer: id }), true)}
+          />
         </div>
-      )}
+        {trace && <Verdict trace={trace} />}
+      </div>
 
       <ProgramOutline ast={program.ast} run={runOf(trace, program.slug)} functions={functions} />
 
       {callees.map((callee) => (
-        <section key={callee.id} className="flex flex-col gap-3 border-t border-slate-800 pt-4">
-          <h2 className="text-sm text-slate-300">
+        <section key={callee.id} className="flex flex-col gap-3 border-t border-border pt-4">
+          <h2 className="text-sm text-muted-foreground">
             Then program{' '}
-            <a href={href(['pricing', callee.id], { offer: offerQuery || undefined })} className="font-mono text-purple-200 hover:underline">
+            <a href={href(['pricing', callee.id], { offer: offerQuery || undefined })} className="font-mono text-purple-300 hover:underline">
               {callee.slug}
             </a>{' '}
-            ran <span className="text-slate-500">({callee.name})</span>
+            ran <span>({callee.name})</span>
           </h2>
           <ProgramOutline ast={callee.ast} run={runOf(trace, callee.slug)} functions={functions} />
         </section>

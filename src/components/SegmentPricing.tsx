@@ -5,6 +5,7 @@ import { api } from '../api/client'
 import { programsApi, type StrategyProgram } from '../api/strategyPrograms'
 import { href } from '../router'
 import { errorMessage } from '../utils/drift'
+import { formatStrategyPair } from '../utils/featureFormat'
 import { Badge, Button, ErrorBox, INPUT } from './ui'
 
 interface SegmentPricingProps {
@@ -119,14 +120,16 @@ export const SegmentPricing: React.FC<SegmentPricingProps> = ({ segment, strateg
           ) : strategy ? (
             <div className="mt-1.5 flex flex-col gap-1 text-xs">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-base font-semibold text-foreground">
-                  {strategy.cutStrategy} / {strategy.hikeStrategy}
+                <span className="text-base font-semibold text-foreground" title={`${strategy.cutStrategy} / ${strategy.hikeStrategy}`}>
+                  {formatStrategyPair(strategy.cutStrategy, strategy.hikeStrategy)}
                 </span>
                 {!strategy.enabled && <Badge variant="warning">Paused · global default applies</Badge>}
               </div>
               <div className="text-muted-foreground">
-                Last free change: <span className="text-foreground/90">{strategy.lastFreeChangeCutStrategy}</span> /{' '}
-                <span className="text-foreground/90">{strategy.lastFreeChangeHikeStrategy}</span>
+                Last free change:{' '}
+                <span className="text-foreground/90">
+                  {formatStrategyPair(strategy.lastFreeChangeCutStrategy, strategy.lastFreeChangeHikeStrategy)}
+                </span>
               </div>
               {strategy.note && <div className="text-muted-foreground italic">{strategy.note}</div>}
             </div>
@@ -161,23 +164,23 @@ export const SegmentPricing: React.FC<SegmentPricingProps> = ({ segment, strateg
 
       {assigned && strategy && (
         <p className="text-[11px] text-muted-foreground">
-          Fallback cut/hike mapping ({strategy.cutStrategy} / {strategy.hikeStrategy}) stays stored underneath if unassigned.
+          If unassigned, this segment falls back to its saved rule ({formatStrategyPair(strategy.cutStrategy, strategy.hikeStrategy)}).
         </p>
       )}
 
       {error && <ErrorBox message={error} />}
       {notice && <div className="px-3 py-2 rounded-lg bg-background/60 border border-border text-xs text-foreground">{notice}</div>}
 
-      {pickingProgram && programs !== null && (
+      {pickingProgram && programs !== null && (() => {
+        const currentAssignedId = assigned ? String(assigned.id) : ''
+        const pickerDirty = selectedProgramId !== currentAssignedId
+        const nameCounts = new Map<string, number>()
+        for (const p of programs) nameCounts.set(p.name, (nameCounts.get(p.name) ?? 0) + 1)
+        return (
         <form onSubmit={saveProgram} className="rounded-xl border border-border bg-background/60 p-4 flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <label htmlFor="segment-program-select" className="text-xs font-medium text-foreground">
-              Strategy program {currentVersion !== null ? `(v${currentVersion})` : ''}
-            </label>
-            <button type="button" onClick={() => setPickingProgram(false)} aria-label="Cancel program change" className="text-muted-foreground hover:text-foreground">
-              <X className="size-4" />
-            </button>
-          </div>
+          <label htmlFor="segment-program-select" className="text-xs font-medium text-foreground">
+            Strategy program {currentVersion !== null ? `(v${currentVersion})` : ''}
+          </label>
           <div className="flex flex-col sm:flex-row gap-2">
             <select
               id="segment-program-select"
@@ -188,22 +191,25 @@ export const SegmentPricing: React.FC<SegmentPricingProps> = ({ segment, strateg
               <option value="">None (fall back to cut/hike or global default)</option>
               {programs.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} ({p.slug}){p.needsFix ? ' · needs fix' : ''}
+                  {p.name}
+                  {(nameCounts.get(p.name) ?? 0) > 1 ? ` (${p.slug})` : ''}
+                  {p.needsFix ? ' · needs fix' : ''}
                 </option>
               ))}
             </select>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center justify-end gap-2">
               <Button type="button" onClick={() => setPickingProgram(false)} disabled={busy} variant="outline">
                 Cancel
               </Button>
-              <Button type="submit" disabled={busy} variant="default">
+              <Button type="submit" disabled={busy || !pickerDirty} variant="default">
                 {busy ? <Loader2 className="size-3.5 animate-spin" /> : <Check className="size-3.5" />}
                 <span>Save</span>
               </Button>
             </div>
           </div>
         </form>
-      )}
+        )
+      })()}
 
       {editingStrategy && (
         <StrategyModal
@@ -266,7 +272,7 @@ const StrategyModal: React.FC<{
           e.preventDefault()
           onSave({ ...form, note: form.note?.trim() || undefined })
         }}
-        className="bg-card border border-border rounded-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-4 text-xs"
+        className="bg-card border border-border rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-4 text-xs"
       >
         <div className="flex items-center justify-between">
           <h3 className="text-base font-bold text-foreground">Cut/hike rules for {segmentLabel(segment)}</h3>

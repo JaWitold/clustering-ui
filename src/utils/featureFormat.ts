@@ -10,8 +10,29 @@ export interface Trait {
   words: [low: string, high: string]
 }
 
-export const money = (cents: number): string =>
-  `€${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+export const money = (cents: number): string => {
+  const sign = cents < 0 ? '-' : ''
+  return `${sign}€${(Math.abs(cents) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
+/** Human-readable strategy name from CamelCase identifier (e.g. ProportionalFloorProbe -> Proportional floor probe). */
+export const formatStrategyName = (raw: string): string => {
+  const words = raw
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2')
+    .trim()
+  if (!words) return raw
+  return words.charAt(0).toUpperCase() + words.slice(1).toLowerCase()
+}
+
+export const formatStrategyPair = (cut: string, hike: string): string => {
+  const c = formatStrategyName(cut)
+  const h = formatStrategyName(hike)
+  return c === h ? c : `${c} / ${h}`
+}
+
+/** Middle-truncates fixed-prefix UUIDs while preserving distinguishing trailing digits. */
+export const shortUuid = (id: string): string => (id.length > 18 ? `${id.slice(0, 4)}…${id.slice(-8)}` : id)
 
 const percent = (value: number, signed = false): string => `${signed && value > 0 ? '+' : ''}${value.toFixed(1)}%`
 const lnRatio = (value: number): string => percent((Math.exp(value) - 1) * 100, true)

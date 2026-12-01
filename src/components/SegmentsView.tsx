@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { ArrowRight, RefreshCw } from 'lucide-react'
+import { ArrowRight, ChevronRight, RefreshCw } from 'lucide-react'
 import type { AuctionSegment, Centroid, Cluster, SegmentMembershipTotals, SegmentStrategy } from '../types/clustering'
 import { FEATURE_GROUPS } from '../types/clustering'
 import { api } from '../api/client'
@@ -7,10 +7,10 @@ import { loadMovement } from '../api/movement'
 import { programsApi, type StrategyProgram } from '../api/strategyPrograms'
 import { href, navigate, useRoute } from '../router'
 import { addDays, errorMessage, segmentColor, segmentName, yesterday } from '../utils/drift'
-import { TRAITS, money, standsOut } from '../utils/featureFormat'
+import { TRAITS, formatStrategyPair, money, standsOut } from '../utils/featureFormat'
 import type { MovementSummary } from '../utils/segmentMovement'
 import { MembershipTrends } from './MembershipTrends'
-import { Badge, Button, ErrorBox } from './ui'
+import { Badge, Button, ErrorBox, INPUT, PageHeader, SegmentedControl } from './ui'
 
 const MOVEMENT_DAYS = 14
 const TEXT_SORTS = new Set(['segment', 'pricing'])
@@ -107,7 +107,7 @@ export const SegmentsView: React.FC = () => {
     const program = programBySegment.get(segmentId)
     if (program) return program.name
     const strategy = strategyBySegment.get(segmentId)
-    if (strategy) return `${strategy.cutStrategy} / ${strategy.hikeStrategy}`
+    if (strategy) return formatStrategyPair(strategy.cutStrategy, strategy.hikeStrategy)
     return 'Global default'
   }
 
@@ -181,10 +181,11 @@ export const SegmentsView: React.FC = () => {
     }
     const strategy = strategyBySegment.get(segmentId)
     if (strategy) {
+      const label = formatStrategyPair(strategy.cutStrategy, strategy.hikeStrategy)
       return (
-        <span className="inline-flex items-center gap-2 text-muted-foreground">
-          <span className="truncate">
-            {strategy.cutStrategy} / {strategy.hikeStrategy}
+        <span className={`inline-flex items-center gap-2 ${strategy.enabled ? 'text-foreground' : 'text-muted-foreground'}`}>
+          <span className="truncate" title={`${strategy.cutStrategy} / ${strategy.hikeStrategy}`}>
+            {label}
           </span>
           {!strategy.enabled && <Badge variant="warning">Paused</Badge>}
         </span>
@@ -195,41 +196,39 @@ export const SegmentsView: React.FC = () => {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold text-foreground">Segments</h1>
-          <p className="text-xs text-muted-foreground mt-1">
-            {cluster
-              ? `Live grouping #${cluster.id} · ${cluster.segmentCount} segments · 14-day sales, stability & pricing.`
-              : 'Offers grouped by market behaviour, 14-day sales, and pricing rules.'}
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2 self-start sm:self-auto">
-          <div className="flex rounded-lg bg-muted p-0.5 text-xs" role="tablist" aria-label="Segments view">
-            {(['compare', 'trends'] as const).map((v) => (
-              <button
-                key={v}
-                role="tab"
-                aria-selected={view === v}
-                onClick={() => setView(v)}
-                className={`px-3 py-1.5 rounded-md capitalize transition-colors ${view === v ? 'bg-background text-purple-300' : 'text-muted-foreground hover:text-foreground'}`}
-              >
-                {v}
-              </button>
-            ))}
-          </div>
-          <button
-            onClick={load}
-            disabled={loading}
-            title="Reload"
-            aria-label="Reload segments"
-            className="p-2 rounded-lg bg-muted text-muted-foreground hover:text-foreground disabled:opacity-50"
-          >
-            <RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title="Segments"
+        subtitle={
+          cluster
+            ? view === 'trends'
+              ? `Live grouping #${cluster.id} · ${cluster.segmentCount} segments · Daily sales & price changes.`
+              : `Live grouping #${cluster.id} · ${cluster.segmentCount} segments · 14-day sales, stability & pricing.`
+            : 'Offers grouped by market behaviour, 14-day sales, and pricing rules.'
+        }
+        actions={
+          <>
+            <SegmentedControl
+              value={view}
+              ariaLabel="Segments view"
+              options={[
+                { value: 'compare', label: 'Compare' },
+                { value: 'trends', label: 'Trends' },
+              ]}
+              onChange={setView}
+            />
+            <button
+              type="button"
+              onClick={load}
+              disabled={loading}
+              title="Reload"
+              aria-label="Reload segments"
+              className="p-2 rounded-lg border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-50"
+            >
+              <RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} />
+            </button>
+          </>
+        }
+      />
 
       {error && <ErrorBox message={error} />}
       {notice && <div className="p-3 rounded-xl bg-card border border-border text-foreground text-xs">{notice}</div>}
@@ -254,18 +253,15 @@ export const SegmentsView: React.FC = () => {
       )}
 
       {cluster && totals.length === 0 && !loading && (
-        <div className="p-4 rounded-xl border border-amber-800/60 bg-amber-950/30 text-sm text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 rounded-xl border border-amber-500/35 bg-amber-500/10 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <span>Sales figures and product lists are not recorded for this grouping yet.</span>
-          <button
-            onClick={() => recordSales(cluster.id)}
-            className="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold self-start sm:self-auto"
-          >
+          <Button variant="outline" onClick={() => recordSales(cluster.id)} className="self-start sm:self-auto">
             Record now
-          </button>
+          </Button>
         </div>
       )}
 
-      {cluster && movement && (
+      {cluster && view === 'compare' && movement && (
         <div className="rounded-xl border border-border bg-card/50 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span className="text-muted-foreground">
             <span className="font-mono font-medium text-foreground">
@@ -281,11 +277,99 @@ export const SegmentsView: React.FC = () => {
         </div>
       )}
 
-      {cluster && view === 'trends' && <MembershipTrends clusterId={cluster.id} segments={segments} />}
+      {cluster && view === 'trends' && <MembershipTrends clusterId={cluster.id} segments={segments} reloadKey={reload} />}
 
       {cluster && view === 'compare' && (
         <div className={`rounded-xl border border-border bg-card/60 overflow-hidden transition-opacity ${loading ? 'opacity-60' : ''}`}>
-          <div className="overflow-x-auto">
+          <div className="lg:hidden">
+            <div className="px-3 py-2 border-b border-border bg-background/60 flex items-center justify-between gap-2 text-xs">
+              <label className="flex items-center gap-2 text-muted-foreground min-w-0">
+                <span className="shrink-0">Sort</span>
+                <select
+                  aria-label="Sort segments"
+                  value={sort.key}
+                  onChange={(e) => {
+                    const key = e.target.value
+                    setSort({ key, dir: TEXT_SORTS.has(key) ? 'asc' : 'desc' })
+                  }}
+                  className={`${INPUT} py-1 text-xs`}
+                >
+                  <option value="offers">Offers</option>
+                  <option value="unitsSold">Units (14d)</option>
+                  <option value="profit">Profit (14d)</option>
+                  <option value="stability">Stability</option>
+                  <option value="segment">Segment</option>
+                  <option value="pricing">Pricing</option>
+                </select>
+              </label>
+              <button
+                type="button"
+                onClick={() => toggleSort(sort.key)}
+                className="px-2 py-1 rounded-md border border-border bg-card text-muted-foreground hover:text-foreground shrink-0"
+                title="Toggle sort direction"
+                aria-label="Toggle sort direction"
+              >
+                {sort.dir === 'desc' ? 'High → Low' : 'Low → High'}
+              </button>
+            </div>
+            <div className="divide-y divide-border/60">
+              {rows.map((centroid) => {
+                const segment = centroid.segment
+                const t = totalsBySegment.get(segment.id)
+                const destination = href(['segments', segment.id])
+                const traitsHint = standsOut(featureNames, centroid.scaled, 2)
+                  .map((o) => TRAITS[o.name]?.words[o.scaled > 0 ? 1 : 0])
+                  .filter(Boolean)
+                  .join(' · ')
+                return (
+                  <div
+                    key={centroid.id}
+                    onClick={(e) => {
+                      if ((e.target as HTMLElement).closest('a, button')) return
+                      navigate(destination)
+                    }}
+                    className="p-3.5 hover:bg-muted/35 transition-colors cursor-pointer flex flex-col gap-2 text-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <a href={destination} className="inline-flex items-start gap-2 font-semibold text-foreground hover:underline min-w-0">
+                        <span className="size-2.5 rounded-full shrink-0 mt-1" style={{ backgroundColor: segmentColor(segment.id, segments) }} />
+                        <span className="break-words">{segmentName(segment.id, segments)}</span>
+                      </a>
+                      <span className="inline-flex items-center gap-1 font-mono tabular-nums text-muted-foreground shrink-0">
+                        <span>{(t?.offers ?? centroid.size).toLocaleString('en-US')} offers</span>
+                        <ChevronRight className="size-3.5" />
+                      </span>
+                    </div>
+                    {traitsHint && <div className="text-[11px] text-muted-foreground pl-4.5 leading-snug">{traitsHint}</div>}
+                    <div className="grid grid-cols-2 gap-2 rounded-lg bg-background/50 border border-border/50 px-2.5 py-1.5 text-[11px]">
+                      <div>
+                        <div className="text-muted-foreground">Units (14d)</div>
+                        <div className="font-mono tabular-nums text-foreground font-medium">
+                          {t ? t.unitsSold.toLocaleString('en-US') : '—'}
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-muted-foreground">Profit (14d)</div>
+                        <div className={`font-mono tabular-nums font-medium ${(t?.profit ?? 0) < 0 ? 'text-destructive font-semibold' : 'text-foreground'}`}>
+                          {t ? money(t.profit) : '—'}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 text-[11px] text-muted-foreground">
+                      <span className="shrink-0">Stability</span>
+                      <span className="text-foreground text-right">{stabilitySummary(segment)}</span>
+                    </div>
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                      <span className="shrink-0">Pricing</span>
+                      <div className="min-w-0 flex flex-wrap items-center justify-end gap-1.5 text-right">{pricingCell(segment.id)}</div>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+
+          <div className="hidden lg:block overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="text-muted-foreground border-b border-border bg-background/60">
                 <tr>
@@ -295,6 +379,7 @@ export const SegmentsView: React.FC = () => {
                   {sortHeader('profit', 'Profit (14d)', 'right')}
                   {sortHeader('stability', 'Stability', 'left', `Leaving soon or bouncing over the last ${MOVEMENT_DAYS} days`)}
                   {sortHeader('pricing', 'Pricing', 'left')}
+                  <th className="w-8 pr-4" aria-hidden="true" />
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -315,14 +400,14 @@ export const SegmentsView: React.FC = () => {
                       }}
                       className="hover:bg-muted/35 transition-colors cursor-pointer align-middle"
                     >
-                      <td className="px-3 py-3 pl-4 max-w-[21rem]">
-                        <a href={destination} className="inline-flex items-center gap-2 font-semibold text-foreground hover:underline max-w-full">
-                          <span className="size-2.5 rounded-full shrink-0" style={{ backgroundColor: segmentColor(segment.id, segments) }} />
-                          <span className="truncate" title={segmentName(segment.id, segments)}>
+                      <td className="px-3 py-3 pl-4 min-w-[14rem] max-w-[24rem]">
+                        <a href={destination} className="inline-flex items-start gap-2 font-semibold text-foreground hover:underline max-w-full leading-snug">
+                          <span className="size-2.5 rounded-full shrink-0 mt-1" style={{ backgroundColor: segmentColor(segment.id, segments) }} />
+                          <span className="break-words" title={segmentName(segment.id, segments)}>
                             {segmentName(segment.id, segments)}
                           </span>
                         </a>
-                        {traitsHint && <div className="text-[11px] text-muted-foreground mt-0.5 pl-4 truncate">{traitsHint}</div>}
+                        {traitsHint && <div className="text-[11px] text-muted-foreground mt-0.5 pl-4.5 truncate">{traitsHint}</div>}
                       </td>
                       <td className="px-3 py-3 text-right font-mono tabular-nums text-foreground whitespace-nowrap">
                         {(t?.offers ?? centroid.size).toLocaleString('en-US')}
@@ -335,14 +420,35 @@ export const SegmentsView: React.FC = () => {
                       </td>
                       <td className="px-3 py-3 text-muted-foreground whitespace-nowrap">{stabilitySummary(segment)}</td>
                       <td className="px-3 py-3 max-w-[16rem]">{pricingCell(segment.id)}</td>
+                      <td className="pr-4 py-3 text-right text-muted-foreground">
+                        <ChevronRight className="size-4 inline" />
+                      </td>
                     </tr>
                   )
                 })}
               </tbody>
+              {rows.length > 0 && (() => {
+                const totalOffers = rows.reduce((sum, c) => sum + (totalsBySegment.get(c.segment.id)?.offers ?? c.size), 0)
+                const hasTotals = totals.length > 0
+                const totalUnits = totals.reduce((sum, t) => sum + t.unitsSold, 0)
+                const totalProfit = totals.reduce((sum, t) => sum + t.profit, 0)
+                return (
+                  <tfoot className="border-t border-border bg-background/60 font-semibold text-foreground">
+                    <tr>
+                      <td className="px-3 py-2.5 pl-4">Total ({rows.length} segments)</td>
+                      <td className="px-3 py-2.5 text-right font-mono tabular-nums whitespace-nowrap">{totalOffers.toLocaleString('en-US')}</td>
+                      <td className="px-3 py-2.5 text-right font-mono tabular-nums whitespace-nowrap">{hasTotals ? totalUnits.toLocaleString('en-US') : '—'}</td>
+                      <td className={`px-3 py-2.5 text-right font-mono tabular-nums whitespace-nowrap ${hasTotals && totalProfit < 0 ? 'text-destructive' : ''}`}>
+                        {hasTotals ? money(totalProfit) : '—'}
+                      </td>
+                      <td className="px-3 py-2.5 text-muted-foreground font-normal" colSpan={3}>
+                        {movement ? `${movement.switchingSoon}${movement.capped ? '+' : ''} switching · ${movement.cycling} bouncing` : ''}
+                      </td>
+                    </tr>
+                  </tfoot>
+                )
+              })()}
             </table>
-          </div>
-          <div className="px-4 py-2.5 border-t border-border/80 text-[11px] text-muted-foreground">
-            Click any column to sort, or a row to inspect products, market traits, and pricing assignment.
           </div>
         </div>
       )}

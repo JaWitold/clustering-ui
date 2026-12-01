@@ -5,7 +5,6 @@ import { OfferPage } from './components/OfferPage'
 import { SegmentsView } from './components/SegmentsView'
 import { SegmentPage } from './components/SegmentPage'
 import { MovementView } from './components/MovementView'
-import { CapacityReport } from './components/CapacityReport'
 import { PricingView } from './components/PricingView'
 import { ProgramPage } from './components/ProgramPage'
 import { ProgramEdit } from './components/ProgramEdit'
@@ -45,7 +44,6 @@ export const App: React.FC = () => {
     if (place === 'pricing' && id && /^\d+$/.test(id) && sub === 'edit') return <ProgramEdit key={id} programId={Number(id)} />
     if (place === 'pricing' && id && /^\d+$/.test(id)) return <ProgramPage key={id} programId={Number(id)} />
     if (place === 'pricing') return <PricingView />
-    if (place === 'system' && id === 'capacity') return <CapacityReport />
     if (place === 'system' && id === 'logs') return <SystemView tab="logs" />
     if (place === 'system' && id === 'groupings' && sub && /^\d+$/.test(sub)) return <GroupingReview key={sub} groupingId={Number(sub)} />
     if (place === 'system') return <SystemView tab="overview" />
@@ -54,7 +52,7 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col selection:bg-purple-500/30 overflow-x-hidden w-full">
+    <div className="min-h-screen bg-background text-foreground flex flex-col selection:bg-purple-500/30 overflow-x-hidden w-full">
       <Header
         place={place}
         onOpenSettings={() => setSettingsOpen(true)}
@@ -65,7 +63,7 @@ export const App: React.FC = () => {
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8">{page()}</main>
 
-      <SettingsModal isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} onSaved={checkConnection} />
+      <SettingsModal isOpen={settingsOpen} isConnected={isConnected} onClose={() => setSettingsOpen(false)} onSaved={checkConnection} />
     </div>
   )
 }

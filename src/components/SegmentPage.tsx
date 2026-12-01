@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight, Edit2, RefreshCw, Repeat } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronRight, Edit2, RefreshCw, Repeat } from 'lucide-react'
 import type {
   AuctionDynamics,
   Centroid,
@@ -14,10 +14,10 @@ import { loadMovement } from '../api/movement'
 import { programsApi, type StrategyProgram } from '../api/strategyPrograms'
 import { href, navigate, useRoute } from '../router'
 import { addDays, errorMessage, segmentColor, segmentName, yesterday } from '../utils/drift'
-import { KEY_TRAITS, TRAITS, level, money, suggestName } from '../utils/featureFormat'
+import { KEY_TRAITS, TRAITS, formatStrategyPair, level, money, suggestName } from '../utils/featureFormat'
 import type { MovementSummary, SegmentFlow } from '../utils/segmentMovement'
 import { SegmentPricing } from './SegmentPricing'
-import { Badge, Button, EmptyRow, ErrorBox, INPUT, OfferCell, SegmentChip, TableCard } from './ui'
+import { Badge, Button, CopyUuid, EmptyRow, ErrorBox, INPUT, OfferCell, SegmentChip, TableCard, UnderlineTabs } from './ui'
 
 const PER_PAGE = 20
 const MOVEMENT_DAYS = 14
@@ -43,6 +43,7 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
   const [cluster, setCluster] = useState<Cluster | null | undefined>()
   const [totals, setTotals] = useState<SegmentMembershipTotals | null>(null)
   const [strategy, setStrategy] = useState<SegmentStrategy | null>(null)
+  const [allStrategies, setAllStrategies] = useState<SegmentStrategy[]>([])
   const [programs, setPrograms] = useState<StrategyProgram[] | null>(null)
   const [currentVersion, setCurrentVersion] = useState<number | null>(null)
   const [movement, setMovement] = useState<MovementSummary | null>(null)
@@ -77,6 +78,7 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
       ])
       setCluster(detail)
       setTotals(allTotals.find((t) => t.segmentId === segmentId) ?? null)
+      setAllStrategies(mappings)
       setStrategy(mappings.find((s) => s.segment.id === segmentId) ?? null)
 
       const day = yesterday()
@@ -157,7 +159,6 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
   const featureNames = cluster.featureNames ?? Object.keys(FEATURE_GROUPS)
   const suggestion = suggestName(featureNames, centroid.scaled)
   const segMovement = movement?.bySegment.get(segmentId)
-  const movementAlertCount = segMovement ? segMovement.leaving.length + segMovement.arriving.length + segMovement.cycling.length : 0
 
   const switchTab = (next: SegmentTab) => {
     navigate(href(['segments', segmentId], next === 'products' ? {} : { tab: next }), true)
@@ -180,27 +181,34 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
   }
 
   const ownProgram = programs?.find((p) => p.segments.some((s) => s.id === segmentId))
-  const ownPricingLabel = ownProgram ? ownProgram.name : strategy && strategy.enabled ? `${strategy.cutStrategy} / ${strategy.hikeStrategy}` : 'Global default'
-  const pricingName = (id: number): string => programs?.find((p) => p.segments.some((s) => s.id === id))?.name ?? 'another rule'
+  const ownPricingLabel = ownProgram ? ownProgram.name : strategy && strategy.enabled ? formatStrategyPair(strategy.cutStrategy, strategy.hikeStrategy) : 'Global default'
+  const pricingName = (id: number): string => {
+    const prog = programs?.find((p) => p.segments.some((s) => s.id === id))
+    if (prog) return prog.name
+    const strat = allStrategies.find((s) => s.segment.id === id)
+    if (strat && strat.enabled) return formatStrategyPair(strat.cutStrategy, strat.hikeStrategy)
+    return 'Global default'
+  }
 
   const movementRow = (row: AuctionDynamics, other: number, direction: 'out' | 'in') => {
     const otherProgram = programs?.find((p) => p.segments.some((s) => s.id === other))
     const changes = ownProgram || otherProgram ? ownProgram?.id !== otherProgram?.id : false
     const days = row.daysToSwitch ?? 7
+    const otherLabel = otherProgram?.name ?? pricingName(other)
     return (
       <li key={row.offerId}>
         <a href={href(['offers', row.offerId])} className="flex items-start justify-between gap-3 py-2.5 px-3 hover:bg-muted/35 transition-colors">
           <div className="min-w-0">
-            <div className="text-xs font-medium text-foreground truncate">{row.productName ?? row.offerId}</div>
+            <div className="text-xs font-medium text-foreground line-clamp-2 leading-snug">{row.productName ?? row.offerId}</div>
             <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] text-muted-foreground">
               <span>{direction === 'out' ? 'to' : 'from'}</span>
               <SegmentChip id={other} segments={segments} />
-              {changes && (
-                <span className="text-amber-300/90">
-                  · {direction === 'out' ? `${ownPricingLabel} → ${otherProgram?.name ?? pricingName(other)}` : `${otherProgram?.name ?? pricingName(other)} → ${ownPricingLabel}`}
-                </span>
-              )}
             </div>
+            {changes && (
+              <div className="mt-1 text-[11px] text-amber-300/90">
+                {direction === 'out' ? `${ownPricingLabel} → ${otherLabel}` : `${otherLabel} → ${ownPricingLabel}`}
+              </div>
+            )}
           </div>
           <Badge variant={days <= 2 ? 'destructive' : 'warning'} className="shrink-0">
             {when(days)}
@@ -282,9 +290,9 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
             )}
           </form>
         ) : (
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="size-3.5 rounded-full shrink-0" style={{ backgroundColor: segmentColor(segmentId, segments) }} />
-            <h1 className="text-xl font-bold text-foreground">{segmentName(segmentId, segments)}</h1>
+          <div className="flex items-start gap-2.5">
+            <span className="size-3.5 rounded-full shrink-0 mt-1.5" style={{ backgroundColor: segmentColor(segmentId, segments) }} />
+            <h1 className="text-lg sm:text-xl font-bold text-foreground min-w-0 flex-1 leading-snug">{segmentName(segmentId, segments)}</h1>
             <button
               onClick={() => {
                 setRenameError(null)
@@ -292,7 +300,7 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
               }}
               title="Rename segment"
               aria-label="Rename segment"
-              className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60"
+              className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 shrink-0 mt-0.5"
             >
               <Edit2 className="size-4" />
             </button>
@@ -324,67 +332,123 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
 
       <SegmentPricing segment={segment} strategy={strategy} programs={programs} currentVersion={currentVersion} onChanged={load} />
 
-      {/* Focused 3-tab section bar persisted in URL (?tab=) */}
-      <nav aria-label="Segment sections" className="flex items-center gap-1 border-b border-border" role="tablist">
-        {(
-          [
-            { id: 'products', label: 'Products', count: memberTotal ?? offerCount },
-            { id: 'movement', label: 'Movement', count: movementAlertCount || undefined },
-            { id: 'traits', label: 'Market traits', count: featureNames.length },
-          ] as { id: SegmentTab; label: string; count?: number }[]
-        ).map((tab) => {
-          const active = tab.id === activeTab
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => switchTab(tab.id)}
-              className={`px-3 py-2 text-xs font-semibold border-b-2 transition-colors inline-flex items-center gap-2 ${
-                active ? 'border-purple-400 text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <span>{tab.label}</span>
-              {tab.count !== undefined && <span className="px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-mono text-[11px]">{tab.count}</span>}
-            </button>
-          )
-        })}
-      </nav>
+      <UnderlineTabs<SegmentTab>
+        value={activeTab}
+        ariaLabel="Segment sections"
+        tabs={[
+          { id: 'products', label: 'Products', count: memberTotal ?? offerCount },
+          { id: 'movement', label: 'Movement' },
+          { id: 'traits', label: 'Market traits', count: featureNames.length },
+        ]}
+        onChange={switchTab}
+      />
 
-      {activeTab === 'products' && (
+      {activeTab === 'products' && (() => {
+        const toggleMemberSort = (field: string, defaultDesc = true) => {
+          const next = sort === `-${field}` ? field : sort === field ? `-${field}` : defaultDesc ? `-${field}` : field
+          setSort(next)
+          setPage(0)
+        }
+        const memberSortHeader = (field: string, label: string, align: 'left' | 'right' = 'right', defaultDesc = true) => {
+          const desc = sort === `-${field}`
+          const asc = sort === field
+          const active = desc || asc
+          return (
+            <th className={`px-4 py-3 font-medium whitespace-nowrap ${align === 'left' ? 'text-left' : 'text-right'}`}>
+              <button
+                type="button"
+                onClick={() => toggleMemberSort(field, defaultDesc)}
+                className={`inline-flex items-center gap-1 transition-colors ${active ? 'text-purple-300' : 'hover:text-foreground'}`}
+              >
+                <span>{label}</span>
+                {active && <span className="text-[10px]">{desc ? '▼' : '▲'}</span>}
+              </button>
+            </th>
+          )
+        }
+        return (
         <section className="flex flex-col gap-3" aria-label="Products">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-muted-foreground">
               {memberTotal !== undefined ? `${memberTotal.toLocaleString('en-US')} offers` : 'Offers'} · sales in the 14 days before the grouping was made.
             </p>
-            <select
-              value={sort}
-              onChange={(e) => {
-                setSort(e.target.value)
-                setPage(0)
-              }}
-              aria-label="Sort products"
-              className={INPUT}
-            >
-              {MEMBER_SORTS.map((s) => (
-                <option key={s.value} value={s.value}>
-                  Sort: {s.label}
-                </option>
-              ))}
-            </select>
+            <label className="md:hidden flex items-center gap-2 text-xs text-muted-foreground shrink-0">
+              <span>Sort</span>
+              <select
+                value={sort}
+                onChange={(e) => {
+                  setSort(e.target.value)
+                  setPage(0)
+                }}
+                aria-label="Sort products"
+                className={INPUT}
+              >
+                {MEMBER_SORTS.map((s) => (
+                  <option key={s.value} value={s.value}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
 
           {membersError && <ErrorBox message={membersError} />}
 
-          <TableCard page={page} totalPages={memberPages} loading={membersLoading} onPage={setPage}>
+          <TableCard
+            page={page}
+            totalPages={memberPages}
+            loading={membersLoading}
+            onPage={setPage}
+            cards={
+              <div className="divide-y divide-border/60 bg-card/40">
+                {members.map((m) => (
+                  <div
+                    key={m.id}
+                    onClick={() => navigate(href(['offers', m.offerId]))}
+                    className="p-3 hover:bg-muted/35 transition-colors cursor-pointer flex flex-col gap-1.5 text-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <a
+                        href={href(['offers', m.offerId])}
+                        onClick={(e) => e.stopPropagation()}
+                        className="font-medium text-foreground hover:underline line-clamp-2 min-w-0 flex-1 leading-snug"
+                      >
+                        {m.productName}
+                      </a>
+                      <span className="inline-flex items-center gap-1 shrink-0 font-mono tabular-nums font-semibold">
+                        <span className="text-[11px] font-sans font-normal text-muted-foreground">Profit</span>
+                        <span className={m.profit < 0 ? 'text-destructive' : 'text-foreground'}>{money(m.profit)}</span>
+                        <ChevronRight className="size-3.5 text-muted-foreground" />
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+                      <CopyUuid id={m.offerId} />
+                      <span>·</span>
+                      <span className="font-mono tabular-nums">{m.unitsSold.toLocaleString('en-US')} units</span>
+                      <span>·</span>
+                      <span className="font-mono tabular-nums">{money(m.revenue)} rev</span>
+                      <span>·</span>
+                      <span className="font-mono tabular-nums">
+                        {m.priceChanges} changes ({m.paidPriceChanges} paid)
+                      </span>
+                    </div>
+                  </div>
+                ))}
+                {members.length === 0 && (
+                  <div className="p-6 text-center text-xs text-muted-foreground">
+                    {membersLoading ? 'Loading products…' : 'No sales figures recorded for this segment yet.'}
+                  </div>
+                )}
+              </div>
+            }
+          >
             <thead className="bg-background/60 text-muted-foreground font-medium">
               <tr>
-                <th className="px-4 py-3">Product</th>
-                <th className="px-4 py-3 text-right">Units</th>
-                <th className="px-4 py-3 text-right">Revenue</th>
-                <th className="px-4 py-3 text-right">Profit</th>
-                <th className="px-4 py-3 text-right">Price changes</th>
+                {memberSortHeader('productName', 'Product', 'left', false)}
+                {memberSortHeader('unitsSold', 'Units')}
+                {memberSortHeader('revenue', 'Revenue')}
+                {memberSortHeader('profit', 'Profit')}
+                {memberSortHeader('priceChanges', 'Price changes')}
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60 bg-card/40">
@@ -410,15 +474,16 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
             </tbody>
           </TableCard>
         </section>
-      )}
+        )
+      })()}
 
       {activeTab === 'movement' && (
-        <section className="flex flex-col gap-5" aria-label="Movement">
+        <section className="flex flex-col gap-4" aria-label="Movement">
           {!segMovement ? (
             <div className="rounded-xl border border-border bg-card/60 p-6 text-xs text-muted-foreground">No movement data recorded for this segment yet.</div>
           ) : (
             <>
-              <div className="rounded-xl border border-border bg-card/50 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div className="rounded-xl border border-border bg-card/60 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="text-muted-foreground">
                   <strong className="font-mono text-foreground">{segMovement.leaving.length}</strong> leaving soon ·{' '}
                   <strong className="font-mono text-foreground">{segMovement.arriving.length}</strong> joining soon ·{' '}
@@ -426,13 +491,13 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
                   <strong className="font-mono text-foreground">{segMovement.movedIn}</strong> joined ·{' '}
                   <strong className="font-mono text-foreground">{segMovement.cycling.length}</strong> bouncing ({MOVEMENT_DAYS}d)
                 </span>
-                <a href={href(['movement'])} className="text-purple-300 hover:text-purple-200 hover:underline font-medium inline-flex items-center gap-1">
+                <a href={href(['movement'])} className="text-purple-300 hover:underline font-medium inline-flex items-center gap-1">
                   <span>Open Movement</span>
                   <ArrowRight className="size-3.5" />
                 </a>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                 <div className="rounded-xl border border-border bg-card/60 overflow-hidden">
                   <div className="px-4 py-3 border-b border-border text-xs font-semibold text-foreground">About to leave (7d)</div>
                   {segMovement.leaving.length === 0 ? (
@@ -452,55 +517,61 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="rounded-xl border border-border bg-card/60 p-4">
-                  <h3 className="text-xs font-semibold text-foreground mb-3">Recent flows ({MOVEMENT_DAYS} days)</h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">Where they went</div>
-                      {flowList(segMovement.destinations, 'None left.')}
-                    </div>
-                    <div>
-                      <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">Where they came from</div>
-                      {flowList(segMovement.origins, 'None joined.')}
+              {(segMovement.cycling.length > 0 || segMovement.destinations.length > 0 || segMovement.origins.length > 0) && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
+                  <div className="rounded-xl border border-border bg-card/60 p-4">
+                    <h3 className="text-xs font-semibold text-foreground mb-3">14-day flows</h3>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">Where they went</div>
+                        {flowList(segMovement.destinations, 'None left.')}
+                      </div>
+                      <div>
+                        <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">Where they came from</div>
+                        {flowList(segMovement.origins, 'None joined.')}
+                      </div>
                     </div>
                   </div>
-                </div>
 
-                <div className="rounded-xl border border-border bg-card/60 overflow-hidden">
-                  <div className="px-4 py-3 border-b border-border text-xs font-semibold text-foreground">Bouncing offers ({MOVEMENT_DAYS}d)</div>
-                  {segMovement.cycling.length === 0 ? (
-                    <p className="p-4 text-xs text-muted-foreground">No offer in this segment bounced.</p>
-                  ) : (
-                    <ul className="divide-y divide-border/60">
-                      {segMovement.cycling.slice(0, MOVEMENT_LIMIT).map((row) => (
-                        <li key={row.offerId}>
-                          <a href={href(['offers', row.offerId])} className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-muted/35 transition-colors">
-                            <span className="text-xs text-foreground truncate">{row.productName ?? row.offerId}</span>
-                            <Badge variant="accent" className="shrink-0">
-                              <Repeat className="size-3" />
-                              {row.cycles}
-                            </Badge>
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
+                  <div className="rounded-xl border border-border bg-card/60 overflow-hidden">
+                    <div className="px-4 py-3 border-b border-border text-xs font-semibold text-foreground">Bouncing offers ({MOVEMENT_DAYS}d)</div>
+                    {segMovement.cycling.length === 0 ? (
+                      <p className="p-4 text-xs text-muted-foreground">No offer in this segment bounced.</p>
+                    ) : (
+                      <ul className="divide-y divide-border/60">
+                        {segMovement.cycling.slice(0, MOVEMENT_LIMIT).map((row) => (
+                          <li key={row.offerId}>
+                            <a href={href(['offers', row.offerId])} className="flex items-start justify-between gap-3 px-4 py-2.5 hover:bg-muted/35 transition-colors">
+                              <span className="text-xs text-foreground line-clamp-2 leading-snug min-w-0">{row.productName ?? row.offerId}</span>
+                              <Badge variant="neutral" className="shrink-0 font-mono">
+                                <Repeat className="size-3" />
+                                {row.cycles} {row.cycles === 1 ? 'switch' : 'switches'}
+                              </Badge>
+                            </a>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
             </>
           )}
         </section>
       )}
 
-      {activeTab === 'traits' && (
+      {activeTab === 'traits' && (() => {
+        const scales = (cluster.scalerStats && 'scales' in cluster.scalerStats ? cluster.scalerStats.scales : cluster.scalerStats) as
+          | Record<string, { center: number; scale: number }>
+          | undefined
+        return (
         <section className="rounded-xl border border-border bg-card/60 overflow-hidden" aria-label="Market traits">
           <div className="px-4 py-3 border-b border-border flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-foreground">Market traits</h2>
-              <p className="text-xs text-muted-foreground">Average market conditions compared with a typical offer.</p>
+              <p className="text-xs text-muted-foreground">Average market conditions compared with a typical offer (median).</p>
             </div>
-            <button onClick={() => setAllTraits((v) => !v)} className="text-xs text-purple-300 hover:text-purple-200 hover:underline font-medium">
+            <button onClick={() => setAllTraits((v) => !v)} className="text-xs text-purple-300 hover:underline font-medium">
               {allTraits ? 'Key traits only' : `Show all ${featureNames.length} traits`}
             </button>
           </div>
@@ -509,9 +580,10 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
             <table className="w-full text-xs text-left">
               <thead className="border-b border-border bg-background/60 text-muted-foreground">
                 <tr>
-                  <th className="py-2.5 pl-4 pr-3 font-medium">Feature</th>
-                  <th className="px-3 py-2.5 font-medium text-right">Segment avg</th>
-                  <th className="py-2.5 pl-3 pr-4 font-medium text-right">vs Typical</th>
+                  <th className="py-2.5 pl-3 sm:pl-4 pr-2 sm:pr-3 font-medium">Feature</th>
+                  <th className="px-2 sm:px-3 py-2.5 font-medium text-right whitespace-nowrap">Segment avg</th>
+                  <th className="hidden sm:table-cell px-2 sm:px-3 py-2.5 font-medium text-right whitespace-nowrap">Typical</th>
+                  <th className="py-2.5 pl-2 sm:pl-3 pr-3 sm:pr-4 font-medium text-right whitespace-nowrap">vs Typical</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -519,17 +591,19 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
                   const i = featureNames.indexOf(name)
                   if (i < 0 || !TRAITS[name]) return null
                   const lvl = level(centroid.scaled[i])
+                  const center = scales?.[name]?.center
                   return (
                     <tr key={name} title={TRAITS[name].hint} className="hover:bg-muted/25">
-                      <td className="py-2.5 pl-4 pr-3 text-foreground">{TRAITS[name].label}</td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-foreground">{TRAITS[name].format(centroid.source[i])}</td>
-                      <td className="py-2.5 pl-3 pr-4 text-right whitespace-nowrap">
+                      <td className="py-2.5 pl-3 sm:pl-4 pr-2 sm:pr-3 text-foreground">{TRAITS[name].label}</td>
+                      <td className="px-2 sm:px-3 py-2.5 text-right font-mono tabular-nums text-foreground whitespace-nowrap">{TRAITS[name].format(centroid.source[i])}</td>
+                      <td className="hidden sm:table-cell px-2 sm:px-3 py-2.5 text-right font-mono tabular-nums text-muted-foreground whitespace-nowrap">
+                        {center !== undefined ? TRAITS[name].format(center) : '—'}
+                      </td>
+                      <td className="py-2.5 pl-2 sm:pl-3 pr-3 sm:pr-4 text-right whitespace-nowrap font-medium">
                         {lvl === 'High' ? (
-                          <Badge variant="warning">Above typical</Badge>
+                          <span className="text-foreground">↑ Above typical</span>
                         ) : lvl === 'Low' ? (
-                          <span className="inline-flex items-center rounded-md border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-200">
-                            Below typical
-                          </span>
+                          <span className="text-foreground/80">↓ Below typical</span>
                         ) : (
                           <span className="text-muted-foreground">Typical</span>
                         )}
@@ -541,7 +615,8 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
             </table>
           </div>
         </section>
-      )}
+        )
+      })()}
     </div>
   )
 }

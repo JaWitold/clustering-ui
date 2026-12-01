@@ -93,7 +93,7 @@ const NIGHT_PAUSE: Program = {
         },
       ],
       else: null,
-      comment: 'w nocy rynek śpi: nie ruszamy cen',
+      comment: 'night hours: market is asleep, keep prices unchanged',
     },
   ],
   result: { type: 'return', value: { type: 'program_call', slug: 'standard', overrides: [] }, comment: null },
@@ -104,7 +104,7 @@ const first_hour = 22
 const last_hour = 5
 const enabled = true
 
-# w nocy rynek śpi: nie ruszamy cen
+# night hours: market is asleep, keep prices unchanged
 if enabled and (hour_of_day() >= first_hour or hour_of_day() < last_hour) then
     return stay
 end
@@ -112,8 +112,51 @@ end
 return fn::standard()
 `
 
+const STANDARD_COMMENT_TRANSLATIONS: Record<string, string> = {
+  'bez darmowych zmian nic nie robimy': 'without free price changes we do nothing',
+  'walka o niższe miejsce albo zbyt świeża zmiana: tylko obniżka': 'fighting for a lower rank or change too recent: cut only',
+  'ostatnia darmowa zmiana: ostrożniejsze strategie': 'last free price change: use more cautious strategies',
+}
+
+const translateProgramComments = (ast: Program): Program => ({
+  ...ast,
+  statements: ast.statements.map((stmt) => ({
+    ...stmt,
+    comment: stmt.comment ? (STANDARD_COMMENT_TRANSLATIONS[stmt.comment] ?? stmt.comment) : null,
+  })),
+})
+
+const STANDARD_SEED = translateProgramComments(corpusAst('14-standard-program'))
+const STANDARD_TEXT = `version v1
+
+const hike_cooldown_in_seconds = 3600
+
+# without free price changes we do nothing
+if free_price_changes() == 0 then
+    return stay
+end
+
+# fighting for a lower rank or change too recent: cut only
+if competitors_out_of_reach() > 0 or has_last_change() and since_last_change_in_seconds() < hike_cooldown_in_seconds then
+    if free_price_changes() == 1 then
+        return cut::minimal_undercut
+    end
+    return cut::proportional
+end
+
+# last free price change: use more cautious strategies
+if free_price_changes() == 1 then
+    return cut::minimal_undercut, hike::proportional_max_safe
+end
+
+return cut::proportional, hike::proportional
+`
+
 // shortcut: canonical text only for ASTs the corpus has a text for; the backend printer prints any AST (graph-v2 task 12)
-const texts = new Map<string, string>([[JSON.stringify(NIGHT_PAUSE), NIGHT_PAUSE_TEXT]])
+const texts = new Map<string, string>([
+  [JSON.stringify(NIGHT_PAUSE), NIGHT_PAUSE_TEXT],
+  [JSON.stringify(STANDARD_SEED), STANDARD_TEXT],
+])
 for (const file of readdirSync(corpus).filter((name) => name.endsWith('.ast.json'))) {
   texts.set(JSON.stringify(json(`strategy-language/corpus/valid/${file}`)), readFileSync(new URL(file.replace('.ast.json', '.canonical.sl'), corpus), 'utf8'))
 }
@@ -150,7 +193,7 @@ const DEFAULT_FUNCTIONS: Record<string, Value> = {
 
 const now = () => new Date().toISOString().replace(/\.\d{3}Z$/, '+00:00')
 const SEED: [string, string, Program, number[]][] = [
-  ['standard', 'Standard', corpusAst('14-standard-program'), [6, 8]],
+  ['standard', 'Standard', STANDARD_SEED, [6, 8]],
   ['segment_busy', 'Busy auctions', corpusAst('10-program-call'), [7]],
   ['night_pause', 'Night pause', NIGHT_PAUSE, [9]],
   ['competitor_ladder', 'Competitor ladder', corpusAst('03-nested-blocks'), [10]],

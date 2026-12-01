@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { TRAITS, level, money, suggestName } from '../src/utils/featureFormat.ts'
+import { TRAITS, formatStrategyName, formatStrategyPair, level, money, shortUuid, suggestName } from '../src/utils/featureFormat.ts'
 
 test('source values read in business units', () => {
   assert.equal(TRAITS.priceLevel.format(Math.log(1234)), '€12.34')
@@ -13,6 +13,11 @@ test('source values read in business units', () => {
   assert.equal(TRAITS.cutSize.format(Math.log(100 / 90)), '10.0%')
   assert.equal(TRAITS.cutHikeBalance.format(-0.25), '25% more hikes')
   assert.equal(money(123456), '€1,234.56')
+  assert.equal(money(-84719), '-€847.19')
+  assert.equal(formatStrategyName('ProportionalFloorProbe'), 'Proportional floor probe')
+  assert.equal(formatStrategyPair('Proportional', 'Proportional'), 'Proportional')
+  assert.equal(formatStrategyPair('Hybrid', 'RelativeHybrid'), 'Hybrid / Relative hybrid')
+  assert.equal(shortUuid('00000000-0000-4000-9000-000000000020'), '0000…00000020')
 })
 
 test('level bands on the scaled value', () => {

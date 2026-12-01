@@ -22,7 +22,7 @@ export const OfferTestForm: React.FC<{ onSubmit: (offerId: string) => void; busy
         <input
           value={value}
           onChange={(event) => setValue(event.target.value)}
-          placeholder="Offer ID, e.g. 1001"
+          placeholder="Offer UUID (e.g. …00000020)"
           className={`${pricingInput} w-full pl-8`}
           aria-label="Offer ID"
         />
@@ -54,11 +54,11 @@ export const CopyButton: React.FC<{ text: string }> = ({ text }) => {
 }
 
 export const PricingBanner: React.FC<{ text: string; onClose?: () => void }> = ({ text, onClose }) => (
-  <div className="flex items-start gap-2 rounded-lg border border-rose-900/70 bg-rose-950/40 px-3 py-2 text-sm text-rose-200">
-    <XCircle className="mt-0.5 size-4 shrink-0" />
+  <div className="flex items-start gap-2 rounded-xl border border-rose-500/35 bg-rose-950/35 px-3.5 py-2.5 text-xs text-rose-200">
+    <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" />
     <span className="flex-1">{text}</span>
     {onClose && (
-      <button onClick={onClose} className="text-rose-300 hover:text-rose-100" aria-label="Dismiss">
+      <button onClick={onClose} className="text-rose-200 hover:text-white" aria-label="Dismiss">
         ×
       </button>
     )}

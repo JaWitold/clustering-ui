@@ -8,7 +8,7 @@ import { addDays, errorMessage, segmentName, signed, yesterday } from '../utils/
 import { money } from '../utils/featureFormat'
 import { OfferOutlook, TRAIL_DAYS } from './OfferOutlook'
 import { Verdict } from './ProgramOutline'
-import { Badge, Button, ErrorBox, SegmentChip } from './ui'
+import { Badge, Button, CopyUuid, ErrorBox, SegmentChip } from './ui'
 
 type Decision = { trace: Trace } | { none: string }
 
@@ -107,9 +107,11 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
           <span>Back to Segments</span>
         </a>
         <h1 className="text-xl font-bold text-foreground">{assignment.productName ?? 'Unnamed product'}</h1>
-        <p className="text-xs font-mono text-muted-foreground mt-1 break-all">
-          offer {assignment.offerId} · product {assignment.productId}
-        </p>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
+          <CopyUuid id={assignment.offerId} prefix="Offer " />
+          <span className="text-muted-foreground/50">·</span>
+          <CopyUuid id={assignment.productId} prefix="Product " />
+        </div>
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
@@ -121,9 +123,7 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
               <p className="text-sm text-muted-foreground">Loading…</p>
             ) : 'trace' in decision ? (
               <>
-                <div className="[&>div]:border-0 [&>div]:p-0 [&>div]:bg-transparent [&_span:first-child]:text-lg sm:[&_span:first-child]:text-xl">
-                  <Verdict trace={decision.trace} compact />
-                </div>
+                <Verdict trace={decision.trace} compact embedded />
                 <p className="text-xs text-muted-foreground mt-3">
                   our price <span className="text-foreground font-mono">{money(decision.trace.offer.priceInCents)}</span> · cheapest rival{' '}
                   <span className="text-foreground font-mono">
@@ -170,10 +170,12 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
               <div className="flex flex-wrap items-center gap-2">
                 <dt className="text-muted-foreground w-24 shrink-0">State</dt>
                 {assignment.marking === 'Pending' && assignment.candidateSegment ? (
-                  <dd className="flex flex-wrap items-center gap-2">
+                  <dd className="flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2 min-w-0">
                     <Badge variant="warning">Switch pending</Badge>
-                    <ArrowRight className="w-3.5 h-3.5 text-muted-foreground" />
-                    <SegmentChip id={assignment.candidateSegment.id} segments={segments} />
+                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                      <ArrowRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                      <SegmentChip id={assignment.candidateSegment.id} segments={segments} />
+                    </span>
                     {assignment.candidateSince && <span className="text-xs text-muted-foreground">since {assignment.candidateSince}</span>}
                   </dd>
                 ) : (
@@ -234,26 +236,26 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
         </section>
       </div>
 
-      {trail !== null && (
-        <section aria-label="Outlook and history">
-          <h2 className="text-sm font-semibold text-foreground mb-3">Trajectory &amp; history, last {TRAIL_DAYS} days</h2>
-          <OfferOutlook trail={trail} changes={changes} segments={segments} currentSegmentId={assignment.segment.id} asOfDay={assignment.day} />
-        </section>
-      )}
-
-      <footer className="border-t border-border/80 pt-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-muted-foreground" aria-label="Sales">
-        <span>Sales in 14 days before grouping</span>
+      <section className="bg-card/60 border border-border rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs" aria-label="14-day sales">
+        <span className="text-muted-foreground font-medium">14-day sales before grouping</span>
         {hasSales ? (
-          <dl className="flex flex-wrap items-center gap-x-5 gap-y-1">
+          <dl className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-x-5 gap-y-1.5">
             <Figure label="Units" value={membership!.unitsSold.toLocaleString('en-US')} />
             <Figure label="Revenue" value={money(membership!.revenue)} />
             <Figure label="Profit" value={money(membership!.profit)} bad={membership!.profit < 0} />
             <Figure label="Price changes" value={`${membership!.priceChanges} (${membership!.paidPriceChanges} paid)`} />
           </dl>
         ) : (
-          <span>No sales recorded in this 14-day snapshot.</span>
+          <span className="text-muted-foreground">No sales recorded in this 14-day snapshot.</span>
         )}
-      </footer>
+      </section>
+
+      {trail !== null && (
+        <section aria-label="Outlook and history">
+          <h2 className="text-sm font-semibold text-foreground mb-3">Trajectory &amp; history, last {TRAIL_DAYS} days</h2>
+          <OfferOutlook trail={trail} changes={changes} segments={segments} currentSegmentId={assignment.segment.id} asOfDay={assignment.day} />
+        </section>
+      )}
     </div>
   )
 }

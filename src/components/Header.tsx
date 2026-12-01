@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { Clock, Network, RefreshCw, Sliders, XCircle } from 'lucide-react'
+import { Clock, Menu, Network, RefreshCw, Settings, X, XCircle } from 'lucide-react'
 import type { AuctionSegment } from '../types/clustering'
 import { api } from '../api/client'
 import { href } from '../router'
@@ -25,6 +25,7 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({ place, onOpenSettings, isConnected, isChecking, onRefreshStatus }) => {
   const [segments, setSegments] = useState<AuctionSegment[]>([])
   const [dataDay, setDataDay] = useState<string | null>(null)
+  const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
     if (!isConnected) return
@@ -35,28 +36,38 @@ export const Header: React.FC<HeaderProps> = ({ place, onOpenSettings, isConnect
       .catch(console.error)
   }, [isConnected])
 
+  const activePlaceLabel = PLACES.find((p) => p.id === place)?.label ?? (place === 'offers' ? 'Offer' : 'Segments')
+
   return (
-    <header className="border-b border-slate-800 bg-slate-900/90 backdrop-blur sticky top-0 z-40">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <a href={href(['segments'])} className="flex items-center gap-2.5 shrink-0" aria-label="Price engine, segments">
-          <span className="w-8 h-8 rounded-lg bg-gradient-to-tr from-purple-600 to-indigo-500 flex items-center justify-center shadow-lg shadow-purple-500/20 shrink-0">
-            <Network className="w-4 h-4 text-white" />
+    <header className="border-b border-border bg-card/95 backdrop-blur sticky top-0 z-40">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 sm:py-2.5 flex flex-wrap items-center gap-x-2 sm:gap-x-4 gap-y-2">
+        <a href={href(['segments'])} className="flex items-center gap-2 shrink-0" aria-label="Price engine, segments">
+          <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-muted border border-border flex items-center justify-center shrink-0">
+            <Network className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-foreground" />
           </span>
-          <span className="hidden lg:block font-bold text-sm bg-gradient-to-r from-purple-400 via-indigo-300 to-white bg-clip-text text-transparent whitespace-nowrap">
-            Price engine
-          </span>
+          <span className="hidden lg:block font-semibold text-sm text-foreground whitespace-nowrap tracking-tight">Price engine</span>
         </a>
 
-        <nav className="flex items-center gap-1" aria-label="Main">
+        <button
+          type="button"
+          onClick={() => setMenuOpen((v) => !v)}
+          aria-expanded={menuOpen}
+          aria-controls="mobile-main-nav"
+          aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          className="md:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-muted/40 hover:bg-muted text-xs font-medium text-foreground shrink-0"
+        >
+          {menuOpen ? <X className="w-3.5 h-3.5" /> : <Menu className="w-3.5 h-3.5" />}
+          <span>{activePlaceLabel}</span>
+        </button>
+
+        <nav className="hidden md:flex items-center gap-1 shrink-0" aria-label="Main">
           {PLACES.map((item) => (
             <a
               key={item.id}
               href={href([item.id])}
               aria-current={place === item.id ? 'page' : undefined}
-              className={`px-2.5 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap border transition-colors ${
-                place === item.id
-                  ? 'bg-purple-600/20 text-purple-200 border-purple-500/30'
-                  : 'border-transparent text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
+              className={`px-2.5 py-1.5 rounded-lg text-sm font-medium whitespace-nowrap transition-colors ${
+                place === item.id ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
               }`}
             >
               {item.label}
@@ -64,12 +75,12 @@ export const Header: React.FC<HeaderProps> = ({ place, onOpenSettings, isConnect
           ))}
         </nav>
 
-        <div className="flex items-center gap-2 ml-auto md:order-last">
+        <div className="flex items-center gap-1.5 sm:gap-2 ml-auto md:order-last shrink-0">
           {isConnected === false && (
-            <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-rose-950/60 text-rose-300 border-rose-800">
-              <XCircle className="w-3.5 h-3.5 shrink-0" />
+            <span className="flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border bg-rose-950/40 text-rose-200 border-rose-500/35">
+              <XCircle className="w-3.5 h-3.5 shrink-0 text-destructive" />
               <span className="hidden sm:inline whitespace-nowrap">API offline</span>
-              <button onClick={onRefreshStatus} disabled={isChecking} title="Try again" aria-label="Try the connection again" className="hover:text-white p-0.5">
+              <button type="button" onClick={onRefreshStatus} disabled={isChecking} title="Try again" aria-label="Try the connection again" className="hover:text-white p-0.5">
                 <RefreshCw className={`w-3 h-3 ${isChecking ? 'animate-spin' : ''}`} />
               </button>
             </span>
@@ -77,15 +88,22 @@ export const Header: React.FC<HeaderProps> = ({ place, onOpenSettings, isConnect
           {dataDay && dataDay < yesterday() && (
             <a
               href={href(['system'])}
-              title="The last finished daily assignment is older than yesterday. Open System to see why."
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border bg-amber-950/50 text-amber-200 border-amber-800 whitespace-nowrap"
+              title={`Latest completed daily assignment run: ${dataDay} (data is behind). Click to open System.`}
+              aria-label={`Data as of ${dataDay} (stale). Open System to inspect runs.`}
+              className="flex items-center gap-1 px-2 py-1 rounded-md text-[11px] sm:text-xs font-medium border bg-amber-500/10 text-amber-200 border-amber-500/35 whitespace-nowrap hover:bg-amber-500/15"
             >
-              <Clock className="w-3.5 h-3.5 shrink-0" />
-              <span>Data as of {dataDay}</span>
+              <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 text-warning" />
+              <span>Data: {dataDay} (stale)</span>
             </a>
           )}
-          <button onClick={onOpenSettings} title="Connection settings" aria-label="Connection settings" className="p-2 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-slate-800">
-            <Sliders className="w-4 h-4" />
+          <button
+            type="button"
+            onClick={onOpenSettings}
+            title="API connection settings"
+            aria-label="API connection settings"
+            className="p-1.5 sm:p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+          >
+            <Settings className="w-4 h-4" />
           </button>
         </div>
 
@@ -93,6 +111,32 @@ export const Header: React.FC<HeaderProps> = ({ place, onOpenSettings, isConnect
           <OfferSearch segments={segments} />
         </div>
       </div>
+
+      {menuOpen && (
+        <>
+          <div className="md:hidden fixed inset-x-0 top-full h-screen bg-black/60 z-30" onClick={() => setMenuOpen(false)} aria-hidden="true" />
+          <nav
+            id="mobile-main-nav"
+            aria-label="Mobile navigation"
+            className="md:hidden relative z-40 border-t border-b border-border bg-card shadow-2xl px-3 py-2 flex flex-col gap-1"
+          >
+            {PLACES.map((item) => (
+              <a
+                key={item.id}
+                href={href([item.id])}
+                onClick={() => setMenuOpen(false)}
+                aria-current={place === item.id ? 'page' : undefined}
+                className={`px-3 py-2 rounded-lg text-xs font-medium flex items-center justify-between transition-colors ${
+                  place === item.id ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                }`}
+              >
+                <span>{item.label}</span>
+                {place === item.id && <span className="text-[11px] text-purple-300">Current</span>}
+              </a>
+            ))}
+          </nav>
+        </>
+      )}
     </header>
   )
 }
