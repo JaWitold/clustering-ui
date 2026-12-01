@@ -7,7 +7,7 @@ import { RunsMonitor } from './components/RunsMonitor'
 import { OfferPage } from './components/OfferPage'
 import { SegmentsView } from './components/SegmentsView'
 import { SegmentPage } from './components/SegmentPage'
-import { DriftView } from './components/DriftView'
+import { MovementView } from './components/MovementView'
 import { CapacityReport } from './components/CapacityReport'
 import { StrategyPrograms } from './components/StrategyPrograms'
 import { api } from './api/client'
@@ -41,7 +41,7 @@ export const App: React.FC = () => {
 
   const page = () => {
     if (place === 'offers' && id) return <OfferPage key={id} offerId={id} />
-    if (place === 'movement') return <DriftView onOpenOfferAssignments={openOffer} />
+    if (place === 'movement') return <MovementView tab={id === 'past' ? 'past' : 'upcoming'} />
     if (place === 'pricing') return <StrategyPrograms />
     if (place === 'system' && id === 'capacity') return <CapacityReport />
     if (place === 'system') {
