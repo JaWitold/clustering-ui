@@ -20,19 +20,21 @@ export interface FingerprintVectorInput {
 export interface SegmentFingerprintRadarProps {
   /** Primary profile plotted with solid stroke & 20% opacity fill. */
   current: FingerprintVectorInput
-  /** Optional baseline plotted as a 1.5px dashed outline; omit for median (when showMedianBaseline) or single-profile mode. */
+  /** Optional baseline plotted as a 2px dashed outline; omit for median (when useMedianBaseline) or single-profile mode. */
   baseline?: FingerprintVectorInput | null
-  /** When `baseline` is omitted, plot the flat 50-percentile market median ring as dashed reference. */
+  /** Short reference label shown in `"No material drift vs <baselineShortName>"` (defaults to `baseline.label`). */
+  baselineShortName?: string
+  /** When `baseline` is omitted, plot the typical 60%-radius market median ring as dashed reference. */
   useMedianBaseline?: boolean
   /** Message shown in the legend slot when no baseline exists (e.g. a new segment). */
   emptyBaselineNote?: string
   /** Accent hex color or CSS color for the current polygon (defaults to `--primary`). */
   accentColor?: string
-  /** Render the 5-Dimension Summary side-by-side (desktop) / stacked grid (mobile) alongside the radar. */
+  /** Render the DIMENSION BREAKDOWN panel side-by-side (`lg:grid-cols-[1.15fr_1fr]`) / stacked on mobile. */
   showSummary?: boolean
   /** Force compact short spoke labels (`Price Pos.`, `Cuts/Hikes`), e.g. in narrow cards & drawers. */
   compactLabels?: boolean
-  /** Optional click/tap handler hint for ARIA label. */
+  /** ARIA label for the SVG radar element. */
   ariaLabel?: string
 }
 
@@ -42,16 +44,16 @@ const subscribeNarrow = (cb: () => void) => {
   return () => mql.removeEventListener('change', cb)
 }
 
-const VIEW_W = 340
-const VIEW_H = 268
-const CX = 170
-const CY = 106
-const RADIUS = 70
-const RINGS = [25, 50, 75, 100] as const
+const VIEW_W = 360
+const VIEW_H = 316
+const CX = 180
+const CY = 134
+const RADIUS = 96
+const RINGS = [20, 40, 60, 80, 100] as const
 
-function polarPoint(axisIdx: number, score: number, rScale = RADIUS): { x: number; y: number } {
+function polarPoint(axisIdx: number, radiusPct: number, rScale = RADIUS): { x: number; y: number } {
   const angle = -Math.PI / 2 + (axisIdx * 2 * Math.PI) / FINGERPRINT_AXES.length
-  const r = (Math.max(0, Math.min(100, score)) / 100) * rScale
+  const r = (Math.max(0, Math.min(100, radiusPct)) / 100) * rScale
   return {
     x: CX + r * Math.cos(angle),
     y: CY + r * Math.sin(angle),
@@ -74,7 +76,7 @@ function labelAnchor(axisIdx: number): { x: number; y: number; textAnchor: 'star
   const y = CY + r * Math.sin(angle)
   const cos = Math.cos(angle)
   const textAnchor = Math.abs(cos) < 0.2 ? 'middle' : cos > 0 ? 'start' : 'end'
-  return { x, y: y + (Math.sin(angle) < -0.5 ? -4 : Math.sin(angle) > 0.5 ? 8 : 3), textAnchor }
+  return { x, y: y + (Math.sin(angle) < -0.5 ? -4 : Math.sin(angle) > 0.5 ? 7 : 4), textAnchor }
 }
 
 function directionColorClass(dir: FingerprintDirection): string {
@@ -89,18 +91,20 @@ function directionArrow(dir: FingerprintDirection): string {
   return '·'
 }
 
-function formatSignedPts(delta: number): string {
-  if (delta > 0) return `+${delta}`
-  return `${delta}`
+function directionPlainLabel(dir: FingerprintDirection): string {
+  if (dir === 'up') return '↑ Higher'
+  if (dir === 'down') return '↓ Lower'
+  return 'Typical'
 }
 
 /**
  * Reusable 5-axis Segment Fingerprint pentagon radar (`Price Position`, `Competition`, `Dynamics`, `Cuts vs Hikes`, `Volatility`)
- * on a 0–100 catalog percentile scale (`50` = market median).
+ * using real business units in breakdowns/tooltips and resting typical median at 60% radius.
  */
 export const SegmentFingerprintRadar: React.FC<SegmentFingerprintRadarProps> = ({
   current,
   baseline = null,
+  baselineShortName,
   useMedianBaseline = false,
   emptyBaselineNote,
   accentColor = 'var(--primary)',
@@ -171,10 +175,10 @@ export const SegmentFingerprintRadar: React.FC<SegmentFingerprintRadarProps> = (
     [comparisonAxes],
   )
 
-  const topSummaryDriver = useMemo(() => {
-    const firstChanged = summaryRows.find((r) => r.topDriver)
-    return firstChanged?.topDriver ?? null
-  }, [summaryRows])
+  const hasMaterialDrift = useMemo(
+    () => comparisonAxes.some((ax) => ax.direction !== 'flat'),
+    [comparisonAxes],
+  )
 
   const currentScores = comparisonAxes.map((a) => a.score)
   const baselineScores = comparisonAxes.map((a) => a.baselineScore)
@@ -189,7 +193,11 @@ export const SegmentFingerprintRadar: React.FC<SegmentFingerprintRadarProps> = (
 
   const radarBlock = (
     <div className="flex flex-col items-center">
-      <div className="relative w-full max-w-[360px] h-[240px] sm:h-[270px] flex items-center justify-center select-none">
+      <div
+        className={`relative w-full ${
+          showSummary ? 'max-w-[440px] h-[320px] sm:h-[360px]' : 'max-w-[360px] h-[255px] sm:h-[285px]'
+        } flex items-center justify-center select-none`}
+      >
         <svg
           viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
           className="w-full h-full overflow-visible"
@@ -209,10 +217,9 @@ export const SegmentFingerprintRadar: React.FC<SegmentFingerprintRadarProps> = (
               key={ring}
               points={polygonPoints([ring, ring, ring, ring, ring])}
               fill="none"
-              stroke="var(--border)"
-              strokeWidth={ring === 50 ? 1.2 : 1}
-              strokeDasharray={ring === 50 ? '3 3' : undefined}
-              opacity={ring === 50 ? 0.95 : 0.65}
+              stroke={ring === 60 ? 'rgba(148, 163, 184, 0.38)' : 'rgba(148, 163, 184, 0.25)'}
+              strokeWidth={ring === 60 ? 1.25 : 1}
+              strokeDasharray={ring === 60 ? '3 3' : undefined}
             />
           ))}
 
@@ -226,34 +233,20 @@ export const SegmentFingerprintRadar: React.FC<SegmentFingerprintRadarProps> = (
                 y1={CY}
                 x2={outer.x}
                 y2={outer.y}
-                stroke="var(--border)"
+                stroke="rgba(148, 163, 184, 0.25)"
                 strokeWidth={1}
-                opacity={0.65}
               />
             )
           })}
-
-          {/* Typical market 50 tick annotation */}
-          <text
-            x={CX + 3}
-            y={CY - RADIUS * 0.5 + 10}
-            fontSize="9"
-            fill="var(--muted-foreground)"
-            className="font-mono"
-            opacity={0.85}
-          >
-            50
-          </text>
 
           {/* Baseline dashed polygon */}
           {hasReferenceOverlay && (
             <polygon
               points={polygonPoints(baselineScores)}
               fill="none"
-              stroke="var(--muted-foreground)"
-              strokeWidth={1.5}
-              strokeDasharray="4 3"
-              opacity={0.85}
+              stroke="#94a3b8"
+              strokeWidth={2}
+              strokeDasharray="5 4"
             />
           )}
 
@@ -262,7 +255,7 @@ export const SegmentFingerprintRadar: React.FC<SegmentFingerprintRadarProps> = (
             points={polygonPoints(currentScores)}
             fill={`url(#${gradientId})`}
             stroke={accentColor}
-            strokeWidth={2}
+            strokeWidth={2.25}
             strokeLinejoin="round"
           />
 
@@ -286,18 +279,26 @@ export const SegmentFingerprintRadar: React.FC<SegmentFingerprintRadarProps> = (
             )
           })}
 
-          {/* Interactive vertices colored by directional delta */}
+          {/* Interactive vertices colored by directional shift */}
           {comparisonAxes.map((axis, idx) => {
             const pt = polarPoint(idx, axis.score)
             const isHovered = hoveredIdx === idx
             const color = hasReferenceOverlay ? dotFill(axis.direction) : accentColor
+            const stateText = hasReferenceOverlay ? directionPlainLabel(axis.direction) : ''
+            const driverDetail = axis.topDriver
+              ? `, ${axis.topDriver.label}: ${
+                  axis.topDriver.fromText && axis.topDriver.toText
+                    ? `${axis.topDriver.fromText} to ${axis.topDriver.toText} (${axis.topDriver.deltaText})`
+                    : axis.topDriver.deltaText
+                }`
+              : ''
             return (
               <g
                 key={`dot-${axis.key}`}
                 transform={`translate(${pt.x}, ${pt.y})`}
                 tabIndex={0}
                 role="button"
-                aria-label={`${axis.label}: ${axis.score} out of 100${hasReferenceOverlay ? ` (baseline ${axis.baselineScore}, delta ${formatSignedPts(axis.delta)})` : ''}`}
+                aria-label={`${axis.label}${stateText ? ` · ${stateText}` : ''}${driverDetail}`}
                 className="cursor-pointer focus:outline-none"
                 onMouseEnter={() => setHoveredIdx(idx)}
                 onMouseLeave={() => setHoveredIdx((prev) => (prev === idx ? null : prev))}
@@ -306,41 +307,41 @@ export const SegmentFingerprintRadar: React.FC<SegmentFingerprintRadarProps> = (
                 onClick={() => setHoveredIdx((prev) => (prev === idx ? null : idx))}
               >
                 <circle r={15} fill="transparent" />
-                {isHovered && <circle r={8} fill={color} opacity={0.22} />}
-                <circle r={isHovered ? 5.5 : 4.25} fill={color} stroke="var(--card)" strokeWidth={1.75} />
+                {isHovered && <circle r={8.5} fill={color} opacity={0.22} />}
+                <circle r={isHovered ? 5.75 : 4.5} fill={color} stroke="var(--card)" strokeWidth={1.75} />
               </g>
             )
           })}
         </svg>
 
-        {/* Interactive hover / focus / tap tooltip */}
+        {/* Interactive hover / focus / tap tooltip strictly in business metrics & plain states */}
         {activeAxis && (
           <div
             role="status"
-            className="pointer-events-none absolute bottom-1.5 left-1/2 -translate-x-1/2 z-10 w-[min(17.5rem,calc(100%-0.5rem))] rounded-lg border border-border bg-popover/95 backdrop-blur-sm px-2.5 py-2 shadow-md text-[11px]"
+            className="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 z-10 w-[min(22.5rem,calc(100%-0.5rem))] rounded-lg border border-border bg-popover/95 backdrop-blur-sm px-2.5 py-2 shadow-md text-[11px]"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="font-semibold text-foreground">{activeAxis.label}</span>
-              <span className="font-mono tabular-nums text-foreground">
-                {hasReferenceOverlay ? (
-                  <>
-                    <strong>{activeAxis.score}</strong>
-                    <span className="text-muted-foreground"> vs {activeAxis.baselineScore} / 100</span>
-                  </>
-                ) : (
-                  <>
-                    <strong>{activeAxis.score}</strong>
-                    <span className="text-muted-foreground"> / 100</span>
-                  </>
-                )}
-              </span>
+              {hasReferenceOverlay && (
+                <span className={`font-medium shrink-0 ${directionColorClass(activeAxis.direction)}`}>
+                  {directionPlainLabel(activeAxis.direction)}
+                </span>
+              )}
             </div>
             {activeAxis.topDriver && (
-              <div className="mt-0.5 flex items-center justify-between gap-2 text-muted-foreground">
+              <div className="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 text-muted-foreground">
                 <span className="truncate">{activeAxis.topDriver.label}</span>
-                <span className={`font-mono tabular-nums shrink-0 font-medium ${hasReferenceOverlay ? directionColorClass(activeAxis.direction) : 'text-foreground'}`}>
-                  {hasReferenceOverlay && `${directionArrow(activeAxis.direction)} `}
-                  {activeAxis.topDriver.deltaText}
+                <span className="font-mono tabular-nums shrink-0 text-foreground font-medium">
+                  {activeAxis.topDriver.fromText && activeAxis.topDriver.toText ? (
+                    <>
+                      <span>{activeAxis.topDriver.fromText}</span>
+                      <span className="text-muted-foreground"> → </span>
+                      <span>{activeAxis.topDriver.toText}</span>{' '}
+                      <span className={directionColorClass(activeAxis.direction)}>({activeAxis.topDriver.deltaText})</span>
+                    </>
+                  ) : (
+                    activeAxis.topDriver.deltaText
+                  )}
                 </span>
               </div>
             )}
@@ -349,18 +350,18 @@ export const SegmentFingerprintRadar: React.FC<SegmentFingerprintRadarProps> = (
       </div>
 
       {/* Legend */}
-      <div className="mt-1 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 text-[11px] text-muted-foreground">
+      <div className="mt-1 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-[11px] text-muted-foreground">
         {emptyBaselineNote && !hasExplicitBaseline && !useMedianBaseline ? (
           <span>{emptyBaselineNote}</span>
         ) : (
           <>
             <span className="inline-flex items-center gap-1.5 text-foreground font-medium">
-              <span className="inline-block w-3.5 h-0.5 rounded-full" style={{ backgroundColor: accentColor }} aria-hidden="true" />
+              <span className="inline-block w-4 h-0.5 rounded-full" style={{ backgroundColor: accentColor }} aria-hidden="true" />
               <span>{current.label}</span>
             </span>
             {hasReferenceOverlay && (
               <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block w-3.5 border-t-[1.5px] border-dashed border-muted-foreground" aria-hidden="true" />
+                <span className="inline-block w-4 border-t-2 border-dashed border-[#94a3b8]" aria-hidden="true" />
                 <span>{baseline?.label ?? 'Market median'}</span>
               </span>
             )}
@@ -373,14 +374,21 @@ export const SegmentFingerprintRadar: React.FC<SegmentFingerprintRadarProps> = (
   if (!showSummary) return radarBlock
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] gap-4 items-center">
+    <div className="grid grid-cols-1 lg:grid-cols-[1.15fr_1fr] gap-6 items-center">
       {radarBlock}
 
-      <div className="flex flex-col gap-2 min-w-0">
-        <div className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground pb-1 border-b border-border/70">
-          5-Dimension Summary
+      <div className="flex flex-col min-w-0">
+        <div className="pb-2 border-b border-border/70 flex flex-wrap items-baseline justify-between gap-2">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            Dimension Breakdown
+          </span>
+          {hasReferenceOverlay && !hasMaterialDrift && (
+            <span className="text-[11px] text-muted-foreground">
+              No material drift vs {baselineShortName ?? baseline?.label ?? 'baseline'}
+            </span>
+          )}
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-1 gap-x-3 gap-y-1">
+        <div className="divide-y divide-border/60">
           {summaryRows.map((row) => {
             const idx = FINGERPRINT_AXES.findIndex((a) => a.key === row.key)
             const isHovered = hoveredIdx === idx
@@ -393,29 +401,35 @@ export const SegmentFingerprintRadar: React.FC<SegmentFingerprintRadarProps> = (
                 onFocus={() => setHoveredIdx(idx)}
                 onBlur={() => setHoveredIdx((prev) => (prev === idx ? null : prev))}
                 onClick={() => setHoveredIdx((prev) => (prev === idx ? null : idx))}
-                className={`flex items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs transition-colors ${
-                  isHovered ? 'bg-muted/70' : 'hover:bg-muted/40'
+                className={`w-full flex flex-col gap-0.5 px-2 py-2.5 text-left transition-colors ${
+                  isHovered ? 'bg-muted/60 rounded-md' : 'hover:bg-muted/35'
                 }`}
               >
-                <span className="text-foreground truncate">{useShort ? row.shortLabel : row.label}</span>
-                {hasReferenceOverlay ? (
-                  <span className={`font-mono tabular-nums shrink-0 font-medium ${directionColorClass(row.direction)}`}>
-                    {directionArrow(row.direction)} {formatSignedPts(row.delta)}
-                    <span className="hidden md:inline"> pts</span>
-                  </span>
-                ) : (
-                  <span className="font-mono tabular-nums shrink-0 text-foreground font-medium">{row.score} / 100</span>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-foreground">{row.label}</span>
+                  {hasReferenceOverlay && row.direction !== 'flat' && (
+                    <span className={`text-[11px] font-medium ${directionColorClass(row.direction)}`}>
+                      {directionPlainLabel(row.direction)}
+                    </span>
+                  )}
+                </div>
+                {row.topDriver && (
+                  <div className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-muted-foreground truncate">{row.topDriver.label}</span>
+                    <span
+                      className={`font-mono tabular-nums shrink-0 font-medium ${
+                        hasReferenceOverlay ? directionColorClass(row.direction) : 'text-foreground'
+                      }`}
+                    >
+                      {hasReferenceOverlay && `${directionArrow(row.direction)} `}
+                      {row.topDriver.deltaText}
+                    </span>
+                  </div>
                 )}
               </button>
             )
           })}
         </div>
-        {topSummaryDriver && (
-          <div className="mt-1 pt-2 border-t border-border/70 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-            <span className="truncate">Top driver: {topSummaryDriver.label}</span>
-            <span className="font-mono tabular-nums text-foreground font-medium shrink-0">{topSummaryDriver.deltaText}</span>
-          </div>
-        )}
       </div>
     </div>
   )

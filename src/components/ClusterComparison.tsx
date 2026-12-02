@@ -845,7 +845,23 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
               ) : (
                 activeFingerprintTarget && (
                   <div className="p-3 sm:p-4 bg-background/40 space-y-3">
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                    <div className="sm:hidden flex items-center gap-2 text-xs">
+                      <span className="text-muted-foreground shrink-0">Viewing:</span>
+                      <SelectField
+                        value={String(activeFingerprintTarget.segmentId)}
+                        onChange={(val) => setSelectedShiftSegId(Number(val))}
+                        ariaLabel="Select segment to view fingerprint"
+                        className="flex-1 min-w-0"
+                        options={fingerprintTargets.map((target) => ({
+                          value: String(target.segmentId),
+                          label: `${segmentLabel(target.current)}${
+                            target.how === 'added' ? ` (New in #${toCluster.id})` : ''
+                          }`,
+                        }))}
+                      />
+                    </div>
+
+                    <div className="hidden sm:flex flex-wrap items-center gap-1.5 text-xs">
                       <span className="text-muted-foreground mr-1">Viewing:</span>
                       {fingerprintTargets.map((target) => {
                         const isActive = target.segmentId === activeFingerprintTarget.segmentId
@@ -869,7 +885,7 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                           >
                             <span className="size-2 rounded-full shrink-0" style={{ backgroundColor: color }} aria-hidden="true" />
                             <span className="truncate max-w-[16rem] sm:max-w-[24rem]">{segmentLabel(target.current)}</span>
-                            {oldHint && <span className="text-muted-foreground hidden sm:inline">{oldHint}</span>}
+                            {oldHint && <span className="text-muted-foreground">{oldHint}</span>}
                           </button>
                         )
                       })}
@@ -892,6 +908,7 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                             }
                           : null
                       }
+                      baselineShortName={`#${fromCluster.id}`}
                       emptyBaselineNote={`No baseline in #${fromCluster.id} — showing #${toCluster.id} segment profile`}
                       accentColor={segmentColor(activeFingerprintTarget.current.segment.id, selectedSegments)}
                       showSummary

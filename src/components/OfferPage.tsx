@@ -319,9 +319,12 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
                     />
                     {offerComparison.biggest && (
                       <p className="text-[11px] text-center text-muted-foreground">
-                        {Math.abs(offerComparison.biggest.delta) >= 8 ? (
+                        {offerComparison.biggest.direction !== 'flat' && offerComparison.biggest.topDriver ? (
                           <>
-                            Biggest gap: <span className="text-foreground font-medium">{offerComparison.biggest.label}</span> (
+                            Biggest gap:{' '}
+                            <span className="text-foreground font-medium">{offerComparison.biggest.label}</span>
+                            {' · '}
+                            <span>{offerComparison.biggest.topDriver.label}</span>{' '}
                             <span
                               className={`font-mono font-medium ${
                                 offerComparison.biggest.direction === 'up'
@@ -329,10 +332,10 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
                                   : 'text-sky-700 dark:text-sky-300'
                               }`}
                             >
-                              {offerComparison.biggest.direction === 'up' ? '↑ +' : '↓ '}
-                              {offerComparison.biggest.delta}
+                              {offerComparison.biggest.direction === 'up' ? '↑ ' : '↓ '}
+                              {offerComparison.biggest.topDriver.deltaText}
                             </span>{' '}
-                            vs seg)
+                            vs seg
                           </>
                         ) : (
                           'Profile closely matches assigned segment centroid.'

@@ -21,16 +21,19 @@ export const FINGERPRINT_AXES: FingerprintAxisConfig[] = [
   { key: 'volatility', group: 'Trends', label: 'Volatility', shortLabel: 'Volatility' },
 ]
 
-/** Minimum percentile-point difference treated as a material directional shift (Amber ↑ / Sky ↓). */
-export const MATERIAL_FINGERPRINT_DELTA = 8
+/** Market median rests at 60% of the outer pentagon radius so typical profiles stay legible. */
+export const RESTING_MEDIAN_RADIUS = 60
 
+/** Minimum radius shift (in 0–100 geometry space) treated as material structural change (Amber ↑ / Sky ↓). */
+export const MATERIAL_FINGERPRINT_DELTA = 6
+
+const RADIUS_IQR_CLAMP = 2.5
 const SCALED_LIMIT = 3.0
-const LOGISTIC_SLOPE = 1.5
 
 export interface AxisTopDriver {
   fn: string
   label: string
-  /** Real business-unit value (or signed shift in comparison mode). */
+  /** Formatted business-unit value (e.g. `€0.10`, `2.9`). */
   valueText: string
   scaledValue: number
 }
@@ -40,7 +43,7 @@ export interface FingerprintAxisScore {
   group: string
   label: string
   shortLabel: string
-  /** Integer percentile score on 0–100 scale (50 = typical market offer). */
+  /** Radial position on 15–100 geometry scale (`60` = typical market offer). */
   score: number
   /** Mean IQR-scaled feature value in this category. */
   meanScaled: number
@@ -64,31 +67,43 @@ export interface FingerprintComparisonAxis {
   baselineScore: number
   delta: number
   direction: FingerprintDirection
-  /** Feature with largest |currentScaled - baselineScaled| in this axis. */
+  /** Feature with largest |currentScaled - baselineScaled| in this axis, formatted in business units. */
   topDriver: {
     fn: string
     label: string
+    fromText?: string
+    toText?: string
     deltaText: string
     scaledDelta: number
   } | null
 }
 
-/** Converts an IQR-scaled feature value (`[-3, 3]`) into a smooth `0..100` catalog percentile (`0 -> 50`). */
-export function scaledToPercentile(scaled: number): number {
-  if (!Number.isFinite(scaled)) return 50
-  const clamped = Math.max(-SCALED_LIMIT, Math.min(SCALED_LIMIT, scaled))
-  return 100 / (1 + Math.exp(-LOGISTIC_SLOPE * clamped))
+/** Maps IQR-scaled feature values (`[-2.5, +2.5]`) to `[15, 100]` pentagon radius (`0 -> 60`). */
+export function scaledToRadarRadius(scaled: number): number {
+  if (!Number.isFinite(scaled)) return RESTING_MEDIAN_RADIUS
+  if (scaled >= 0) {
+    const clamped = Math.min(scaled, RADIUS_IQR_CLAMP)
+    return RESTING_MEDIAN_RADIUS + (clamped / RADIUS_IQR_CLAMP) * (100 - RESTING_MEDIAN_RADIUS)
+  }
+  const clamped = Math.max(scaled, -RADIUS_IQR_CLAMP)
+  return RESTING_MEDIAN_RADIUS + (clamped / RADIUS_IQR_CLAMP) * (RESTING_MEDIAN_RADIUS - 15)
 }
 
 function formatSourceFeatureValue(fn: string, sourceVal?: number, scaledVal = 0): string {
   if (sourceVal !== undefined && Number.isFinite(sourceVal) && TRAITS[fn]) {
     return TRAITS[fn].format(sourceVal)
   }
-  const rounded = Number(scaledVal.toFixed(2))
-  return `${rounded > 0 ? '+' : ''}${rounded.toFixed(2)} IQR`
+  return scaledVal >= 0.5 ? '↑ Higher' : scaledVal <= -0.5 ? '↓ Lower' : 'Typical'
 }
 
-/** Aggregates 19-feature vector arrays into the 5-axis market fingerprint on a 0–100 percentile scale. */
+function cleanZeroDeltaText(fn: string, deltaText: string): string {
+  if (fn === 'competitors' && (deltaText === '0.0 sellers' || deltaText === '-0.0 sellers' || deltaText === '+0.0 sellers')) {
+    return '0 sellers'
+  }
+  return deltaText
+}
+
+/** Aggregates 19-feature vector arrays into the 5-axis market fingerprint on a `[15, 100]` resting-60 radius scale. */
 export function computeCategoryFingerprint(input: {
   featureNames: string[]
   scaled: number[]
@@ -113,20 +128,20 @@ export function computeCategoryFingerprint(input: {
     if (indices.length === 0) {
       return {
         ...cfg,
-        score: 50,
+        score: RESTING_MEDIAN_RADIUS,
         meanScaled: 0,
         topDriver: null,
       }
     }
 
-    let sumPct = 0
+    let sumRad = 0
     let sumScaled = 0
     let bestIdx = indices[0]
     let bestAbs = -1
 
     for (const idx of indices) {
       const z = Number.isFinite(scaled[idx]) ? scaled[idx] : 0
-      sumPct += scaledToPercentile(z)
+      sumRad += scaledToRadarRadius(z)
       sumScaled += z
       if (Math.abs(z) > bestAbs) {
         bestAbs = Math.abs(z)
@@ -150,7 +165,7 @@ export function computeCategoryFingerprint(input: {
 
     return {
       ...cfg,
-      score: Math.round(sumPct / indices.length),
+      score: Math.round(sumRad / indices.length),
       meanScaled: sumScaled / indices.length,
       topDriver: bestDriver,
     }
@@ -159,12 +174,12 @@ export function computeCategoryFingerprint(input: {
   return { axes, topDriver: strongestOverall }
 }
 
-/** Builds a flat 50-percentile typical market baseline profile for Segment Detail comparisons. */
+/** Builds a typical market median baseline resting cleanly at 60% radius across all 5 spokes. */
 export function buildMarketMedianFingerprint(): FingerprintProfile {
   return {
     axes: FINGERPRINT_AXES.map((cfg) => ({
       ...cfg,
-      score: 50,
+      score: RESTING_MEDIAN_RADIUS,
       meanScaled: 0,
       topDriver: null,
     })),
@@ -172,7 +187,7 @@ export function buildMarketMedianFingerprint(): FingerprintProfile {
   }
 }
 
-/** Compares two 19-feature vectors across the 5 fingerprint spokes and extracts each axis's top driving metric. */
+/** Compares two 19-feature vectors across the 5 fingerprint spokes and extracts business-unit drivers. */
 export function compareCategoryFingerprints(params: {
   featureNames: string[]
   currentScaled: number[]
@@ -235,16 +250,24 @@ export function compareCategoryFingerprints(params: {
       const cZ = currentScaled[bestIdx] ?? 0
       const bZ = baselineScaled[bestIdx] ?? 0
       const scaledDelta = cZ - bZ
-      let deltaText = `${scaledDelta > 0 ? '+' : ''}${scaledDelta.toFixed(2)} IQR`
-      if (currentSource && baselineSource && Number.isFinite(currentSource[bestIdx]) && Number.isFinite(baselineSource[bestIdx])) {
-        deltaText = decodeFeatureDelta(fn, baselineSource[bestIdx], currentSource[bestIdx], bZ, cZ).deltaText
-      }
 
-      topDriver = {
-        fn,
-        label: featureDisplayName(fn),
-        deltaText,
-        scaledDelta,
+      if (currentSource && baselineSource && Number.isFinite(currentSource[bestIdx]) && Number.isFinite(baselineSource[bestIdx])) {
+        const decoded = decodeFeatureDelta(fn, baselineSource[bestIdx], currentSource[bestIdx], bZ, cZ)
+        topDriver = {
+          fn,
+          label: featureDisplayName(fn),
+          fromText: decoded.fromText,
+          toText: decoded.toText,
+          deltaText: cleanZeroDeltaText(fn, decoded.deltaText),
+          scaledDelta,
+        }
+      } else {
+        topDriver = {
+          fn,
+          label: featureDisplayName(fn),
+          deltaText: direction === 'up' ? '↑ Higher' : direction === 'down' ? '↓ Lower' : 'No change',
+          scaledDelta,
+        }
       }
     }
 
