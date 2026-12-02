@@ -73,15 +73,22 @@ Example wireframe format (Mobile 390px):
 - Stabilize column widths (`md:w-[...]`) so adding opt-in columns does not shove primary data columns abruptly across the container.
 - Wrap ISO dates (`YYYY-MM-DD`) and IDs in `whitespace-nowrap font-mono` inside status banners.
 - Style checkboxes cleanly for dark mode (avoid unstyled Chromium light-gray borders).
+- **Honest hover & focus states:** Never show hover highlights on disabled controls (`disabled:pointer-events-none`), avoid `hover:underline` on full-row table/card links, use `focus-visible:` instead of `focus:` on non-inputs, and reserve `--primary` purple borders/rings for active selections—never read-only containers.
 
 ### 6. Workflow Guardrails, Progressive Disclosure & Units
 - In multi-stage jobs (**Run pipeline job**), place date/scope selectors first, display stages in dependency order with live readiness badges, warn inline on missing prerequisites with one-click recovery, and name the exact stage in primary CTAs (`Queue <Stage>`).
 - Replace fixed-height inner scrollboxes (`max-h-60 overflow-y-auto`) that slice rows mid-line with progressive disclosure (`5` complete rows + header total count + `Show all N` toggle).
 - Use minute granularity (`< 1 min`, `N min`) for sub-hour durations instead of `0.0 h`, and hide locked/mandatory controls (such as `Offer dots` in `t-SNE`) rather than displaying disabled checkboxes.
 
+### 7. Theme Parity, Token Discipline & Narrow-Viewport Rhythm
+- **Use semantic shadcn tokens everywhere:** Drive surfaces, borders, text, and third-party canvases (Plotly traces/axes, Blockly carets/inputs) from theme tokens (`--foreground`, `--muted-foreground`, `--border`, `--card`, `--primary`) instead of hardcoded hex or `slate-*` shades so light and dark modes stay balanced.
+- **Maintain contrast on muted & non-text UI:** Keep data lines, SVG chevrons, and interactive icons at `>= 3:1` contrast against their plot/pill background in both themes; never dim clickable hints (e.g., `Skipped · click to expand`) below `opacity-55`.
+- **Single-row mobile header invariant:** The global top bar must never wrap onto a second row at `390px`—always test against the longest nav labels (`Segments`, `Movement`). Shorten status badges on `< sm` or move secondary utility toggles into the mobile nav drawer rather than letting header height jump between routes.
+- **Consistent card wrapping & key/value rhythm:** Within any card or list, use one consistent wrapping pattern across all sibling rows (e.g., `flex-wrap items-baseline gap-x-1.5` or stacked label/value pairs) so multi-line titles never detach trailing slugs or break vertical alignment.
+
 ## Verification Before Finishing UI Edits
 
 1. Run `npm run build && npm test && npm run lint`.
-2. Visually inspect edited flows in Playwright/browser at both **`1440×900`** and **`390×844`**:
+2. Visually inspect edited flows in Playwright/browser in **both dark and light modes** at **`1440×900`** and **`390×844`**:
    - `0` console/page/HTTP errors and `0` horizontal overflow (`scrollWidth <= clientWidth`).
-   - Confirm toggles preserve pointer position, mobile legends/dates don't collide, and cards never clip bottom rows.
+   - Confirm toggles preserve pointer position, mobile header stays single-row on longest tab names (`Segments`, `Movement`), Plotly/Blockly strokes and carets stay legible in light mode, and cards never clip bottom rows.

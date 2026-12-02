@@ -386,20 +386,20 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
                   <div
                     key={m.id}
                     onClick={() => navigate(href(['offers', m.offerId]))}
-                    className="p-3 hover:bg-muted/35 transition-colors cursor-pointer flex flex-col gap-1.5 text-xs"
+                    className="group p-3 hover:bg-muted/50 transition-colors cursor-pointer flex flex-col gap-1.5 text-xs"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <a
                         href={href(['offers', m.offerId])}
                         onClick={(e) => e.stopPropagation()}
-                        className="font-medium text-foreground hover:underline line-clamp-2 min-w-0 flex-1 leading-snug"
+                        className="font-medium text-foreground line-clamp-2 min-w-0 flex-1 leading-snug"
                       >
                         {m.productName}
                       </a>
                       <span className="inline-flex items-center gap-1 shrink-0 font-mono tabular-nums font-semibold">
                         <span className="text-[11px] font-sans font-normal text-muted-foreground">Profit</span>
                         <span className={m.profit < 0 ? 'text-destructive' : 'text-foreground'}>{money(m.profit)}</span>
-                        <ChevronRight className="size-3.5 text-muted-foreground" />
+                        <ChevronRight className="size-3.5 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
                       </span>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
@@ -437,7 +437,7 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
                 <tr
                   key={m.id}
                   onClick={() => navigate(href(['offers', m.offerId]))}
-                  className="hover:bg-muted/35 transition-colors cursor-pointer"
+                  className="hover:bg-muted/50 transition-colors cursor-pointer"
                 >
                   <OfferCell productName={m.productName} offerId={m.offerId} />
                   <td className="px-4 py-3 text-right font-mono tabular-nums text-foreground">{m.unitsSold.toLocaleString('en-US')}</td>
@@ -594,13 +594,13 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
                         <div
                           key={row.offerId}
                           onClick={() => navigate(href(['offers', row.offerId]))}
-                          className="p-3 hover:bg-muted/35 transition-colors cursor-pointer flex flex-col gap-1.5 text-xs"
+                          className="p-3 hover:bg-muted/50 transition-colors cursor-pointer flex flex-col gap-1.5 text-xs"
                         >
                           <div className="flex items-start justify-between gap-2">
                             <a
                               href={href(['offers', row.offerId])}
                               onClick={(e) => e.stopPropagation()}
-                              className="font-medium text-foreground hover:underline line-clamp-2 leading-snug min-w-0 flex-1"
+                              className="font-medium text-foreground line-clamp-2 leading-snug min-w-0 flex-1"
                             >
                               {row.productName ?? row.offerId}
                             </a>
@@ -628,13 +628,13 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
                       <div
                         key={row.offerId}
                         onClick={() => navigate(href(['offers', row.offerId]))}
-                        className="p-3 hover:bg-muted/35 transition-colors cursor-pointer flex flex-col gap-1.5 text-xs"
+                        className="p-3 hover:bg-muted/50 transition-colors cursor-pointer flex flex-col gap-1.5 text-xs"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <a
                             href={href(['offers', row.offerId])}
                             onClick={(e) => e.stopPropagation()}
-                            className="font-medium text-foreground hover:underline line-clamp-2 leading-snug min-w-0 flex-1"
+                            className="font-medium text-foreground line-clamp-2 leading-snug min-w-0 flex-1"
                           >
                             {row.productName ?? row.offerId}
                           </a>

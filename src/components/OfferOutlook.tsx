@@ -1,15 +1,16 @@
 import React, { useMemo, useState } from 'react'
-import { ArrowRight, ChevronDown, ChevronUp, Repeat, TrendingDown, TrendingUp } from 'lucide-react'
-import type { AssignmentChange, AuctionDynamics, AuctionSegment } from '../types/clustering'
-import { TRAITS } from '../utils/featureFormat'
-import { CHANGE_TYPES, addDays, featureLabel, segmentName, signed, yesterday } from '../utils/drift'
+import { ArrowRight, CheckCircle2, ChevronDown, ChevronUp, Repeat, TrendingDown, TrendingUp } from 'lucide-react'
+import type { AssignmentChange, AuctionDynamics, AuctionSegment, FeatureVectorRow, ScalerStat } from '../types/clustering'
+import { CHANGE_TYPES, addDays, segmentName, yesterday } from '../utils/drift'
+import { MAX_OFFER_SHIFTS, buildOfferFeatureShifts, type OfferFeatureShift } from '../utils/offerFeatureShifts'
 import { summarizeOfferCycles } from '../utils/segmentMovement'
 import { PlotlyChart } from './PlotlyChart'
+import { useTheme } from './theme-provider'
 import { Badge, SegmentedControl } from './ui'
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
 export const TRAIL_DAYS = 30
 const CHART_MARGIN = { l: 44, r: 12, t: 12, b: 32 }
-const MAX_SHIFTS = 5
 const INITIAL_HISTORY_LIMIT = 5
 
 const EVENT_DOT: Record<string, string> = {
@@ -28,9 +29,14 @@ export const OfferOutlook: React.FC<{
   segments: AuctionSegment[]
   currentSegmentId?: number
   asOfDay?: string
-}> = ({ trail, changes, segments, currentSegmentId, asOfDay }) => {
+  vectors?: FeatureVectorRow[]
+  scalerStats?: Record<string, ScalerStat>
+}> = ({ trail, changes, segments, currentSegmentId, asOfDay, vectors, scalerStats }) => {
+  const { resolvedTheme } = useTheme()
+  const isDark = resolvedTheme === 'dark'
   const [chartMode, setChartMode] = useState<'margin' | 'distances'>('margin')
   const [expandedForChanges, setExpandedForChanges] = useState<AssignmentChange[] | null>(null)
+  const [expandedMinorDay, setExpandedMinorDay] = useState<string | null>(null)
   const showAllHistory = expandedForChanges === changes
   const visibleChanges = showAllHistory ? changes : changes.slice(0, INITIAL_HISTORY_LIMIT)
   const canExpandHistory = changes.length > INITIAL_HISTORY_LIMIT
@@ -62,9 +68,9 @@ export const OfferOutlook: React.FC<{
           type: 'scatter',
           mode: 'lines',
           name: 'Switch margin',
-          line: { color: '#cbd5e1', width: 2, shape: 'spline' },
+          line: { color: isDark ? '#cbd5e1' : '#64748b', width: 2, shape: 'spline' },
           fill: 'tozeroy',
-          fillcolor: 'rgba(148,163,184,0.06)',
+          fillcolor: isDark ? 'rgba(148,163,184,0.06)' : 'rgba(100,116,139,0.08)',
           hovertemplate: '%{x}<br>margin %{y:.3f}<extra></extra>',
         },
         {
@@ -74,7 +80,7 @@ export const OfferOutlook: React.FC<{
           type: 'scatter',
           mode: 'markers',
           name: 'Proposed / cancelled',
-          marker: { size: 9, symbol: 'diamond', color: '#0f172a', line: { color: '#fbbf24', width: 2 } },
+          marker: { size: 9, symbol: 'diamond', color: isDark ? '#0f172a' : '#ffffff', line: { color: isDark ? '#fbbf24' : '#d97706', width: 2 } },
           hovertemplate: '%{x}<br>%{text}<extra></extra>',
         },
         {
@@ -84,7 +90,7 @@ export const OfferOutlook: React.FC<{
           type: 'scatter',
           mode: 'markers',
           name: 'Switched',
-          marker: { size: 11, symbol: 'circle', color: '#c084fc', line: { color: '#f8fafc', width: 1.5 } },
+          marker: { size: 11, symbol: 'circle', color: isDark ? '#c084fc' : '#9333ea', line: { color: isDark ? '#f8fafc' : '#ffffff', width: 1.5 } },
           hovertemplate: '%{x}<br>%{text}<extra></extra>',
         },
       ],
@@ -111,7 +117,7 @@ export const OfferOutlook: React.FC<{
         ],
       },
     }
-  }, [trail, changes])
+  }, [trail, changes, isDark])
 
   const distanceChart = useMemo(() => {
     if (!latest) return { data: [], layout: {} }
@@ -129,9 +135,9 @@ export const OfferOutlook: React.FC<{
           mode: 'lines',
           name: `${segmentName(segmentId, segments)}${isHeld ? ' (held)' : isChallenger ? ' (runner-up)' : ''}`,
           line: isHeld
-            ? { color: '#f8fafc', width: 2.5, dash: 'solid' }
+            ? { color: isDark ? '#f8fafc' : '#0f172a', width: 2.5, dash: 'solid' }
             : isChallenger
-              ? { color: '#c084fc', width: 2, dash: 'dash' }
+              ? { color: isDark ? '#c084fc' : '#9333ea', width: 2, dash: 'dash' }
               : { color: '#64748b', width: 1.2, dash: 'dot' },
           opacity: isHeld || isChallenger ? 1 : 0.45,
           hovertemplate: '%{x}<br>distance %{y:.3f}<extra>%{fullData.name}</extra>',
@@ -144,14 +150,20 @@ export const OfferOutlook: React.FC<{
         xaxis: { type: 'date', tickformat: '%Y-%m-%d', nticks: 5, automargin: true },
       },
     }
-  }, [trail, latest, segments])
+  }, [trail, latest, segments, isDark])
 
-  const movers = useMemo(() => {
-    const top = [...(latest?.velocity ?? [])].sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).slice(0, MAX_SHIFTS)
-    const max = Math.max(...top.map((v) => Math.abs(v.value)), 1e-9)
-    return top.map((v) => ({ ...v, share: (Math.abs(v.value) / max) * 100 }))
-  }, [latest])
+  const shiftSummary = useMemo(() => {
+    const latestVector = latest
+      ? vectors?.find((v) => v.day === latest.day) ?? vectors?.[vectors.length - 1]
+      : undefined
+    return buildOfferFeatureShifts(latest?.velocity ?? [], {
+      latestFeatures: latestVector?.features,
+      scales: scalerStats,
+      maxShifts: MAX_OFFER_SHIFTS,
+    })
+  }, [latest, vectors, scalerStats])
 
+  const showMinorShifts = !!latest && expandedMinorDay === latest.day
   const hasCycles = cycleSummary.cycles > 0
 
   return (
@@ -166,7 +178,7 @@ export const OfferOutlook: React.FC<{
               <p className="text-[11px] text-muted-foreground">
                 {chartMode === 'margin'
                   ? 'Below the dashed line another segment is nearer. Purple dots mark switches; diamonds mark proposals.'
-                  : 'Held segment is solid white; runner-up is dashed purple; others are muted.'}
+                  : 'Held segment is solid; runner-up is dashed purple; others are muted.'}
               </p>
             </div>
             <SegmentedControl
@@ -189,36 +201,43 @@ export const OfferOutlook: React.FC<{
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {latest && (
-          <Panel title="Biggest feature shifts" hint={`Top ${MAX_SHIFTS} feature changes on ${latest.day}.`}>
-            {movers.length === 0 ? (
+          <Panel title="Biggest feature shifts" hint={`Top ${MAX_OFFER_SHIFTS} feature changes on ${latest.day}.`}>
+            {shiftSummary.totalFeatures === 0 ? (
               <div className="py-8 text-center text-xs text-muted-foreground">No prior day recorded for comparison.</div>
+            ) : shiftSummary.isQuietDay ? (
+              <div className="space-y-3">
+                <div className="flex items-start gap-2.5 rounded-lg border border-border/70 bg-muted/30 p-3">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
+                  <div className="min-w-0 text-xs leading-relaxed">
+                    <p className="font-medium text-foreground">
+                      No material market shifts on <span className="font-mono whitespace-nowrap">{latest.day}</span>.
+                    </p>
+                    <p className="text-muted-foreground mt-0.5">
+                      All {shiftSummary.totalFeatures} features stayed within typical daily noise.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setExpandedMinorDay(showMinorShifts ? null : latest.day)}
+                  className="w-full py-2 px-3 rounded-lg border border-border/80 bg-background/50 hover:bg-muted/60 text-xs font-medium text-foreground/90 flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50"
+                >
+                  {showMinorShifts ? (
+                    <>
+                      <ChevronUp className="size-3.5 text-muted-foreground" />
+                      <span>Hide minor shifts</span>
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="size-3.5 text-muted-foreground" />
+                      <span>Show minor shifts ({shiftSummary.movers.length})</span>
+                    </>
+                  )}
+                </button>
+                {showMinorShifts && <ShiftList movers={shiftSummary.movers} />}
+              </div>
             ) : (
-              <ul className="space-y-3">
-                {movers.map((mover) => {
-                  const neg = mover.value < 0
-                  const halfWidth = `${mover.share / 2}%`
-                  return (
-                    <li key={mover.feature} className="text-xs">
-                      <div className="flex items-center justify-between gap-3">
-                        <span className="text-foreground/90 truncate" title={TRAITS[mover.feature]?.hint}>
-                          {featureLabel(mover.feature)}
-                        </span>
-                        <span className={`font-mono flex items-center gap-1 tabular-nums ${neg ? 'text-sky-700 dark:text-sky-300' : 'text-emerald-700 dark:text-emerald-300'}`}>
-                          {neg ? <TrendingDown className="w-3 h-3" /> : <TrendingUp className="w-3 h-3" />}
-                          <span>{signed(mover.value)}</span>
-                        </span>
-                      </div>
-                      <div className="relative h-1.5 mt-1.5 rounded-full bg-muted overflow-hidden">
-                        <div className="absolute inset-y-0 left-1/2 w-px bg-border" />
-                        <div
-                          className={`absolute inset-y-0 rounded-full ${neg ? 'bg-sky-400/80' : 'bg-emerald-400/80'}`}
-                          style={neg ? { right: '50%', width: halfWidth } : { left: '50%', width: halfWidth }}
-                        />
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
+              <ShiftList movers={shiftSummary.movers} />
             )}
           </Panel>
         )}
@@ -338,6 +357,60 @@ export const OfferOutlook: React.FC<{
     </div>
   )
 }
+
+const ShiftList: React.FC<{ movers: OfferFeatureShift[] }> = ({ movers }) => (
+  <ul className="space-y-3">
+    {movers.map((mover) => {
+      const neg = mover.direction === 'down'
+      const pos = mover.direction === 'up'
+      const halfWidth = `${mover.sharePct / 2}%`
+      return (
+        <li key={mover.feature} className="text-xs">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-foreground/90 truncate" title={mover.hint}>
+              {mover.label}
+            </span>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  className={`font-mono inline-flex items-center gap-1 tabular-nums whitespace-nowrap shrink-0 cursor-help rounded px-1 -mr-1 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50 ${
+                    neg
+                      ? 'text-sky-700 dark:text-sky-300'
+                      : pos
+                        ? 'text-amber-700 dark:text-amber-300'
+                        : 'text-muted-foreground'
+                  }`}
+                >
+                  {neg ? (
+                    <TrendingDown className="w-3 h-3 shrink-0" />
+                  ) : pos ? (
+                    <TrendingUp className="w-3 h-3 shrink-0" />
+                  ) : null}
+                  <span>{mover.deltaLabel}</span>
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="left" className="font-mono text-[11px]">
+                {mover.tooltipText}
+              </TooltipContent>
+            </Tooltip>
+          </div>
+          <div className="relative h-1.5 mt-1.5 rounded-full bg-muted overflow-hidden">
+            <div className="absolute inset-y-0 left-1/2 w-px bg-border dark:bg-slate-600" />
+            {mover.sharePct > 0 && (
+              <div
+                className={`absolute inset-y-0 rounded-full ${
+                  neg ? 'bg-sky-500/80 dark:bg-sky-400/80' : 'bg-amber-500/80 dark:bg-amber-400/80'
+                }`}
+                style={neg ? { right: '50%', width: halfWidth } : { left: '50%', width: halfWidth }}
+              />
+            )}
+          </div>
+        </li>
+      )
+    })}
+  </ul>
+)
 
 const Panel: React.FC<{ title: string; hint: string; right?: React.ReactNode; children: React.ReactNode }> = ({ title, hint, right, children }) => (
   <section className="bg-card border border-border rounded-xl p-4">

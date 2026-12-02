@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, RefreshCw } from 'lucide-react'
-import type { AssignmentChange, AuctionDynamics, AuctionSegment, ClusterAssignment, ClusterMembership } from '../types/clustering'
+import type { AssignmentChange, AuctionDynamics, AuctionSegment, Cluster, ClusterAssignment, ClusterMembership, FeatureVectorRow } from '../types/clustering'
 import { ApiError, api } from '../api/client'
 import { programsApi, type Trace } from '../api/strategyPrograms'
 import { href } from '../router'
 import { addDays, errorMessage, segmentName, signed, yesterday } from '../utils/drift'
 import { money } from '../utils/featureFormat'
+import { extractScalerScales } from '../utils/vectorProjection'
 import { OfferOutlook, TRAIL_DAYS } from './OfferOutlook'
 import { Verdict } from './ProgramOutline'
 import { Badge, Button, CopyUuid, ErrorBox, SegmentChip } from './ui'
@@ -19,6 +20,11 @@ const LABEL = 'text-[11px] uppercase tracking-wider text-muted-foreground'
 export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
   const [assignment, setAssignment] = useState<ClusterAssignment | null | undefined>()
   const [membership, setMembership] = useState<ClusterMembership | null>(null)
+  const [vectorData, setVectorData] = useState<{ offerId: string; cluster: Cluster | null; vectors: FeatureVectorRow[] }>({
+    offerId,
+    cluster: null,
+    vectors: [],
+  })
   const [segments, setSegments] = useState<AuctionSegment[]>([])
   const [trail, setTrail] = useState<AuctionDynamics[] | null>(null)
   const [changes, setChanges] = useState<AssignmentChange[]>([])
@@ -30,6 +36,8 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
     const guard = <T,>(apply: (value: T) => void) => (value: T) => {
       if (!stale) apply(value)
     }
+
+    const day = yesterday()
 
     api.listAllSegments().then(guard(setSegments)).catch(console.error)
     api
@@ -43,12 +51,28 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
             .listMemberships({ cluster: row.cluster.id, search: offerId, 'per-page': 10 })
             .then(guard((found) => setMembership(found.memberships.find((m) => m.offerId === offerId) ?? null)))
             .catch(console.error)
+          Promise.all([api.getCluster(row.cluster.id), api.listVectorVersions().catch(() => [])])
+            .then(([loadedCluster, versions]) => {
+              if (stale) return
+              setVectorData({ offerId, cluster: loadedCluster, vectors: [] })
+              const versionName =
+                versions.find((v) => v.name === loadedCluster.vectorVersion)?.name ??
+                versions.find((v) => v.name === 'v1')?.name ??
+                versions.find((v) => v.marking === 'Promoted')?.name ??
+                versions[0]?.name
+              if (!versionName) return
+              return api
+                .offerVectors(versionName, offerId, { from: addDays(day, -(TRAIL_DAYS - 1)), to: day })
+                .then((loadedVectors) => {
+                  if (!stale) setVectorData({ offerId, cluster: loadedCluster, vectors: loadedVectors })
+                })
+            })
+            .catch(console.error)
         }),
       )
       .catch(guard((err) => setError(errorMessage(err))))
 
     // The outlook and the decision are extras: when one is missing the rest of the page still answers.
-    const day = yesterday()
     api.offerAuctionDynamics(offerId, { from: addDays(day, -(TRAIL_DAYS - 1)), to: day }).then(guard(setTrail)).catch(guard(() => setTrail([])))
     api.listAssignmentChanges({ offerId, 'per-page': 100 }).then(guard((res) => setChanges(res.changes))).catch(console.error)
     programsApi
@@ -166,9 +190,9 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
               <SegmentChip id={assignment.segment.id} segments={segments} />
             </a>
 
-            <dl className="mt-4 space-y-2 text-xs sm:text-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                <dt className="text-muted-foreground w-24 shrink-0">State</dt>
+            <dl className="mt-4 space-y-2.5 text-xs sm:text-sm">
+              <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-x-2">
+                <dt className="text-muted-foreground">State</dt>
                 {assignment.marking === 'Pending' && assignment.candidateSegment ? (
                   <dd className="flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2 min-w-0">
                     <Badge variant="warning">Switch pending</Badge>
@@ -179,34 +203,34 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
                     {assignment.candidateSince && <span className="text-xs text-muted-foreground">since {assignment.candidateSince}</span>}
                   </dd>
                 ) : (
-                  <dd className="text-foreground">Stable</dd>
+                  <dd className="text-foreground min-w-0">Stable</dd>
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center gap-2">
-                <dt className="text-muted-foreground w-24 shrink-0">Forecast</dt>
+              <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-x-2">
+                <dt className="text-muted-foreground">Forecast</dt>
                 {trail === null ? (
-                  <dd className="text-muted-foreground">Loading…</dd>
+                  <dd className="text-muted-foreground min-w-0">Loading…</dd>
                 ) : !latest ? (
-                  <dd className="text-muted-foreground">No forecast in last {TRAIL_DAYS} days.</dd>
+                  <dd className="text-muted-foreground min-w-0">No forecast in last {TRAIL_DAYS} days.</dd>
                 ) : latest.daysToSwitch !== null && latest.predictedSegment !== null ? (
-                  <dd className="flex flex-wrap items-center gap-2">
-                    <ArrowRight className="w-3.5 h-3.5 text-muted-foreground" />
+                  <dd className="flex flex-wrap items-center gap-2 min-w-0">
+                    <ArrowRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                     <SegmentChip id={latest.predictedSegment} segments={segments} />
                     <Badge variant="warning">
                       in ~{latest.daysToSwitch} {latest.daysToSwitch === 1 ? 'day' : 'days'}
                     </Badge>
                   </dd>
                 ) : (
-                  <dd className="text-foreground">Stays at current pace.</dd>
+                  <dd className="text-foreground min-w-0">Stays at current pace.</dd>
                 )}
               </div>
 
               {latest && (
                 <>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <dt className="text-muted-foreground w-24 shrink-0">Switch margin</dt>
-                    <dd className="font-mono text-xs sm:text-sm flex items-baseline gap-2">
+                  <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-x-2">
+                    <dt className="text-muted-foreground">Switch margin</dt>
+                    <dd className="font-mono text-xs sm:text-sm flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
                       <span className={latest.switchMargin !== null && latest.switchMargin < 0 ? 'text-destructive font-semibold' : 'text-foreground font-semibold'}>
                         {latest.switchMargin !== null ? latest.switchMargin.toFixed(3) : '—'}
                       </span>
@@ -218,9 +242,9 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
                     </dd>
                   </div>
 
-                  <div className="flex items-center gap-2 min-w-0">
-                    <dt className="text-muted-foreground w-24 shrink-0">Runner-up</dt>
-                    <dd className="text-foreground/90 text-xs truncate" title={segmentName(latest.runnerUpSegment, segments)}>
+                  <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-x-2 min-w-0">
+                    <dt className="text-muted-foreground">Runner-up</dt>
+                    <dd className="text-foreground/90 text-xs truncate min-w-0" title={segmentName(latest.runnerUpSegment, segments)}>
                       {segmentName(latest.runnerUpSegment, segments)}
                     </dd>
                   </div>
@@ -253,7 +277,15 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
       {trail !== null && (
         <section aria-label="Outlook and history">
           <h2 className="text-sm font-semibold text-foreground mb-3">Trajectory &amp; history, last {TRAIL_DAYS} days</h2>
-          <OfferOutlook trail={trail} changes={changes} segments={segments} currentSegmentId={assignment.segment.id} asOfDay={assignment.day} />
+          <OfferOutlook
+            trail={trail}
+            changes={changes}
+            segments={segments}
+            currentSegmentId={assignment.segment.id}
+            asOfDay={assignment.day}
+            vectors={vectorData.offerId === offerId ? vectorData.vectors : undefined}
+            scalerStats={vectorData.offerId === offerId ? extractScalerScales(vectorData.cluster) : undefined}
+          />
         </section>
       )}
     </div>

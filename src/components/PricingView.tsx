@@ -189,14 +189,16 @@ export const PricingView: React.FC = () => {
                     if ((e.target as HTMLElement).closest('a')) return
                     navigate(destination)
                   }}
-                  className="p-3.5 hover:bg-muted/35 transition-colors cursor-pointer flex flex-col gap-2 text-xs"
+                  className="group p-3.5 hover:bg-muted/50 transition-colors cursor-pointer flex flex-col gap-2 text-xs"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
-                      <a href={destination} className="font-semibold text-foreground hover:text-primary hover:underline leading-snug">
-                        <span>{program.name}</span>{' '}
-                        <span className="font-mono font-normal text-[11px] text-muted-foreground">({program.slug})</span>
-                        <ArrowRight className="inline-block size-3.5 ml-1 text-muted-foreground align-middle" />
+                      <a href={destination} className="font-semibold text-foreground leading-snug inline-flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                        <span>{program.name}</span>
+                        <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-normal text-[11px] text-muted-foreground">
+                          <span>({program.slug})</span>
+                          <ArrowRight className="size-3.5 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all shrink-0" />
+                        </span>
                       </a>
                     </div>
                     {program.needsFix && (
@@ -217,7 +219,7 @@ export const PricingView: React.FC = () => {
                             <a
                               key={s.id}
                               href={href(['segments', s.id])}
-                              className="inline-flex items-center gap-1.5 text-foreground/90 hover:text-primary hover:underline max-w-full"
+                              className="inline-flex items-center gap-1.5 text-foreground/85 hover:text-foreground transition-colors max-w-full"
                             >
                               <span
                                 className="size-2 rounded-full shrink-0"
@@ -255,13 +257,15 @@ export const PricingView: React.FC = () => {
                         if ((e.target as HTMLElement).closest('a')) return
                         navigate(destination)
                       }}
-                      className="hover:bg-muted/35 transition-colors cursor-pointer align-middle"
+                      className="group hover:bg-muted/50 transition-colors cursor-pointer align-middle"
                     >
                       <td className="py-3 pl-4 pr-3 max-w-[26rem]">
-                        <a href={destination} className="font-semibold text-foreground hover:text-primary hover:underline inline-flex items-center gap-1.5">
+                        <a href={destination} className="font-semibold text-foreground inline-flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                           <span>{program.name}</span>
-                          <span className="font-mono font-normal text-[11px] text-muted-foreground">({program.slug})</span>
-                          <ArrowRight className="size-3.5 text-muted-foreground shrink-0" />
+                          <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono font-normal text-[11px] text-muted-foreground">
+                            <span>({program.slug})</span>
+                            <ArrowRight className="size-3.5 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all shrink-0" />
+                          </span>
                         </a>
                         {program.description && (
                           <div className="text-[11px] text-muted-foreground truncate mt-0.5" title={program.description}>
@@ -285,7 +289,7 @@ export const PricingView: React.FC = () => {
                               <a
                                 key={s.id}
                                 href={href(['segments', s.id])}
-                                className="inline-flex items-center gap-1.5 text-foreground/90 hover:text-primary hover:underline max-w-[14rem]"
+                                className="inline-flex items-center gap-1.5 text-foreground/85 hover:text-foreground transition-colors max-w-[14rem]"
                               >
                                 <span
                                   className="size-2 rounded-full shrink-0"

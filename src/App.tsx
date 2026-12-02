@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { Header } from './components/Header'
 import { SettingsModal } from './components/SettingsModal'
 import { ThemeProvider } from './components/theme-provider'
+import { TooltipProvider } from './components/ui/tooltip'
 import { OfferPage } from './components/OfferPage'
 import { SegmentsView } from './components/SegmentsView'
 import { SegmentPage } from './components/SegmentPage'
@@ -54,19 +55,21 @@ export const App: React.FC = () => {
 
   return (
     <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
-      <div className="min-h-screen bg-background text-foreground flex flex-col selection:bg-purple-500/30 overflow-x-hidden w-full">
-        <Header
-          place={place}
-          onOpenSettings={() => setSettingsOpen(true)}
-          isConnected={isConnected}
-          isChecking={isChecking}
-          onRefreshStatus={checkConnection}
-        />
+      <TooltipProvider delayDuration={200}>
+        <div className="min-h-screen bg-background text-foreground flex flex-col selection:bg-purple-500/30 overflow-x-hidden w-full">
+          <Header
+            place={place}
+            onOpenSettings={() => setSettingsOpen(true)}
+            isConnected={isConnected}
+            isChecking={isChecking}
+            onRefreshStatus={checkConnection}
+          />
 
-        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8">{page()}</main>
+          <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8">{page()}</main>
 
-        <SettingsModal isOpen={settingsOpen} isConnected={isConnected} onClose={() => setSettingsOpen(false)} onSaved={checkConnection} />
-      </div>
+          <SettingsModal isOpen={settingsOpen} isConnected={isConnected} onClose={() => setSettingsOpen(false)} onSaved={checkConnection} />
+        </div>
+      </TooltipProvider>
     </ThemeProvider>
   )
 }

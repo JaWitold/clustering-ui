@@ -222,7 +222,7 @@ export const SegmentsView: React.FC = () => {
               disabled={loading}
               title="Reload"
               aria-label="Reload segments"
-              className="p-2 rounded-lg border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-50"
+              className="p-2 rounded-lg border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-50 disabled:pointer-events-none"
             >
               <RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
@@ -328,16 +328,16 @@ export const SegmentsView: React.FC = () => {
                       if ((e.target as HTMLElement).closest('a, button')) return
                       navigate(destination)
                     }}
-                    className="p-3.5 hover:bg-muted/35 transition-colors cursor-pointer flex flex-col gap-2 text-xs"
+                    className="group p-3.5 hover:bg-muted/50 transition-colors cursor-pointer flex flex-col gap-2 text-xs"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <a href={destination} className="inline-flex items-start gap-2 font-semibold text-foreground hover:underline min-w-0">
+                      <a href={destination} className="inline-flex items-start gap-2 font-semibold text-foreground min-w-0">
                         <span className="size-2.5 rounded-full shrink-0 mt-1" style={{ backgroundColor: segmentColor(segment.id, segments) }} />
                         <span className="break-words">{segmentName(segment.id, segments)}</span>
                       </a>
                       <span className="inline-flex items-center gap-1 font-mono tabular-nums text-muted-foreground shrink-0">
                         <span>{(t?.offers ?? centroid.size).toLocaleString('en-US')} offers</span>
-                        <ChevronRight className="size-3.5" />
+                        <ChevronRight className="size-3.5 group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
                       </span>
                     </div>
                     {traitsHint && <div className="text-[11px] text-muted-foreground pl-4.5 leading-snug">{traitsHint}</div>}
@@ -398,10 +398,10 @@ export const SegmentsView: React.FC = () => {
                         if ((e.target as HTMLElement).closest('a, button')) return
                         navigate(destination)
                       }}
-                      className="hover:bg-muted/35 transition-colors cursor-pointer align-middle"
+                      className="group hover:bg-muted/50 transition-colors cursor-pointer align-middle"
                     >
                       <td className="px-3 py-3 pl-4 min-w-[14rem] max-w-[24rem]">
-                        <a href={destination} className="inline-flex items-start gap-2 font-semibold text-foreground hover:underline max-w-full leading-snug">
+                        <a href={destination} className="inline-flex items-start gap-2 font-semibold text-foreground max-w-full leading-snug">
                           <span className="size-2.5 rounded-full shrink-0 mt-1" style={{ backgroundColor: segmentColor(segment.id, segments) }} />
                           <span className="break-words" title={segmentName(segment.id, segments)}>
                             {segmentName(segment.id, segments)}
@@ -421,7 +421,7 @@ export const SegmentsView: React.FC = () => {
                       <td className="px-3 py-3 text-muted-foreground whitespace-nowrap">{stabilitySummary(segment)}</td>
                       <td className="px-3 py-3 max-w-[16rem]">{pricingCell(segment.id)}</td>
                       <td className="pr-4 py-3 text-right text-muted-foreground">
-                        <ChevronRight className="size-4 inline" />
+                        <ChevronRight className="size-4 inline group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
                       </td>
                     </tr>
                   )

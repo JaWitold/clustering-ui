@@ -295,14 +295,14 @@ export const MovementView: React.FC = () => {
                     if ((e.target as HTMLElement).closest('a')) return
                     navigate(href(['offers', row.offerId]))
                   }}
-                  className="p-3.5 hover:bg-muted/35 transition-colors cursor-pointer flex flex-col gap-2 text-xs"
+                  className="p-3.5 hover:bg-muted/50 transition-colors cursor-pointer flex flex-col gap-2 text-xs"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <a
                         href={href(['offers', row.offerId])}
                         onClick={(e) => e.stopPropagation()}
-                        className="font-medium text-foreground hover:underline line-clamp-2"
+                        className="font-medium text-foreground line-clamp-2"
                       >
                         {row.productName}
                       </a>
@@ -396,7 +396,7 @@ export const MovementView: React.FC = () => {
               <tr
                 key={row.offerId}
                 onClick={() => navigate(href(['offers', row.offerId]))}
-                className="hover:bg-muted/35 transition-colors cursor-pointer align-middle"
+                className="hover:bg-muted/50 transition-colors cursor-pointer align-middle"
               >
                 <OfferCell productName={row.productName} offerId={row.offerId} />
                 <td className="px-4 py-3">

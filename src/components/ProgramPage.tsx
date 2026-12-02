@@ -209,7 +209,7 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
                       <a
                         key={slug}
                         href={href(['pricing', target.id])}
-                        className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-foreground hover:border-primary/60 hover:text-primary transition-colors"
+                        className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-foreground hover:bg-muted/60 transition-colors"
                       >
                         {slug}
                       </a>
@@ -233,7 +233,7 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
                       <a
                         key={slug}
                         href={href(['pricing', caller.id])}
-                        className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-foreground hover:border-primary/60 hover:text-primary transition-colors"
+                        className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-foreground hover:bg-muted/60 transition-colors"
                       >
                         {slug}
                       </a>

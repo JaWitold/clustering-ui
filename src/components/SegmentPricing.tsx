@@ -115,10 +115,10 @@ export const SegmentPricing: React.FC<SegmentPricingProps> = ({ segment, strateg
               <a
                 href={href(['pricing', assigned.id])}
                 title={fallbackTitle}
-                className="font-semibold text-foreground hover:text-primary hover:underline inline-flex items-center gap-1"
+                className="group font-semibold text-foreground hover:text-foreground/80 transition-colors inline-flex items-center gap-1"
               >
                 <span>{assigned.name}</span>
-                <ArrowRight className="size-3.5 text-primary" />
+                <ArrowRight className="size-3.5 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
               </a>
               {assigned.needsFix && <Badge variant="warning">Needs fix</Badge>}
             </>
@@ -307,7 +307,7 @@ const StrategyModal: React.FC<{
               type="button"
               disabled={busy}
               onClick={() => window.confirm('Remove the cut/hike rules? The segment falls back to the global default.') && onRemove()}
-              className="text-destructive hover:underline disabled:opacity-50"
+              className="text-destructive hover:underline disabled:opacity-50 disabled:pointer-events-none"
             >
               Remove
             </button>

@@ -404,7 +404,7 @@ export const Toolbar: React.FC<{
         disabled={loading}
         title="Refresh"
         aria-label="Refresh"
-        className={`${visibilityClass} p-1.5 rounded-lg border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-50 shrink-0`}
+        className={`${visibilityClass} p-1.5 rounded-lg border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-50 disabled:pointer-events-none shrink-0`}
       >
         <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
       </button>
@@ -487,7 +487,7 @@ export const TableCard: React.FC<{
             type="button"
             onClick={() => onPage(Math.max(0, page - 1))}
             disabled={page <= 0 || loading}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 text-foreground"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 disabled:pointer-events-none text-foreground"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
             <span>Previous</span>
@@ -496,7 +496,7 @@ export const TableCard: React.FC<{
             type="button"
             onClick={() => onPage(page + 1)}
             disabled={(totalPages !== undefined && page + 1 >= totalPages) || loading}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 text-foreground"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 disabled:pointer-events-none text-foreground"
           >
             <span>Next</span>
             <ChevronRight className="w-3.5 h-3.5" />

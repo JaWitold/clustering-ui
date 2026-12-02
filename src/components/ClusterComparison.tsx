@@ -1035,7 +1035,7 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                 <div
                   key={c.id}
                   onClick={() => onInspectCentroid(c)}
-                  className="p-3.5 hover:bg-muted/35 transition-colors cursor-pointer flex flex-col gap-2 text-xs"
+                  className="group p-3.5 hover:bg-muted/50 transition-colors cursor-pointer flex flex-col gap-2 text-xs"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
@@ -1044,7 +1044,7 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                         <a
                           href={href(['segments', c.segment.id])}
                           onClick={(e) => e.stopPropagation()}
-                          className="font-semibold text-foreground hover:underline truncate"
+                          className="font-semibold text-foreground truncate"
                         >
                           {segmentLabel(c)}
                         </a>
@@ -1069,7 +1069,7 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                     </span>
                     <span className="inline-flex items-center gap-0.5 text-foreground font-medium shrink-0">
                       Inspect
-                      <ChevronRight className="size-3.5" />
+                      <ChevronRight className="size-3.5 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
                     </span>
                   </div>
                 </div>
@@ -1091,7 +1091,7 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                 {selectedCentroids.map((c, idx) => {
                   const drift = centroidDrifts[idx] ?? 0
                   return (
-                    <tr key={c.id} onClick={() => onInspectCentroid(c)} className="hover:bg-muted/35 transition-colors cursor-pointer align-middle">
+                    <tr key={c.id} onClick={() => onInspectCentroid(c)} className="hover:bg-muted/50 transition-colors cursor-pointer align-middle">
                       <td className="px-4 py-3">
                         <div className="flex items-center gap-2">
                           <span className="size-2 rounded-full shrink-0" style={{ backgroundColor: segmentColor(c.segment.id, selectedSegments) }} />
@@ -1099,7 +1099,7 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                             <a
                               href={href(['segments', c.segment.id])}
                               onClick={(e) => e.stopPropagation()}
-                              className="font-semibold text-foreground hover:underline"
+                              className="font-semibold text-foreground"
                             >
                               {segmentLabel(c)}
                             </a>

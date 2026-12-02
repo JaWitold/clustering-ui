@@ -321,7 +321,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
               disabled={isBusy}
               title="Refresh"
               aria-label="Refresh system data"
-              className="p-2 rounded-lg border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-50"
+              className="p-2 rounded-lg border border-border bg-card hover:bg-muted text-muted-foreground hover:text-foreground disabled:opacity-50 disabled:pointer-events-none"
             >
               <RefreshCw className={`size-4 ${isBusy ? 'animate-spin' : ''}`} />
             </button>
@@ -354,7 +354,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                   {run ? (
                     <>
                       <div className="flex items-center justify-between gap-2">
-                        <button type="button" onClick={() => inspectRun(run)} className="font-mono text-sm font-semibold text-foreground hover:underline">
+                        <button type="button" onClick={() => inspectRun(run)} className="font-mono text-sm font-semibold text-foreground rounded px-1 -mx-1 hover:bg-muted/60 transition-colors">
                           {run.day}
                         </button>
                         <Badge variant={runStatusVariant(run.marking)} className={run.marking === 'Running' ? 'animate-pulse' : ''}>
@@ -806,7 +806,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                   type="button"
                   onClick={() => updateLogFilter({ page: Math.max(0, logsPage - 1) })}
                   disabled={logsPage <= 0 || runsLoading}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 text-foreground"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 disabled:pointer-events-none text-foreground"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                   <span>Previous</span>
@@ -815,7 +815,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                   type="button"
                   onClick={() => updateLogFilter({ page: logsPage + 1 })}
                   disabled={(runsTotalPages !== undefined && logsPage + 1 >= runsTotalPages) || runsLoading}
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 text-foreground"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-card hover:bg-muted disabled:opacity-40 disabled:pointer-events-none text-foreground"
                 >
                   <span>Next</span>
                   <ChevronRight className="w-3.5 h-3.5" />
