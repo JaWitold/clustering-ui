@@ -5,7 +5,7 @@ import { addDays, errorMessage, segmentColor, yesterday } from '../utils/drift'
 import { money } from '../utils/featureFormat'
 import { LINE_DASHES, segmentTraces, stackedTraces, TREND_METRICS, type LineDash, type TrendMetric } from '../utils/membershipTrends'
 import { PlotlyChart } from './PlotlyChart'
-import { ErrorBox, INPUT, IsoDateInput, SegmentedControl } from './ui'
+import { ErrorBox, IsoDateInput, SegmentedControl, SelectField } from './ui'
 
 /** Daily stats are kept this many days (clustering.feature_retention_days). */
 const RETENTION_DAYS = 30
@@ -129,18 +129,13 @@ export const MembershipTrends: React.FC<MembershipTrendsProps> = ({ clusterId, s
           </div>
 
           <div className="flex items-center justify-between gap-2 sm:flex-wrap sm:justify-start sm:gap-3">
-            <select
+            <SelectField
               value={metric}
-              onChange={(e) => setMetric(e.target.value as TrendMetric)}
-              aria-label="Trend metric"
-              className={`${INPUT} sm:hidden flex-1 min-w-0`}
-            >
-              {TREND_METRICS.map((m) => (
-                <option key={m.key} value={m.key}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
+              onChange={(next) => setMetric(next as TrendMetric)}
+              ariaLabel="Trend metric"
+              className="sm:hidden flex-1 min-w-0"
+              options={TREND_METRICS.map((m) => ({ value: m.key, label: m.label }))}
+            />
             <div className="hidden sm:block">
               <SegmentedControl
                 value={metric}

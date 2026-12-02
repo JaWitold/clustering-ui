@@ -17,7 +17,7 @@ import { addDays, errorMessage, segmentColor, segmentName, yesterday } from '../
 import { KEY_TRAITS, TRAITS, formatStrategyPair, level, money, suggestName } from '../utils/featureFormat'
 import type { MovementSummary, SegmentFlow } from '../utils/segmentMovement'
 import { SegmentPricing } from './SegmentPricing'
-import { Badge, Button, CopyUuid, EmptyRow, ErrorBox, INPUT, OfferCell, SegmentChip, SegmentedControl, TableCard, UnderlineTabs } from './ui'
+import { Badge, Button, CopyUuid, EmptyRow, ErrorBox, INPUT, OfferCell, SegmentChip, SegmentedControl, SelectField, TableCard, UnderlineTabs } from './ui'
 
 const PER_PAGE = 20
 const MOVEMENT_DAYS = 14
@@ -355,21 +355,15 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
             </p>
             <label className="md:hidden flex items-center gap-2 text-xs text-muted-foreground shrink-0">
               <span>Sort</span>
-              <select
+              <SelectField
                 value={sort}
-                onChange={(e) => {
-                  setSort(e.target.value)
+                onChange={(next) => {
+                  setSort(next)
                   setPage(0)
                 }}
-                aria-label="Sort products"
-                className={INPUT}
-              >
-                {MEMBER_SORTS.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {s.label}
-                  </option>
-                ))}
-              </select>
+                ariaLabel="Sort products"
+                options={MEMBER_SORTS}
+              />
             </label>
           </div>
 

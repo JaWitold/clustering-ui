@@ -6,7 +6,7 @@ import { programsApi, type StrategyProgram } from '../api/strategyPrograms'
 import { href } from '../router'
 import { errorMessage } from '../utils/drift'
 import { formatStrategyPair } from '../utils/featureFormat'
-import { Badge, Button, ErrorBox, INPUT } from './ui'
+import { Badge, Button, ErrorBox, SelectField } from './ui'
 import { Checkbox } from './ui/checkbox'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
 import { Input } from './ui/input'
@@ -183,21 +183,20 @@ export const SegmentPricing: React.FC<SegmentPricingProps> = ({ segment, strateg
             )}
           </div>
           <div className="flex flex-col sm:flex-row gap-2">
-            <select
+            <SelectField
               id="segment-program-select"
               value={selectedProgramId}
-              onChange={(e) => setSelectedProgramId(e.target.value)}
-              className={`${INPUT} flex-1 py-2 text-xs`}
-            >
-              <option value="">None (fall back to cut/hike or global default)</option>
-              {programs.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                  {(nameCounts.get(p.name) ?? 0) > 1 ? ` (${p.slug})` : ''}
-                  {p.needsFix ? ' · needs fix' : ''}
-                </option>
-              ))}
-            </select>
+              onChange={setSelectedProgramId}
+              ariaLabel="Pricing program"
+              className="sm:flex-1"
+              options={[
+                { value: '', label: 'None (fall back to cut/hike or global default)' },
+                ...programs.map((p) => ({
+                  value: String(p.id),
+                  label: `${p.name}${(nameCounts.get(p.name) ?? 0) > 1 ? ` (${p.slug})` : ''}${p.needsFix ? ' · needs fix' : ''}`,
+                })),
+              ]}
+            />
             <div className="flex items-center justify-end gap-2">
               <Button type="button" onClick={() => setPickingProgram(false)} disabled={busy} variant="outline">
                 Cancel
@@ -248,17 +247,13 @@ const StrategyModal: React.FC<{
   const select = (key: 'cutStrategy' | 'hikeStrategy' | 'lastFreeChangeCutStrategy' | 'lastFreeChangeHikeStrategy', label: string, options: string[]) => (
     <label className="block">
       <span className="block text-foreground/90 mb-1">{label}</span>
-      <select
+      <SelectField
         value={form[key]}
-        onChange={(e) => setForm({ ...form, [key]: e.target.value })}
-        className="w-full bg-background border border-border rounded-lg p-2 text-foreground"
-      >
-        {options.map((name) => (
-          <option key={name} value={name}>
-            {name}
-          </option>
-        ))}
-      </select>
+        onChange={(next) => setForm({ ...form, [key]: next })}
+        ariaLabel={label}
+        className="w-full sm:w-full"
+        options={options.map((name) => ({ value: name, label: name }))}
+      />
     </label>
   )
 

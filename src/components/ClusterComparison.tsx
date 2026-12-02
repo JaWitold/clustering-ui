@@ -14,7 +14,7 @@ import {
 import { segmentColor } from '../utils/drift'
 import { PlotlyChart } from './PlotlyChart'
 import { useTheme } from './theme-provider'
-import { Badge, Button, ErrorBox, INPUT, SegmentedControl, SummaryStrip } from './ui'
+import { Badge, Button, ErrorBox, SegmentedControl, SelectField, SummaryStrip } from './ui'
 import { Checkbox } from './ui/checkbox'
 
 interface ClusterComparisonProps {
@@ -494,25 +494,24 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
 
             <label className="flex flex-wrap sm:inline-flex items-center gap-2 min-w-0 max-w-full sm:border-l sm:border-border sm:pl-3 text-muted-foreground">
               <span className="shrink-0">Compare with</span>
-              <select
-                value={baseId ?? ''}
-                onChange={(e) => {
+              <SelectField
+                value={baseId !== null ? String(baseId) : ''}
+                onChange={(val) => {
                   setIsSwapped(false)
-                  setOverride(e.target.value ? { forId: selected.id, baseId: parseInt(e.target.value, 10) } : null)
+                  setOverride(val ? { forId: selected.id, baseId: parseInt(val, 10) } : null)
                 }}
-                aria-label="Compare against grouping"
-                className={`${INPUT} font-mono min-w-0 max-w-full`}
-              >
-                <option value="">No comparison (list segments only)</option>
-                {clusters
-                  .filter((c) => c.id !== selected.id)
-                  .map((c) => (
-                    <option key={c.id} value={c.id}>
-                      #{c.id} · {markingLabel(c.marking)} · k={c.segmentCount}
-                      {auto?.cluster.id === c.id ? ' (default)' : ''}
-                    </option>
-                  ))}
-              </select>
+                ariaLabel="Compare against grouping"
+                className="font-mono min-w-0 max-w-full"
+                options={[
+                  { value: '', label: 'No comparison (list segments only)' },
+                  ...clusters
+                    .filter((c) => c.id !== selected.id)
+                    .map((c) => ({
+                      value: String(c.id),
+                      label: `#${c.id} · ${markingLabel(c.marking)} · k=${c.segmentCount}${auto?.cluster.id === c.id ? ' (default)' : ''}`,
+                    })),
+                ]}
+              />
             </label>
 
             {!isAuto && auto && (

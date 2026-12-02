@@ -10,7 +10,7 @@ import { addDays, errorMessage, segmentColor, segmentName, yesterday } from '../
 import { TRAITS, formatStrategyPair, money, standsOut } from '../utils/featureFormat'
 import type { MovementSummary } from '../utils/segmentMovement'
 import { MembershipTrends } from './MembershipTrends'
-import { Badge, Button, ErrorBox, INPUT, PageHeader, SegmentedControl } from './ui'
+import { Badge, Button, ErrorBox, PageHeader, SegmentedControl, SelectField } from './ui'
 
 const MOVEMENT_DAYS = 14
 const TEXT_SORTS = new Set(['segment', 'pricing'])
@@ -285,22 +285,19 @@ export const SegmentsView: React.FC = () => {
             <div className="px-3 py-2 border-b border-border bg-background/60 flex items-center justify-between gap-2 text-xs">
               <label className="flex items-center gap-2 text-muted-foreground min-w-0">
                 <span className="shrink-0">Sort</span>
-                <select
-                  aria-label="Sort segments"
+                <SelectField
+                  ariaLabel="Sort segments"
                   value={sort.key}
-                  onChange={(e) => {
-                    const key = e.target.value
-                    setSort({ key, dir: TEXT_SORTS.has(key) ? 'asc' : 'desc' })
-                  }}
-                  className={`${INPUT} py-1 text-xs`}
-                >
-                  <option value="offers">Offers</option>
-                  <option value="unitsSold">Units (14d)</option>
-                  <option value="profit">Profit (14d)</option>
-                  <option value="stability">Stability</option>
-                  <option value="segment">Segment</option>
-                  <option value="pricing">Pricing</option>
-                </select>
+                  onChange={(key) => setSort({ key, dir: TEXT_SORTS.has(key) ? 'asc' : 'desc' })}
+                  options={[
+                    { value: 'offers', label: 'Offers' },
+                    { value: 'unitsSold', label: 'Units (14d)' },
+                    { value: 'profit', label: 'Profit (14d)' },
+                    { value: 'stability', label: 'Stability' },
+                    { value: 'segment', label: 'Segment' },
+                    { value: 'pricing', label: 'Pricing' },
+                  ]}
+                />
               </label>
               <button
                 type="button"

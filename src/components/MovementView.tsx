@@ -6,7 +6,7 @@ import { programsApi, type StrategyProgram } from '../api/strategyPrograms'
 import { href, navigate, useRoute } from '../router'
 import { errorMessage, segmentName, signed, yesterday } from '../utils/drift'
 import { formatStrategyPair } from '../utils/featureFormat'
-import { Badge, Button, CopyUuid, EmptyRow, ErrorBox, INPUT, IsoDateInput, OfferCell, SegmentChip, SegmentSelect, SegmentedControl, SummaryStrip, TableCard, Toolbar } from './ui'
+import { Badge, Button, CopyUuid, EmptyRow, ErrorBox, IsoDateInput, OfferCell, SegmentChip, SegmentSelect, SegmentedControl, SelectField, SummaryStrip, TableCard, Toolbar } from './ui'
 
 const PER_PAGE = 20
 
@@ -258,18 +258,12 @@ export const MovementView: React.FC = () => {
               label="All segments"
               onChange={(value) => patchQuery({ segment: value || undefined, page: undefined })}
             />
-            <select
+            <SelectField
               value={sort}
-              onChange={(e) => patchQuery({ sort: e.target.value, page: undefined })}
-              aria-label="Sort movement"
-              className={`${INPUT} w-full sm:w-auto max-w-full min-w-0`}
-            >
-              {FORECAST_SORTS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              onChange={(next) => patchQuery({ sort: next, page: undefined })}
+              ariaLabel="Sort movement"
+              options={FORECAST_SORTS}
+            />
           </div>
         </div>
       </Toolbar>

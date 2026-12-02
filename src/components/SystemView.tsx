@@ -40,7 +40,7 @@ function renderMessageWithIntactDay(message: string, day: string) {
     </span>
   ))
 }
-import { Badge, Button, ErrorBox, INPUT, IsoDateInput, PageHeader, UnderlineTabs } from './ui'
+import { Badge, Button, ErrorBox, INPUT, IsoDateInput, PageHeader, SelectField, UnderlineTabs } from './ui'
 import { Checkbox } from './ui/checkbox'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
 import {
@@ -630,30 +630,30 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
         <section className="flex flex-col gap-4" aria-label="Pipeline runs">
           <div className="bg-card/70 border border-border rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex flex-wrap items-center gap-2.5">
-              <select
+              <SelectField
                 value={typeFilter}
-                onChange={(e) => updateLogFilter({ type: e.target.value || undefined })}
-                aria-label="Run type"
-                className={INPUT}
-              >
-                <option value="">All types</option>
-                <option value="Training">Model training</option>
-                <option value="DailyAssignment">Daily assignment</option>
-                <option value="WeeklyUpdate">Weekly centroid update</option>
-              </select>
+                onChange={(next) => updateLogFilter({ type: next || undefined })}
+                ariaLabel="Run type"
+                options={[
+                  { value: '', label: 'All types' },
+                  { value: 'Training', label: 'Model training' },
+                  { value: 'DailyAssignment', label: 'Daily assignment' },
+                  { value: 'WeeklyUpdate', label: 'Weekly centroid update' },
+                ]}
+              />
 
-              <select
+              <SelectField
                 value={markingFilter}
-                onChange={(e) => updateLogFilter({ status: e.target.value || undefined })}
-                aria-label="Run status"
-                className={INPUT}
-              >
-                <option value="">All statuses</option>
-                <option value="Completed">Completed</option>
-                <option value="Running">Running</option>
-                <option value="Pending">Pending</option>
-                <option value="Failed">Failed</option>
-              </select>
+                onChange={(next) => updateLogFilter({ status: next || undefined })}
+                ariaLabel="Run status"
+                options={[
+                  { value: '', label: 'All statuses' },
+                  { value: 'Completed', label: 'Completed' },
+                  { value: 'Running', label: 'Running' },
+                  { value: 'Pending', label: 'Pending' },
+                  { value: 'Failed', label: 'Failed' },
+                ]}
+              />
 
               <input
                 type="number"

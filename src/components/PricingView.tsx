@@ -5,9 +5,9 @@ import { api } from '../api/client'
 import { programsApi, type LanguageVersion, type StrategyProgram } from '../api/strategyPrograms'
 import { href, navigate, useRoute } from '../router'
 import { segmentColor, segmentName } from '../utils/drift'
-import { pricingInput, programErrorText, publishCallable } from '../utils/pricing'
+import { programErrorText, publishCallable } from '../utils/pricing'
 import { PricingBanner } from './pricingShared'
-import { Badge, Button, PageHeader, Toolbar } from './ui'
+import { Badge, Button, PageHeader, SelectField, Toolbar } from './ui'
 
 /** Pricing programs index: Stripe-style 4-column table, segment usage links, Needs fix filter, and version switch. */
 export const PricingView: React.FC = () => {
@@ -129,23 +129,18 @@ export const PricingView: React.FC = () => {
         {versions.length > 1 && (
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
             <span>Version</span>
-            <select
-              value={activeVersion ?? ''}
-              onChange={(e) => {
-                const next = Number(e.target.value)
+            <SelectField
+              value={activeVersion !== null && activeVersion !== undefined ? String(activeVersion) : ''}
+              onChange={(val) => {
+                const next = Number(val)
                 navigate(href(['pricing'], { version: next === currentVersion ? undefined : next }), true)
               }}
-              aria-label="Language version"
-              className={`${pricingInput} py-1.5 text-xs`}
-            >
-              {versions.map((candidate) => (
-                <option key={candidate.version} value={candidate.version}>
-                  v{candidate.version}
-                  {candidate.current ? ' · current' : ''}
-                  {candidate.needsFix ? ` · ${candidate.needsFix} to fix` : ''}
-                </option>
-              ))}
-            </select>
+              ariaLabel="Language version"
+              options={versions.map((candidate) => ({
+                value: String(candidate.version),
+                label: `v${candidate.version}${candidate.current ? ' · current' : ''}${candidate.needsFix ? ` · ${candidate.needsFix} to fix` : ''}`,
+              }))}
+            />
           </label>
         )}
       </Toolbar>

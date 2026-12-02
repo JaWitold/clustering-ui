@@ -13,7 +13,7 @@ import { computeVoronoiCells } from '../utils/voronoi'
 import { ClusterComparison } from './ClusterComparison'
 import { PlotlyChart } from './PlotlyChart'
 import { useTheme } from './theme-provider'
-import { Badge, Button, ErrorBox, INPUT, PageHeader, SegmentedControl, UnderlineTabs } from './ui'
+import { Badge, Button, ErrorBox, PageHeader, SegmentedControl, SelectField, UnderlineTabs } from './ui'
 import { Button as ShadcnButton } from './ui/button'
 import { Checkbox } from './ui/checkbox'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
@@ -832,23 +832,21 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <label className="flex items-center gap-1.5">
                       <span className="text-muted-foreground">X</span>
-                      <select value={xAxisFeature} onChange={(e) => setXAxisFeature(e.target.value)} className={INPUT}>
-                        {featureNames.map((fn) => (
-                          <option key={fn} value={fn}>
-                            {FEATURE_GROUPS[fn]?.label || featureLabel(fn)}
-                          </option>
-                        ))}
-                      </select>
+                      <SelectField
+                        value={xAxisFeature}
+                        onChange={setXAxisFeature}
+                        ariaLabel="X axis feature"
+                        options={featureNames.map((fn) => ({ value: fn, label: FEATURE_GROUPS[fn]?.label || featureLabel(fn) }))}
+                      />
                     </label>
                     <label className="flex items-center gap-1.5">
                       <span className="text-muted-foreground">Y</span>
-                      <select value={yAxisFeature} onChange={(e) => setYAxisFeature(e.target.value)} className={INPUT}>
-                        {featureNames.map((fn) => (
-                          <option key={fn} value={fn}>
-                            {FEATURE_GROUPS[fn]?.label || featureLabel(fn)}
-                          </option>
-                        ))}
-                      </select>
+                      <SelectField
+                        value={yAxisFeature}
+                        onChange={setYAxisFeature}
+                        ariaLabel="Y axis feature"
+                        options={featureNames.map((fn) => ({ value: fn, label: FEATURE_GROUPS[fn]?.label || featureLabel(fn) }))}
+                      />
                     </label>
                     <SegmentedControl<'scaled' | 'source'>
                       value={useSourceUnits ? 'source' : 'scaled'}

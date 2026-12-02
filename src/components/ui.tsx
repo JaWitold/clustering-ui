@@ -7,6 +7,7 @@ import { addDays, segmentColor, segmentName } from '../utils/drift'
 import { shortUuid } from '../utils/featureFormat'
 import { Badge as ShadcnBadge } from './ui/badge'
 import { Button as ShadcnButton } from './ui/button'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 import { Tabs, TabsList, TabsTrigger } from './ui/tabs'
 
 export const INPUT =
@@ -370,20 +371,63 @@ export const OfferCell: React.FC<{ productName: string | null; offerId: string }
   </td>
 )
 
+const EMPTY_SELECT_VALUE = '__all__'
+
+export interface SelectOption {
+  value: string
+  label: string
+}
+
+/** Compact themed dropdown backed by shadcn Select; maps empty-string option values safely for Radix. */
+export const SelectField: React.FC<{
+  id?: string
+  value: string
+  options: SelectOption[]
+  onChange: (value: string) => void
+  ariaLabel?: string
+  placeholder?: string
+  className?: string
+}> = ({ id, value, options, onChange, ariaLabel, placeholder, className }) => {
+  const mappedValue = value === '' ? EMPTY_SELECT_VALUE : value
+  return (
+    <Select value={mappedValue} onValueChange={(next) => onChange(next === EMPTY_SELECT_VALUE ? '' : next)}>
+      <SelectTrigger id={id} aria-label={ariaLabel} size="sm" className={cn('w-full sm:w-auto max-w-full min-w-0', className)}>
+        <SelectValue placeholder={placeholder} />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectGroup>
+          {options.map((opt) => {
+            const optVal = opt.value === '' ? EMPTY_SELECT_VALUE : opt.value
+            return (
+              <SelectItem key={optVal} value={optVal} className="text-xs">
+                {opt.label}
+              </SelectItem>
+            )
+          })}
+        </SelectGroup>
+      </SelectContent>
+    </Select>
+  )
+}
+
 export const SegmentSelect: React.FC<{ value: string; segments: AuctionSegment[]; label: string; onChange: (value: string) => void }> = ({
   value,
   segments,
   label,
   onChange,
 }) => (
-  <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} className={`${INPUT} w-full sm:w-auto max-w-full min-w-0`}>
-    <option value="">{label}</option>
-    {segments.map((segment) => (
-      <option key={segment.id} value={segment.id}>
-        {segment.name || `Segment #${segment.id}`}
-      </option>
-    ))}
-  </select>
+  <SelectField
+    value={value}
+    ariaLabel={label}
+    onChange={onChange}
+    options={[
+      { value: '', label },
+      ...segments.map((segment) => ({
+        value: String(segment.id),
+        label: segment.name || `Segment #${segment.id}`,
+      })),
+    ]}
+  />
 )
 
 export const Toolbar: React.FC<{
