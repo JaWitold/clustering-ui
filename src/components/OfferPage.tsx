@@ -1,16 +1,20 @@
-import React, { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight, RefreshCw } from 'lucide-react'
+import React, { useEffect, useMemo, useState } from 'react'
+import { ArrowLeft, ArrowRight, ChevronDown, RefreshCw } from 'lucide-react'
 import type { AssignmentChange, AuctionDynamics, AuctionSegment, Cluster, ClusterAssignment, ClusterMembership, FeatureVectorRow } from '../types/clustering'
+import { FEATURE_GROUPS } from '../types/clustering'
 import { ApiError, api } from '../api/client'
 import { programsApi, type Trace } from '../api/strategyPrograms'
 import { href } from '../router'
-import { addDays, errorMessage, segmentName, signed, yesterday } from '../utils/drift'
+import { addDays, errorMessage, segmentColor, segmentName, signed, yesterday } from '../utils/drift'
 import { money } from '../utils/featureFormat'
+import { compareCategoryFingerprints, extractOfferVectorArrays } from '../utils/fingerprint'
 import { extractScalerScales } from '../utils/vectorProjection'
 import { OfferOutlook, TRAIL_DAYS } from './OfferOutlook'
 import { Verdict } from './ProgramOutline'
+import { SegmentFingerprintRadar } from './SegmentFingerprintRadar'
 import { Badge, Button, CopyUuid, ErrorBox, SegmentChip } from './ui'
 import { Card } from './ui/card'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible'
 
 type Decision = { trace: Trace } | { none: string }
 
@@ -30,6 +34,7 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
   const [trail, setTrail] = useState<AuctionDynamics[] | null>(null)
   const [changes, setChanges] = useState<AssignmentChange[]>([])
   const [decision, setDecision] = useState<Decision | null>(null)
+  const [profileOpen, setProfileOpen] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
@@ -99,6 +104,33 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
     }
   }, [offerId])
 
+  const offerComparison = useMemo(() => {
+    if (!assignment || vectorData.offerId !== offerId || !vectorData.cluster || vectorData.vectors.length === 0) {
+      return null
+    }
+    const centroid = vectorData.cluster.centroids?.find((c) => c.segment.id === assignment.segment.id)
+    if (!centroid) return null
+    const vector = vectorData.vectors.find((v) => v.day === assignment.day) ?? vectorData.vectors[vectorData.vectors.length - 1]
+    const featureNames = vectorData.cluster.featureNames?.length ? vectorData.cluster.featureNames : Object.keys(FEATURE_GROUPS)
+    const scales = extractScalerScales(vectorData.cluster)
+    const { source: offerSource, scaled: offerScaled } = extractOfferVectorArrays(featureNames, vector.features, scales)
+    const axes = compareCategoryFingerprints({
+      featureNames,
+      currentScaled: offerScaled,
+      currentSource: offerSource,
+      baselineScaled: centroid.scaled,
+      baselineSource: centroid.source,
+    })
+    const biggest = [...axes].sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))[0] ?? null
+    return {
+      featureNames,
+      offerScaled,
+      offerSource,
+      centroid,
+      biggest,
+    }
+  }, [assignment, offerId, vectorData])
+
   if (error) return <ErrorBox message={error} />
   if (assignment === undefined) {
     return (
@@ -139,7 +171,7 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
         </div>
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div className={`grid grid-cols-1 lg:grid-cols-12 gap-4 ${profileOpen ? 'lg:items-start' : ''}`}>
         {/* Primary focal element: current price decision & single primary CTA */}
         <Card role="region" className="lg:col-span-7 border border-border ring-0 p-5 flex flex-col justify-between gap-4 shadow-sm" aria-label="Price decision">
           <div>
@@ -254,10 +286,71 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
             </dl>
           </div>
 
-          <p className="text-[11px] text-muted-foreground pt-2 border-t border-border/70">
-            As of {assignment.day}
-            {assignment.distance !== null && <> · distance to centre {assignment.distance.toFixed(3)}</>}
-          </p>
+          <div className="space-y-2.5 pt-2 border-t border-border/70">
+            <Collapsible open={profileOpen} onOpenChange={setProfileOpen}>
+              <CollapsibleTrigger asChild>
+                <button
+                  type="button"
+                  className="w-full flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors py-0.5"
+                >
+                  <span>Offer vs. segment fingerprint</span>
+                  <ChevronDown className={`size-3.5 transition-transform ${profileOpen ? 'rotate-180' : ''}`} />
+                </button>
+              </CollapsibleTrigger>
+              <CollapsibleContent className="pt-3">
+                {offerComparison ? (
+                  <div className="space-y-2">
+                    <SegmentFingerprintRadar
+                      current={{
+                        label: 'This offer',
+                        featureNames: offerComparison.featureNames,
+                        scaled: offerComparison.offerScaled,
+                        source: offerComparison.offerSource,
+                      }}
+                      baseline={{
+                        label: 'Segment centroid',
+                        featureNames: offerComparison.featureNames,
+                        scaled: offerComparison.centroid.scaled,
+                        source: offerComparison.centroid.source,
+                      }}
+                      accentColor={segmentColor(assignment.segment.id, segments)}
+                      compactLabels
+                      ariaLabel="Offer profile compared to assigned segment centroid"
+                    />
+                    {offerComparison.biggest && (
+                      <p className="text-[11px] text-center text-muted-foreground">
+                        {Math.abs(offerComparison.biggest.delta) >= 8 ? (
+                          <>
+                            Biggest gap: <span className="text-foreground font-medium">{offerComparison.biggest.label}</span> (
+                            <span
+                              className={`font-mono font-medium ${
+                                offerComparison.biggest.direction === 'up'
+                                  ? 'text-amber-700 dark:text-amber-300'
+                                  : 'text-sky-700 dark:text-sky-300'
+                              }`}
+                            >
+                              {offerComparison.biggest.direction === 'up' ? '↑ +' : '↓ '}
+                              {offerComparison.biggest.delta}
+                            </span>{' '}
+                            vs seg)
+                          </>
+                        ) : (
+                          'Profile closely matches assigned segment centroid.'
+                        )}
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground py-2">Offer feature vector unavailable for this snapshot.</p>
+                )}
+              </CollapsibleContent>
+            </Collapsible>
+
+            <p className="text-[11px] text-muted-foreground">
+              As of {assignment.day}
+              {assignment.distance !== null && <> · distance to centre {assignment.distance.toFixed(3)}</>}
+            </p>
+          </div>
         </Card>
       </div>
 

@@ -7,15 +7,13 @@ import { href } from '../router'
 import {
   classifyCentroidChange,
   computeSegmentMoves,
-  decodeFeatureDelta,
-  featureDisplayName,
   type ComparisonSpace,
 } from '../utils/clusterComparison'
 import { segmentColor } from '../utils/drift'
 import { PlotlyChart } from './PlotlyChart'
+import { SegmentFingerprintRadar } from './SegmentFingerprintRadar'
 import { useTheme } from './theme-provider'
 import { Badge, Button, ErrorBox, SegmentedControl, SelectField, SummaryStrip } from './ui'
-import { Checkbox } from './ui/checkbox'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
@@ -100,7 +98,7 @@ const subscribeCompact = (cb: () => void) => {
 }
 const getCompactSnapshot = () => window.matchMedia('(max-width: 639px)').matches
 
-/** Unified counterpart selector, calm comparison summary, merged segment table, and feature-delta heatmap. */
+/** Unified counterpart selector, calm comparison summary, merged segment table, and fingerprint / key-shifts view. */
 export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, selected, onInspectCentroid, centroidDrifts }) => {
   const isCompact = useSyncExternalStore(subscribeCompact, getCompactSnapshot, () => false)
   const { resolvedTheme } = useTheme()
@@ -121,8 +119,7 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
     })
   }
   const [space, setSpace] = useState<ComparisonSpace>('source')
-  const [chartView, setChartView] = useState<'shifts' | 'heatmap'>('shifts')
-  const [hideUnchanged, setHideUnchanged] = useState(true)
+  const [chartView, setChartView] = useState<'shifts' | 'fingerprint'>('shifts')
   const [selectedShiftSegId, setSelectedShiftSegId] = useState<number | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -199,37 +196,42 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
     const added = unmatchedTo.filter((b) => !usedB.has(b.id))
     shared.sort((x, y) => (x.how === y.how ? y.shift - x.shift : x.how === 'inherited' ? -1 : 1))
 
-    const scaledZ = shared.map(({ a, b }) => featureNames.map((_, i) => (b.scaled[i] ?? 0) - (a.scaled[i] ?? 0)))
-    const hoverCells = shared.map(({ a, b, how }) =>
-      featureNames.map((fn, i) => {
-        const fromScaled = a.scaled[i] ?? 0
-        const toScaled = b.scaled[i] ?? 0
-        const fromSource = a.source[i] ?? 0
-        const toSource = b.source[i] ?? 0
-        const decoded = decodeFeatureDelta(fn, fromSource, toSource, fromScaled, toScaled)
-        const sDelta = toScaled - fromScaled
-        const matchNote = how === 'nearest' ? ` (vs ${segmentLabel(a)})` : ''
-        if (space === 'scaled') {
-          return [
-            fromScaled.toFixed(3),
-            toScaled.toFixed(3),
-            `${sDelta >= 0 ? '+' : ''}${sDelta.toFixed(3)} σ`,
-            `${segmentLabel(b)}${matchNote}`,
-          ]
-        }
-        return [decoded.fromText, decoded.toText, decoded.deltaText, `${segmentLabel(b)}${matchNote}`]
-      }),
-    )
-    const maxAbs = scaledZ.reduce((m, row) => Math.max(m, ...row.map(Math.abs)), 0) || 1
     const shifted = shared.filter((p) => computeSegmentMoves(featureNames, p.a, p.b, 0.15).length > 0)
 
-    return { featureNames, shared, dropped, added, scaledZ, hoverCells, maxAbs, shifted }
-  }, [fromCluster, toCluster, space])
+    return { featureNames, shared, dropped, added, shifted }
+  }, [fromCluster, toCluster])
 
   const activeShiftedPair = useMemo(() => {
     if (!diff?.shifted.length) return null
     return diff.shifted.find((p) => p.segmentId === selectedShiftSegId) ?? diff.shifted[0]
   }, [diff, selectedShiftSegId])
+
+  const fingerprintTargets = useMemo(() => {
+    if (!diff) return []
+    return [
+      ...diff.shared.map((p) => ({
+        segmentId: p.segmentId,
+        current: p.b,
+        baseline: p.a as Centroid | null,
+        how: p.how as 'inherited' | 'nearest' | 'added',
+      })),
+      ...diff.added.map((b) => ({
+        segmentId: b.segment.id,
+        current: b,
+        baseline: null as Centroid | null,
+        how: 'added' as const,
+      })),
+    ]
+  }, [diff])
+
+  const activeFingerprintTarget = useMemo(() => {
+    if (!fingerprintTargets.length) return null
+    return (
+      fingerprintTargets.find((t) => t.segmentId === selectedShiftSegId) ??
+      fingerprintTargets.find((t) => t.segmentId === activeShiftedPair?.segmentId) ??
+      fingerprintTargets[0]
+    )
+  }, [fingerprintTargets, selectedShiftSegId, activeShiftedPair])
 
   const activeMoves = useMemo(() => {
     if (!diff || !activeShiftedPair) return []
@@ -307,134 +309,6 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
       },
     }
   }, [fromCluster, toCluster, activeShiftedPair, activeMoves, space, isCompact, isDark])
-
-  const heatmapChart = useMemo(() => {
-    if (!diff || !fromCluster || !toCluster || diff.shared.length === 0) return { data: [], layout: {}, shownRows: 0, shownCols: 0 }
-
-    const rowIndices = diff.shared
-      .map((_, r) => r)
-      .filter((r) => !hideUnchanged || diff.scaledZ[r].some((v) => Math.abs(v) >= 0.05))
-    const colIndices = diff.featureNames
-      .map((_, c) => c)
-      .filter((c) => !hideUnchanged || rowIndices.some((r) => Math.abs(diff.scaledZ[r][c]) >= 0.05))
-
-    if (rowIndices.length === 0 || colIndices.length === 0) {
-      return { data: [], layout: {}, shownRows: 0, shownCols: 0 }
-    }
-
-    const featureLabels = colIndices.map((c) => featureDisplayName(diff.featureNames[c]))
-    const segNamesConcise = rowIndices.map((r) => shortName(segmentLabel(diff.shared[r].b), isCompact ? 14 : 24))
-
-    const heatmapColorscale: [number, string][] = isDark
-      ? [
-          [0, '#0284c7'],
-          [0.35, '#0c4a6e'],
-          [0.47, '#1e293b'],
-          [0.5, '#0f172a'],
-          [0.53, '#292524'],
-          [0.65, '#92400e'],
-          [1, '#f59e0b'],
-        ]
-      : [
-          [0, '#0284c7'],
-          [0.35, '#7dd3fc'],
-          [0.47, '#e2e8f0'],
-          [0.5, '#f8fafc'],
-          [0.53, '#fef3c7'],
-          [0.65, '#fbbf24'],
-          [1, '#d97706'],
-        ]
-    const cbFontColor = isDark ? '#94a3b8' : '#475569'
-
-    if (isCompact) {
-      const xKeys = rowIndices.map((r) => `#${diff.shared[r].segmentId}`)
-      const zT = colIndices.map((c) => rowIndices.map((r) => diff.scaledZ[r][c]))
-      const customT = colIndices.map((c) => rowIndices.map((r) => diff.hoverCells[r][c]))
-      return {
-        shownRows: rowIndices.length,
-        shownCols: colIndices.length,
-        data: [
-          {
-            type: 'heatmap',
-            x: xKeys,
-            y: featureLabels,
-            z: zT,
-            customdata: customT,
-            zmin: -diff.maxAbs,
-            zmax: diff.maxAbs,
-            zmid: 0,
-            colorscale: heatmapColorscale,
-            colorbar: {
-              orientation: 'h',
-              y: -0.24,
-              x: 0.5,
-              xanchor: 'center',
-              len: 0.9,
-              thickness: 10,
-              title: { text: 'Δ (IQR)', font: { color: cbFontColor, size: 10 } },
-              tickfont: { color: cbFontColor, size: 9 },
-            },
-            xgap: 2,
-            ygap: 2,
-            hovertemplate:
-              `<b>%{customdata[3]}</b> · %{y}<br>` +
-              `#${fromCluster.id}: %{customdata[0]} → #${toCluster.id}: %{customdata[1]}<br>` +
-              `Δ: <b>%{customdata[2]}</b><extra></extra>`,
-          },
-        ],
-        layout: {
-          xaxis: {
-            type: 'category',
-            tickmode: 'array',
-            tickvals: xKeys,
-            ticktext: segNamesConcise,
-            tickangle: -28,
-            tickfont: { size: 9 },
-            automargin: true,
-          },
-          yaxis: { automargin: true, tickfont: { size: 10 } },
-          margin: { l: 16, r: 10, t: 10, b: 104 },
-        },
-      }
-    }
-
-    const zFiltered = rowIndices.map((r) => colIndices.map((c) => diff.scaledZ[r][c]))
-    const customFiltered = rowIndices.map((r) => colIndices.map((c) => diff.hoverCells[r][c]))
-    return {
-      shownRows: rowIndices.length,
-      shownCols: colIndices.length,
-      data: [
-        {
-          type: 'heatmap',
-          x: featureLabels,
-          y: segNamesConcise,
-          z: zFiltered,
-          customdata: customFiltered,
-          zmin: -diff.maxAbs,
-          zmax: diff.maxAbs,
-          zmid: 0,
-          colorscale: heatmapColorscale,
-          colorbar: {
-            title: { text: 'Δ (IQR)', font: { color: cbFontColor, size: 11 } },
-            tickfont: { color: cbFontColor, size: 10 },
-            thickness: 12,
-            len: 0.8,
-          },
-          xgap: 2,
-          ygap: 2,
-          hovertemplate:
-            `<b>%{customdata[3]}</b> · %{x}<br>` +
-            `#${fromCluster.id}: %{customdata[0]} → #${toCluster.id}: %{customdata[1]}<br>` +
-            `Δ: <b>%{customdata[2]}</b><extra></extra>`,
-        },
-      ],
-      layout: {
-        xaxis: { tickangle: -35, tickfont: { size: 10 }, automargin: true },
-        yaxis: { autorange: 'reversed', automargin: true, tickfont: { size: 11 } },
-        margin: { l: 180, r: 20, t: 16, b: 96 },
-      },
-    }
-  }, [diff, fromCluster, toCluster, hideUnchanged, isCompact, isDark])
 
   const selectedSideCentroid = (a: Centroid, b: Centroid): Centroid => (toCluster?.id === selected.id ? b : a)
   const inertiaDeltaPct =
@@ -886,7 +760,7 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
             </div>
           </div>
 
-          {diff.shared.length > 0 && (
+          {(diff.shared.length > 0 || diff.added.length > 0) && (
             <section className="rounded-xl border border-border bg-card/60 overflow-hidden" aria-label="Feature shifts comparison">
               <div className="px-4 py-3 border-b border-border/60 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-col gap-0.5">
@@ -898,15 +772,15 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                       ? space === 'source'
                         ? 'Features with notable movement, ranked by impact'
                         : 'Features with notable movement (|Δ| ≥ 0.15 IQR), ranked by impact'
-                      : 'Amber = higher in new grouping · Sky = lower'}
+                      : 'Structural profile across 5 market dimensions · Amber ↑ · Sky ↓'}
                   </p>
                 </div>
-                <SegmentedControl<'shifts' | 'heatmap'>
+                <SegmentedControl<'shifts' | 'fingerprint'>
                   value={chartView}
                   ariaLabel="Comparison chart mode"
                   options={[
                     { value: 'shifts', label: 'Key shifts' },
-                    { value: 'heatmap', label: 'Full heatmap' },
+                    { value: 'fingerprint', label: 'Fingerprint' },
                   ]}
                   onChange={setChartView}
                 />
@@ -963,40 +837,67 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                         ? `No material feature shifts between #${fromCluster.id} and #${toCluster.id}.`
                         : `No material feature shifts (|Δ| ≥ 0.15 IQR) between #${fromCluster.id} and #${toCluster.id}.`}
                     </p>
-                    <Button variant="outline" onClick={() => setChartView('heatmap')}>
-                      Open full heatmap
+                    <Button variant="outline" onClick={() => setChartView('fingerprint')}>
+                      View fingerprint
                     </Button>
                   </div>
                 )
               ) : (
-                <div className="p-3 bg-background/40 space-y-2">
-                  <div className="px-1 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <label className="inline-flex items-center gap-2 cursor-pointer select-none">
-                      <Checkbox
-                        checked={hideUnchanged}
-                        onCheckedChange={(checked) => setHideUnchanged(checked === true)}
-                      />
-                      <span>Hide unchanged rows &amp; features</span>
-                    </label>
-                    <span className="text-[11px]">
-                      Showing {heatmapChart.shownRows} of {diff.shared.length} segments · {heatmapChart.shownCols} of {diff.featureNames.length} features
-                    </span>
-                  </div>
-                  {heatmapChart.shownRows > 0 && heatmapChart.shownCols > 0 ? (
-                    <PlotlyChart
-                      data={heatmapChart.data}
-                      layout={heatmapChart.layout}
-                      className={isCompact ? 'w-full h-[460px]' : 'w-full h-[320px]'}
-                    />
-                  ) : (
-                    <div className="py-10 text-center flex flex-col items-center gap-2.5 text-xs text-muted-foreground">
-                      <p>All segments and features changed by less than 0.05 IQR.</p>
-                      <Button variant="outline" onClick={() => setHideUnchanged(false)}>
-                        Show all features
-                      </Button>
+                activeFingerprintTarget && (
+                  <div className="p-3 sm:p-4 bg-background/40 space-y-3">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                      <span className="text-muted-foreground mr-1">Viewing:</span>
+                      {fingerprintTargets.map((target) => {
+                        const isActive = target.segmentId === activeFingerprintTarget.segmentId
+                        const color = segmentColor(target.current.segment.id, selectedSegments)
+                        const oldHint =
+                          target.how === 'nearest' && target.baseline
+                            ? ` (vs ${shortName(segmentLabel(target.baseline), 22)})`
+                            : target.how === 'added'
+                              ? ` (New in #${toCluster.id})`
+                              : ''
+                        return (
+                          <button
+                            key={target.segmentId}
+                            type="button"
+                            onClick={() => setSelectedShiftSegId(target.segmentId)}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] transition-colors ${
+                              isActive
+                                ? 'border-primary/60 bg-primary/15 text-foreground font-medium'
+                                : 'border-border/80 bg-card/70 text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                            }`}
+                          >
+                            <span className="size-2 rounded-full shrink-0" style={{ backgroundColor: color }} aria-hidden="true" />
+                            <span className="truncate max-w-[16rem] sm:max-w-[24rem]">{segmentLabel(target.current)}</span>
+                            {oldHint && <span className="text-muted-foreground hidden sm:inline">{oldHint}</span>}
+                          </button>
+                        )
+                      })}
                     </div>
-                  )}
-                </div>
+
+                    <SegmentFingerprintRadar
+                      current={{
+                        label: `#${toCluster.id} (${markingLabel(toCluster.marking)})`,
+                        featureNames: diff.featureNames,
+                        scaled: activeFingerprintTarget.current.scaled,
+                        source: activeFingerprintTarget.current.source,
+                      }}
+                      baseline={
+                        activeFingerprintTarget.baseline
+                          ? {
+                              label: `#${fromCluster.id} (${markingLabel(fromCluster.marking)})`,
+                              featureNames: diff.featureNames,
+                              scaled: activeFingerprintTarget.baseline.scaled,
+                              source: activeFingerprintTarget.baseline.source,
+                            }
+                          : null
+                      }
+                      emptyBaselineNote={`No baseline in #${fromCluster.id} — showing #${toCluster.id} segment profile`}
+                      accentColor={segmentColor(activeFingerprintTarget.current.segment.id, selectedSegments)}
+                      showSummary
+                    />
+                  </div>
+                )
               )}
             </section>
           )}

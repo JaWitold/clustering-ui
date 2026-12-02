@@ -16,8 +16,10 @@ import { href, navigate, useRoute } from '../router'
 import { addDays, errorMessage, segmentColor, segmentName, yesterday } from '../utils/drift'
 import { KEY_TRAITS, TRAITS, formatStrategyPair, level, money, suggestName } from '../utils/featureFormat'
 import type { MovementSummary, SegmentFlow } from '../utils/segmentMovement'
+import { SegmentFingerprintRadar } from './SegmentFingerprintRadar'
 import { SegmentPricing } from './SegmentPricing'
 import { Badge, Button, CopyUuid, EmptyRow, ErrorBox, OfferCell, SegmentChip, SegmentedControl, SelectField, TableCard, UnderlineTabs } from './ui'
+import { Card } from './ui/card'
 import { Input } from './ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table'
 
@@ -768,7 +770,27 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
           | Record<string, { center: number; scale: number }>
           | undefined
         return (
-        <section className="rounded-xl border border-border bg-card/60 overflow-hidden" aria-label="Market traits">
+        <div className="grid grid-cols-1 lg:grid-cols-[340px_minmax(0,1fr)] gap-4 items-start">
+          <Card role="region" aria-label="Segment fingerprint" className="border border-border ring-0 bg-card/60 p-4 gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-foreground">Segment fingerprint</h2>
+              <p className="text-xs text-muted-foreground">Profile vs typical market offer.</p>
+            </div>
+            <SegmentFingerprintRadar
+              current={{
+                label: 'This segment',
+                featureNames,
+                scaled: centroid.scaled,
+                source: centroid.source,
+              }}
+              useMedianBaseline
+              accentColor={segmentColor(segmentId, segments)}
+              compactLabels
+              ariaLabel="Segment 5-axis profile compared to market median"
+            />
+          </Card>
+
+          <section className="rounded-xl border border-border bg-card/60 overflow-hidden min-w-0" aria-label="Market traits">
           <div className="px-4 py-3 border-b border-border flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-semibold text-foreground">Market traits</h2>
@@ -816,6 +838,7 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
             </TableBody>
           </Table>
         </section>
+        </div>
         )
       })()}
     </div>
