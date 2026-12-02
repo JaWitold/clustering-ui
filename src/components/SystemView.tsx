@@ -42,6 +42,7 @@ function renderMessageWithIntactDay(message: string, day: string) {
 }
 import { Badge, Button, ErrorBox, INPUT, IsoDateInput, PageHeader, UnderlineTabs } from './ui'
 import { Checkbox } from './ui/checkbox'
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
 import {
   CodeBlock,
   CodeBlockActions,
@@ -835,33 +836,32 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
 
       {/* Run Detail Modal */}
       {selectedRun && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm" onClick={() => setSelectedRun(null)}>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Run #${selectedRun.id} details`}
-            onClick={(e) => e.stopPropagation()}
-            className="bg-card border border-border rounded-xl w-full max-w-2xl max-h-[85vh] shadow-2xl flex flex-col overflow-hidden"
+        <Dialog open onOpenChange={(open) => { if (!open) setSelectedRun(null) }}>
+          <DialogContent
+            showCloseButton={false}
+            className="flex flex-col gap-0 p-0 bg-card border border-border ring-0 sm:max-w-2xl max-h-[85vh] shadow-2xl overflow-hidden"
           >
-            <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-background/60">
-              <div className="flex flex-wrap items-center gap-2">
+            <DialogHeader className="flex-row items-center justify-between gap-2 px-6 py-4 border-b border-border bg-background/60 shrink-0">
+              <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <FileText className="size-4 text-muted-foreground shrink-0" />
-                <h3 className="text-base font-bold text-foreground">
+                <DialogTitle className="text-base font-bold text-foreground">
                   Run #{selectedRun.id} · {formatJobType(selectedRun.type)}
-                </h3>
+                </DialogTitle>
+                <DialogDescription className="sr-only">Execution summary and retry status for run #{selectedRun.id}.</DialogDescription>
                 <Badge variant="neutral" className="font-mono">
                   {selectedRun.day}
                 </Badge>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedRun(null)}
-                aria-label="Close"
-                className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted"
-              >
-                <X className="size-5" />
-              </button>
-            </div>
+              <DialogClose asChild>
+                <button
+                  type="button"
+                  aria-label="Close"
+                  className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted shrink-0"
+                >
+                  <X className="size-5" />
+                </button>
+              </DialogClose>
+            </DialogHeader>
 
             <div className="p-6 overflow-y-auto flex flex-col gap-4 text-xs">
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 p-3 rounded-xl bg-background/50 border border-border">
@@ -963,8 +963,8 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                 </Button>
               </div>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
       )}
     </div>
   )
@@ -1312,20 +1312,20 @@ const StageRunnerModal: React.FC<{ onClose: () => void; onTriggered: () => void 
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm" onClick={onClose}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label="Run pipeline job"
-        onClick={(e) => e.stopPropagation()}
-        className="bg-card border border-border rounded-xl w-full max-w-xl max-h-[90vh] shadow-2xl flex flex-col overflow-hidden"
+    <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
+      <DialogContent
+        showCloseButton={false}
+        className="flex flex-col gap-0 p-0 bg-card border border-border ring-0 sm:max-w-xl max-h-[85vh] shadow-2xl overflow-hidden"
       >
-        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-border bg-background/60 shrink-0">
-          <h3 className="text-base font-bold text-foreground">Run pipeline job</h3>
-          <button type="button" onClick={onClose} aria-label="Close" className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted">
-            <X className="size-5" />
-          </button>
-        </div>
+        <DialogHeader className="flex-row items-center justify-between gap-2 px-5 sm:px-6 py-4 border-b border-border bg-background/60 shrink-0">
+          <DialogTitle className="text-base font-bold text-foreground">Run pipeline job</DialogTitle>
+          <DialogDescription className="sr-only">Choose target day and pipeline stage to queue.</DialogDescription>
+          <DialogClose asChild>
+            <button type="button" aria-label="Close" className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted">
+              <X className="size-5" />
+            </button>
+          </DialogClose>
+        </DialogHeader>
 
         <form onSubmit={submit} className="p-5 sm:p-6 overflow-y-auto flex flex-col gap-4 text-xs">
           <label className="flex flex-col gap-1.5">
@@ -1454,7 +1454,7 @@ const StageRunnerModal: React.FC<{ onClose: () => void; onTriggered: () => void 
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   )
 }

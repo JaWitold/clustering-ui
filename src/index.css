@@ -1,6 +1,13 @@
 @import "tailwindcss";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant data-open (&:where([data-state="open"], [data-open]));
+@custom-variant data-closed (&:where([data-state="closed"], [data-closed]));
+@custom-variant data-active (&:where([data-state="active"], [data-active]));
+@custom-variant data-checked (&:where([data-state="checked"], [data-checked]));
+@custom-variant data-selected (&:where([data-selected="true"], [data-selected]));
+@custom-variant data-horizontal (&:where([data-orientation="horizontal"], [data-horizontal]));
+@custom-variant data-vertical (&:where([data-orientation="vertical"], [data-vertical]));
 
 :root {
   color-scheme: light;

@@ -15,6 +15,7 @@ import { PlotlyChart } from './PlotlyChart'
 import { useTheme } from './theme-provider'
 import { Badge, Button, ErrorBox, INPUT, PageHeader, SegmentedControl, UnderlineTabs } from './ui'
 import { Checkbox } from './ui/checkbox'
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
 
 type ReviewTab = 'compare' | 'map'
 type VizMode = 'pca' | 'tsne' | 'scatter'
@@ -1046,31 +1047,30 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
           .map((fn, idx) => ({ fn, idx, absScaled: Math.abs(inspectedCentroid.scaled[idx] ?? 0) }))
           .sort((a, b) => (inspectorSort === 'impact' ? b.absScaled - a.absScaled : a.idx - b.idx))
         return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm" onClick={() => setInspectedCentroid(null)}>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={`Centroid #${inspectedCentroid.id} feature breakdown`}
-            onClick={(e) => e.stopPropagation()}
-            className="bg-card border border-border rounded-xl w-full max-w-4xl max-h-[90vh] shadow-2xl flex flex-col overflow-hidden"
+        <Dialog open onOpenChange={(open) => { if (!open) setInspectedCentroid(null) }}>
+          <DialogContent
+            showCloseButton={false}
+            className="flex flex-col gap-0 p-0 bg-card border border-border ring-0 sm:max-w-4xl max-h-[85vh] shadow-2xl overflow-hidden"
           >
-            <div className="flex items-start justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-border bg-background/60">
+            <DialogHeader className="flex-row items-start justify-between gap-3 px-4 sm:px-6 py-3.5 sm:py-4 border-b border-border bg-background/60 shrink-0">
               <div className="flex flex-wrap items-center gap-2 min-w-0">
                 <SlidersHorizontal className="size-4 text-muted-foreground shrink-0" />
-                <h3 className="text-sm sm:text-base font-bold text-foreground break-words leading-snug">
+                <DialogTitle className="text-sm sm:text-base font-bold text-foreground break-words leading-snug">
                   {inspectedCentroid.segment?.name || `Segment #${inspectedCentroid.segment?.id}`}
-                </h3>
+                </DialogTitle>
+                <DialogDescription className="sr-only">Feature breakdown for centroid #{inspectedCentroid.id}.</DialogDescription>
                 <Badge variant="neutral" className="shrink-0">Centroid #{inspectedCentroid.id}</Badge>
               </div>
-              <button
-                type="button"
-                onClick={() => setInspectedCentroid(null)}
-                aria-label="Close"
-                className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted shrink-0"
-              >
-                <X className="size-5" />
-              </button>
-            </div>
+              <DialogClose asChild>
+                <button
+                  type="button"
+                  aria-label="Close"
+                  className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted shrink-0"
+                >
+                  <X className="size-5" />
+                </button>
+              </DialogClose>
+            </DialogHeader>
 
             <div className="p-4 sm:p-6 overflow-y-auto flex flex-col gap-3 sm:gap-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-4">
@@ -1197,13 +1197,13 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
               </div>
             </div>
 
-            <div className="flex justify-end px-4 sm:px-6 py-3 border-t border-border bg-background/60">
+            <div className="flex justify-end px-4 sm:px-6 py-3 border-t border-border bg-background/60 shrink-0">
               <Button variant="outline" onClick={() => setInspectedCentroid(null)}>
                 Close
               </Button>
             </div>
-          </div>
-        </div>
+          </DialogContent>
+        </Dialog>
         )
       })()}
     </div>

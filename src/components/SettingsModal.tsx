@@ -2,6 +2,10 @@ import React, { useState } from 'react'
 import { AlertCircle, CheckCircle2, Eye, EyeOff, Globe, Key, RefreshCw, X } from 'lucide-react'
 import { getStoredConfig, saveStoredConfig, apiFetch } from '../api/client'
 import { Badge } from './ui'
+import { Button } from './ui/button'
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog'
+import { Input } from './ui/input'
+import { Textarea } from './ui/textarea'
 
 interface SettingsModalProps {
   isOpen: boolean
@@ -64,40 +68,40 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, isConnecte
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
-      <div role="dialog" aria-modal="true" aria-label="API Connection Settings" className="bg-card border border-border rounded-xl w-full max-w-lg shadow-2xl overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-background/50">
-          <div className="flex items-center gap-2.5 flex-wrap">
-            <Globe className="w-4 h-4 text-muted-foreground" />
-            <h2 className="text-base font-semibold text-foreground">API Connection Settings</h2>
+    <Dialog open={isOpen} onOpenChange={(open) => { if (!open) onClose() }}>
+      <DialogContent
+        showCloseButton={false}
+        className="flex flex-col gap-0 p-0 bg-card border border-border ring-0 sm:max-w-lg max-h-[85vh] overflow-hidden shadow-2xl"
+      >
+        <DialogHeader className="flex-row items-center justify-between gap-2 px-6 py-4 border-b border-border bg-background/50 shrink-0">
+          <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+            <Globe className="w-4 h-4 text-muted-foreground shrink-0" />
+            <DialogTitle className="text-base font-semibold text-foreground">API Connection Settings</DialogTitle>
+            <DialogDescription className="sr-only">Configure API base URL and JWT bearer token for clustering endpoints.</DialogDescription>
             {isConnected === true && <Badge variant="neutral">Connected</Badge>}
             {isConnected === false && <Badge variant="destructive">Offline</Badge>}
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close"
-            className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+          <DialogClose asChild>
+            <Button type="button" variant="ghost" size="icon-sm" aria-label="Close">
+              <X className="w-4 h-4" />
+            </Button>
+          </DialogClose>
+        </DialogHeader>
 
         {/* Form Body */}
-        <div className="p-5 sm:p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+        <div className="p-5 sm:p-6 flex flex-col gap-5 overflow-y-auto">
           {/* Base URL */}
           <div>
             <label htmlFor="settings-base-url" className="block text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">
               API Base URL
             </label>
-            <input
+            <Input
               id="settings-base-url"
               type="text"
               value={config.baseUrl}
               onChange={(e) => setConfig({ ...config, baseUrl: e.target.value })}
               placeholder="http://localhost:2080/v2.0"
-              className="w-full bg-background border border-border rounded-lg px-3.5 py-2 text-xs text-foreground focus:outline-none focus:border-primary font-mono"
+              className="h-9 px-3.5 font-mono text-xs"
             />
           </div>
 
@@ -118,22 +122,22 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, isConnecte
               </button>
             </div>
             {showToken ? (
-              <textarea
+              <Textarea
                 id="settings-token"
                 rows={4}
                 value={config.token}
                 onChange={(e) => setConfig({ ...config, token: e.target.value })}
                 placeholder="eyJhbGciOiJFZERTQ..."
-                className="w-full bg-background border border-border rounded-lg p-3 text-xs text-foreground focus:outline-none focus:border-primary font-mono resize-none"
+                className="p-3 text-xs font-mono resize-none"
               />
             ) : (
-              <input
+              <Input
                 id="settings-token"
                 type="password"
                 value={config.token}
                 onChange={(e) => setConfig({ ...config, token: e.target.value })}
                 placeholder="Paste bearer token…"
-                className="w-full bg-background border border-border rounded-lg px-3.5 py-2 text-xs text-foreground focus:outline-none focus:border-primary font-mono"
+                className="h-9 px-3.5 font-mono text-xs"
               />
             )}
             <p className="text-xs text-muted-foreground mt-1.5">
@@ -202,35 +206,37 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, isConnecte
         </div>
 
         {/* Footer Actions: Test Connection first on narrow mobile workflow */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 px-5 sm:px-6 py-4 border-t border-border bg-background/50">
-          <button
+        <DialogFooter className="m-0 flex-col sm:flex-row items-stretch sm:items-center sm:justify-between gap-2.5 px-5 sm:px-6 py-4 rounded-b-xl border-t border-border bg-background/50 shrink-0">
+          <Button
             type="button"
+            variant="outline"
             onClick={handleTestConnection}
             disabled={testStatus.loading}
-            className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg border border-border bg-transparent hover:bg-muted text-foreground text-xs font-semibold transition-colors"
+            className="h-auto px-3.5 py-2 text-xs font-semibold"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${testStatus.loading ? 'animate-spin' : ''}`} />
             <span>Test Connection</span>
-          </button>
+          </Button>
           <div className="grid grid-cols-2 sm:flex items-center justify-end gap-2">
-            <button
+            <Button
               type="button"
+              variant="outline"
               onClick={onClose}
-              className="px-3.5 py-2 rounded-lg border border-border bg-transparent text-foreground hover:bg-muted text-xs font-semibold transition-colors"
+              className="h-auto px-3.5 py-2 text-xs font-semibold"
             >
               Cancel
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
               onClick={handleSave}
               disabled={!dirty}
-              className="px-4 py-2 rounded-lg bg-primary hover:bg-purple-500 disabled:opacity-50 disabled:pointer-events-none text-primary-foreground text-xs font-semibold transition-colors"
+              className="h-auto px-4 py-2 text-xs font-semibold"
             >
               Save Changes
-            </button>
+            </Button>
           </div>
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }

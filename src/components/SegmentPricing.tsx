@@ -8,6 +8,7 @@ import { errorMessage } from '../utils/drift'
 import { formatStrategyPair } from '../utils/featureFormat'
 import { Badge, Button, ErrorBox, INPUT } from './ui'
 import { Checkbox } from './ui/checkbox'
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
 import { Input } from './ui/input'
 
 interface SegmentPricingProps {
@@ -262,73 +263,77 @@ const StrategyModal: React.FC<{
   )
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80" onClick={onClose}>
-      <form
-        role="dialog"
-        aria-modal="true"
-        aria-label={`Cut/hike rules for ${segmentLabel(segment)}`}
-        onClick={(e) => e.stopPropagation()}
-        onSubmit={(e) => {
-          e.preventDefault()
-          onSave({ ...form, note: form.note?.trim() || undefined })
-        }}
-        className="bg-card border border-border rounded-xl w-full max-w-lg max-h-[90vh] overflow-y-auto p-6 flex flex-col gap-4 text-xs"
+    <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
+      <DialogContent
+        showCloseButton={false}
+        className="flex flex-col gap-0 p-0 bg-card border border-border ring-0 sm:max-w-lg max-h-[85vh] overflow-hidden shadow-2xl"
       >
-        <div className="flex items-center justify-between">
-          <h3 className="text-base font-bold text-foreground">Cut/hike rules for {segmentLabel(segment)}</h3>
-          <button type="button" onClick={onClose} aria-label="Close" className="text-muted-foreground hover:text-foreground">
-            <X className="size-5" />
-          </button>
-        </div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            onSave({ ...form, note: form.note?.trim() || undefined })
+          }}
+          className="p-6 flex flex-col gap-4 text-xs overflow-y-auto"
+        >
+          <DialogHeader className="flex-row items-center justify-between gap-2">
+            <DialogTitle className="text-base font-bold text-foreground">Cut/hike rules for {segmentLabel(segment)}</DialogTitle>
+            <DialogDescription className="sr-only">Configure cut and hike strategies for this segment.</DialogDescription>
+            <DialogClose asChild>
+              <button type="button" aria-label="Close" className="text-muted-foreground hover:text-foreground">
+                <X className="size-5" />
+              </button>
+            </DialogClose>
+          </DialogHeader>
 
-        {error && <ErrorBox message={error} />}
+          {error && <ErrorBox message={error} />}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {select('cutStrategy', 'Cut', CUT_STRATEGY_NAMES)}
-          {select('hikeStrategy', 'Raise', HIKE_STRATEGY_NAMES)}
-          {select('lastFreeChangeCutStrategy', 'Last free change: cut', CUT_STRATEGY_NAMES)}
-          {select('lastFreeChangeHikeStrategy', 'Last free change: raise', HIKE_STRATEGY_NAMES)}
-        </div>
-
-        <label className="flex items-center gap-2 text-foreground/90 cursor-pointer select-none">
-          <Checkbox
-            checked={form.enabled}
-            onCheckedChange={(checked) => setForm({ ...form, enabled: checked === true })}
-          />
-          <span>Active (unticked = segment uses the global default)</span>
-        </label>
-
-        <Input
-          value={form.note ?? ''}
-          onChange={(e) => setForm({ ...form, note: e.target.value })}
-          placeholder="Note, e.g. why these rules"
-          aria-label="Note"
-          className="h-9 text-xs"
-        />
-
-        <div className="flex justify-between pt-3 border-t border-border">
-          {onRemove ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => window.confirm('Remove the cut/hike rules? The segment falls back to the global default.') && onRemove()}
-              className="text-destructive hover:underline disabled:opacity-50 disabled:pointer-events-none"
-            >
-              Remove
-            </button>
-          ) : (
-            <span />
-          )}
-          <div className="flex gap-2">
-            <Button type="button" onClick={onClose} disabled={busy} variant="ghost">
-              Cancel
-            </Button>
-            <Button type="submit" disabled={busy} variant="default">
-              {busy ? 'Saving…' : 'Save'}
-            </Button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {select('cutStrategy', 'Cut', CUT_STRATEGY_NAMES)}
+            {select('hikeStrategy', 'Raise', HIKE_STRATEGY_NAMES)}
+            {select('lastFreeChangeCutStrategy', 'Last free change: cut', CUT_STRATEGY_NAMES)}
+            {select('lastFreeChangeHikeStrategy', 'Last free change: raise', HIKE_STRATEGY_NAMES)}
           </div>
-        </div>
-      </form>
-    </div>
+
+          <label className="flex items-center gap-2 text-foreground/90 cursor-pointer select-none">
+            <Checkbox
+              checked={form.enabled}
+              onCheckedChange={(checked) => setForm({ ...form, enabled: checked === true })}
+            />
+            <span>Active (unticked = segment uses the global default)</span>
+          </label>
+
+          <Input
+            value={form.note ?? ''}
+            onChange={(e) => setForm({ ...form, note: e.target.value })}
+            placeholder="Note, e.g. why these rules"
+            aria-label="Note"
+            className="h-9 text-xs"
+          />
+
+          <div className="flex justify-between pt-3 border-t border-border">
+            {onRemove ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => window.confirm('Remove the cut/hike rules? The segment falls back to the global default.') && onRemove()}
+                className="text-destructive hover:underline disabled:opacity-50 disabled:pointer-events-none"
+              >
+                Remove
+              </button>
+            ) : (
+              <span />
+            )}
+            <div className="flex gap-2">
+              <Button type="button" onClick={onClose} disabled={busy} variant="ghost">
+                Cancel
+              </Button>
+              <Button type="submit" disabled={busy} variant="default">
+                {busy ? 'Saving…' : 'Save'}
+              </Button>
+            </div>
+          </div>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }
