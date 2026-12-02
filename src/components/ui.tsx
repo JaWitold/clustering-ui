@@ -7,14 +7,10 @@ import { addDays, segmentColor, segmentName } from '../utils/drift'
 import { shortUuid } from '../utils/featureFormat'
 import { Badge as ShadcnBadge } from './ui/badge'
 import { Button as ShadcnButton } from './ui/button'
+import { Input } from './ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 import { Table, TableCell, TableRow } from './ui/table'
 import { Tabs, TabsList, TabsTrigger } from './ui/tabs'
-
-export const INPUT =
-  'bg-background dark:bg-input/30 border border-border dark:border-input rounded-lg px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50'
-
-export const CARD = 'bg-card border border-border rounded-xl'
 
 export const TONES = {
   rose: 'border-rose-500/35 bg-rose-500/10 text-rose-700 dark:bg-rose-950/20 dark:text-rose-200',
@@ -281,7 +277,7 @@ export const IsoDateInput: React.FC<{
 
   return (
     <div ref={rootRef} className={`relative inline-flex items-center ${className}`}>
-      <input
+      <Input
         id={id}
         type="text"
         inputMode="numeric"
@@ -300,7 +296,7 @@ export const IsoDateInput: React.FC<{
         placeholder={placeholder}
         aria-label={ariaLabel}
         maxLength={10}
-        className={`${INPUT} w-full pr-8 font-mono tabular-nums`}
+        className="w-full pr-8 text-xs font-mono tabular-nums"
       />
       <button
         type="button"
@@ -466,13 +462,13 @@ export const Toolbar: React.FC<{
         >
           <div className="relative w-full">
             <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-2 pointer-events-none" />
-            <input
+            <Input
               type="search"
               value={search}
               onChange={(e) => onSearch(e.target.value)}
               placeholder={placeholder}
               aria-label="Search"
-              className={`${INPUT} w-full pl-9`}
+              className="w-full pl-9 text-xs"
             />
           </div>
         </form>

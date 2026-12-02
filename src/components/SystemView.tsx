@@ -40,10 +40,12 @@ function renderMessageWithIntactDay(message: string, day: string) {
     </span>
   ))
 }
-import { Badge, Button, ErrorBox, INPUT, IsoDateInput, PageHeader, SelectField, UnderlineTabs } from './ui'
+import { Badge, Button, ErrorBox, IsoDateInput, PageHeader, SelectField, UnderlineTabs } from './ui'
 import { Checkbox } from './ui/checkbox'
+import { Card } from './ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
+import { Input } from './ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table'
 import {
   CodeBlock,
@@ -350,7 +352,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
               const run = latestByType[type]
               const retry = stripRetry[type]
               return (
-                <div key={type} className="rounded-xl border border-border bg-card/70 p-4 flex flex-col gap-2">
+                <Card key={type} className="border border-border ring-0 bg-card/70 p-4 flex flex-col gap-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-foreground">{label}</span>
                     <span className="text-[11px] text-muted-foreground">{schedule}</span>
@@ -407,13 +409,13 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                   ) : (
                     <div className="text-xs text-muted-foreground py-1">No run recorded yet.</div>
                   )}
-                </div>
+                </Card>
               )
             })}
           </section>
 
           {/* Post-training candidate review */}
-          <section className="rounded-xl border border-border bg-card/70 p-5 flex flex-col gap-4" aria-label="Groupings">
+          <Card role="region" className="border border-border ring-0 bg-card/70 p-5 flex flex-col gap-4" aria-label="Groupings">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold text-foreground">Trained groupings</h2>
@@ -587,10 +589,10 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                 </CollapsibleContent>
               </Collapsible>
             )}
-          </section>
+          </Card>
 
           {/* Compact Recent runs strip */}
-          <section aria-label="Recent runs" className="rounded-xl border border-border bg-card/70 p-4 flex flex-col gap-3">
+          <Card role="region" aria-label="Recent runs" className="border border-border ring-0 bg-card/70 p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Latest activity</h2>
               <a href={href(['system', 'logs'])} className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
@@ -633,7 +635,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                 ))}
               </div>
             )}
-          </section>
+          </Card>
         </>
       ) : (
         /* Run logs view (#/system/logs) */
@@ -665,14 +667,14 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                 ]}
               />
 
-              <input
+              <Input
                 type="number"
                 min={1}
                 placeholder="Grouping #"
                 aria-label="Grouping ID"
                 value={clusterFilter}
                 onChange={(e) => updateLogFilter({ cluster: e.target.value || undefined })}
-                className={`${INPUT} w-28 font-mono`}
+                className="w-28 text-xs font-mono"
               />
 
               {(typeFilter || markingFilter || clusterFilter) && (
@@ -1400,19 +1402,19 @@ const StageRunnerModal: React.FC<{ onClose: () => void; onTriggered: () => void 
                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
                           <label className="flex flex-col gap-1">
                             <span className="text-[11px] text-muted-foreground">Min k</span>
-                            <input type="number" min={2} max={12} value={minSegments} onChange={(e) => setMinSegments(Number(e.target.value))} className={`${INPUT} font-mono py-1.5`} />
+                            <Input type="number" min={2} max={12} value={minSegments} onChange={(e) => setMinSegments(Number(e.target.value))} className="text-xs font-mono" />
                           </label>
                           <label className="flex flex-col gap-1">
                             <span className="text-[11px] text-muted-foreground">Max k</span>
-                            <input type="number" min={minSegments} max={16} value={maxSegments} onChange={(e) => setMaxSegments(Number(e.target.value))} className={`${INPUT} font-mono py-1.5`} />
+                            <Input type="number" min={minSegments} max={16} value={maxSegments} onChange={(e) => setMaxSegments(Number(e.target.value))} className="text-xs font-mono" />
                           </label>
                           <label className="flex flex-col gap-1">
                             <span className="text-[11px] text-muted-foreground">Iterations</span>
-                            <input type="number" min={10} max={200} value={iterations} onChange={(e) => setIterations(Number(e.target.value))} className={`${INPUT} font-mono py-1.5`} />
+                            <Input type="number" min={10} max={200} value={iterations} onChange={(e) => setIterations(Number(e.target.value))} className="text-xs font-mono" />
                           </label>
                           <label className="flex flex-col gap-1">
                             <span className="text-[11px] text-muted-foreground">Restarts</span>
-                            <input type="number" min={1} max={20} value={restarts} onChange={(e) => setRestarts(Number(e.target.value))} className={`${INPUT} font-mono py-1.5`} />
+                            <Input type="number" min={1} max={20} value={restarts} onChange={(e) => setRestarts(Number(e.target.value))} className="text-xs font-mono" />
                           </label>
                         </div>
                       ) : undefined,

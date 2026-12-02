@@ -24,6 +24,8 @@ import type { Hole } from '../strategyLanguage/mapping'
 import { href, navigate, setLeaveGuard, useRoute } from '../router'
 import { Badge, ErrorBox, SegmentedControl } from './ui'
 import { Button } from './ui/button'
+import { Input } from './ui/input'
+import { Textarea } from './ui/textarea'
 import {
   CodeBlock,
   CodeBlockActions,
@@ -37,8 +39,6 @@ import {
   EMPTY_PROGRAM,
   holeText,
   kindOfFunction,
-  pricingBtn,
-  pricingInput,
   programErrorText,
   publishCallable,
   sameJson,
@@ -305,13 +305,14 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
       {banner && <PricingBanner text={banner} onClose={() => setBanner(null)} />}
 
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-2.5">
-        <input value={name} onChange={(event) => setName(event.target.value)} placeholder="Program name" className={`${pricingInput} w-full sm:w-56`} aria-label="Program name" />
+        <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Program name" className="h-8 w-full sm:w-56 text-xs" aria-label="Program name" />
         {programId === null && (
-          <input
+          <Input
             value={slug}
             onChange={(event) => setSlug(event.target.value)}
             placeholder="slug_for_fn_calls"
-            className={`${pricingInput} w-full sm:w-48 font-mono ${slug && !isValidName(slug) ? 'border-rose-500/60' : ''}`}
+            aria-invalid={slug && !isValidName(slug) ? true : undefined}
+            className="h-8 w-full sm:w-48 font-mono text-xs"
             aria-label="Slug"
             title="Lowercase letters, digits and _; used in fn::slug() and cannot change later"
           />
@@ -321,15 +322,17 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
           {status.text}
         </span>
         <div className="ml-auto flex flex-wrap items-center gap-1">
-          <button className={pricingBtn.ghost} onClick={check} disabled={validating}>
-            <ListChecks className="size-4" /> Check
-          </button>
-          <button className={pricingBtn.ghost} onClick={discard} disabled={!dirty && programId !== null}>
+          <Button type="button" variant="ghost" size="sm" onClick={check} disabled={validating} className="h-7 px-2.5 text-xs font-medium text-muted-foreground">
+            <ListChecks className="size-4" />
+            <span>Check</span>
+          </Button>
+          <Button type="button" variant="ghost" size="sm" onClick={discard} disabled={!dirty && programId !== null} className="h-7 px-2.5 text-xs font-medium text-muted-foreground">
             Discard
-          </button>
-          <button className={pricingBtn.primary} onClick={save} disabled={!canSave}>
-            {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Save
-          </button>
+          </Button>
+          <Button type="button" size="sm" onClick={save} disabled={!canSave} className="h-7 px-3 text-xs font-semibold">
+            {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
+            <span>Save</span>
+          </Button>
         </div>
       </div>
 
@@ -460,7 +463,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
               <div className="flex flex-col gap-3">
                 <div className="relative">
                   <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                  <input value={fnSearch} onChange={(e) => setFnSearch(e.target.value)} placeholder="Search functions" aria-label="Search functions" className={`${pricingInput} w-full pl-8`} />
+                  <Input value={fnSearch} onChange={(e) => setFnSearch(e.target.value)} placeholder="Search functions" aria-label="Search functions" className="h-8 w-full pl-8 text-xs" />
                 </div>
                 <div className="flex flex-col gap-3">
                   {FUNCTION_CATEGORIES.map(([category, label]) => {
@@ -558,14 +561,14 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
                   {textMode === 'ast' && paste !== null ? (
                     <div className="flex min-h-0 flex-1 flex-col gap-2 p-2.5">
                       {pasteError && <ErrorBox message={pasteError} />}
-                      <textarea
+                      <Textarea
                         value={paste}
                         onChange={(event) => {
                           setPaste(event.target.value)
                           if (pasteError) setPasteError(null)
                         }}
                         placeholder='{ "type": "program", ... }'
-                        className={`${pricingInput} min-h-0 flex-1 w-full font-mono text-xs resize-none`}
+                        className="min-h-0 flex-1 w-full font-mono text-xs resize-none"
                         autoFocus
                       />
                       <Button type="button" size="sm" onClick={applyPaste} disabled={!paste.trim()}>

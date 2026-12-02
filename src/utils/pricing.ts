@@ -46,15 +46,3 @@ export function publishCallable(programs: StrategyProgram[]) {
     })),
   }))
 }
-
-export const pricingBtn = {
-  primary:
-    'inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 disabled:cursor-not-allowed disabled:pointer-events-none disabled:opacity-40',
-  secondary:
-    'inline-flex items-center gap-1.5 rounded-lg border border-border bg-transparent px-3 py-1.5 text-xs font-semibold text-foreground hover:bg-muted/60 disabled:cursor-not-allowed disabled:pointer-events-none disabled:opacity-40',
-  ghost:
-    'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted/50 hover:text-foreground disabled:pointer-events-none disabled:opacity-40',
-}
-
-export const pricingInput =
-  'rounded-lg border border-border bg-background px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-primary focus:outline-none'

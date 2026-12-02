@@ -17,7 +17,8 @@ import { addDays, errorMessage, segmentColor, segmentName, yesterday } from '../
 import { KEY_TRAITS, TRAITS, formatStrategyPair, level, money, suggestName } from '../utils/featureFormat'
 import type { MovementSummary, SegmentFlow } from '../utils/segmentMovement'
 import { SegmentPricing } from './SegmentPricing'
-import { Badge, Button, CopyUuid, EmptyRow, ErrorBox, INPUT, OfferCell, SegmentChip, SegmentedControl, SelectField, TableCard, UnderlineTabs } from './ui'
+import { Badge, Button, CopyUuid, EmptyRow, ErrorBox, OfferCell, SegmentChip, SegmentedControl, SelectField, TableCard, UnderlineTabs } from './ui'
+import { Input } from './ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table'
 
 const PER_PAGE = 20
@@ -236,13 +237,13 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
         {renaming !== null ? (
           <form onSubmit={saveRename} className="flex flex-col gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              <input
+              <Input
                 autoFocus
                 maxLength={100}
                 value={renaming}
                 onChange={(e) => setRenaming(e.target.value)}
                 aria-label="Segment name"
-                className={`${INPUT} text-base font-semibold min-w-64 flex-1 max-w-md py-1.5`}
+                className="h-9 text-base font-semibold min-w-64 flex-1 max-w-md"
               />
               <Button type="submit" disabled={renameBusy} variant="default">
                 {renameBusy ? 'Saving…' : 'Save'}
@@ -542,7 +543,7 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
 
               <div className="relative w-full md:w-72">
                 <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-2 pointer-events-none" />
-                <input
+                <Input
                   type="text"
                   value={movementSearch}
                   onChange={(e) => {
@@ -551,7 +552,7 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
                   }}
                   placeholder="Filter by offer or segment…"
                   aria-label="Filter movement offers"
-                  className={`${INPUT} w-full pl-9 pr-8`}
+                  className="w-full pl-9 pr-8 text-xs"
                 />
                 {movementSearch && (
                   <button

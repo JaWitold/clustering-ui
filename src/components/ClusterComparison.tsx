@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { ArrowLeftRight, ArrowRight, ChevronRight, HelpCircle, RefreshCw } from 'lucide-react'
 import type { Centroid, Cluster } from '../types/clustering'
 import { FEATURE_GROUPS } from '../types/clustering'
@@ -17,6 +17,7 @@ import { useTheme } from './theme-provider'
 import { Badge, Button, ErrorBox, SegmentedControl, SelectField, SummaryStrip } from './ui'
 import { Checkbox } from './ui/checkbox'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table'
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
 interface ClusterComparisonProps {
   /** Cluster cards (list endpoint) used to pick the counterpart. */
@@ -123,33 +124,8 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
   const [chartView, setChartView] = useState<'shifts' | 'heatmap'>('shifts')
   const [hideUnchanged, setHideUnchanged] = useState(true)
   const [selectedShiftSegId, setSelectedShiftSegId] = useState<number | null>(null)
-  const [inertiaHover, setInertiaHover] = useState(false)
-  const [inertiaPinned, setInertiaPinned] = useState(false)
-  const inertiaHelpOpen = inertiaHover || inertiaPinned
-  const inertiaHelpRef = useRef<HTMLDivElement>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
-
-  useEffect(() => {
-    const onDown = (event: MouseEvent) => {
-      if (inertiaHelpRef.current && !inertiaHelpRef.current.contains(event.target as Node)) {
-        setInertiaHover(false)
-        setInertiaPinned(false)
-      }
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setInertiaHover(false)
-        setInertiaPinned(false)
-      }
-    }
-    window.addEventListener('mousedown', onDown)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('mousedown', onDown)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [])
 
   const { fromCluster, toCluster } = useMemo(() => {
     if (!counterpart) return { fromCluster: selected, toCluster: null }
@@ -559,25 +535,32 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
           const tip = `Centroid shift: ${shift.toFixed(3)}${hasAnchorDrift ? ` · Weekly drift: ${drift.toFixed(3)}` : ''}`
           const pill =
             info.tone === 'warning' ? (
-              <span title={tip}>
-                <Badge variant="warning">{info.tier}</Badge>
-              </span>
+              <Badge variant="warning" className="cursor-help">
+                {info.tier}
+              </Badge>
             ) : info.tone === 'info' ? (
-              <span
-                title={tip}
-                className="inline-flex items-center rounded-md border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-800 dark:text-sky-200"
+              <Badge
+                variant="neutral"
+                className="cursor-help border-sky-500/35 bg-sky-500/10 text-sky-800 dark:text-sky-200"
               >
                 {info.tier}
-              </span>
+              </Badge>
             ) : (
-              <span title={tip}>
-                <Badge variant="neutral">{info.tier}</Badge>
-              </span>
+              <Badge variant="neutral" className="cursor-help">
+                {info.tier}
+              </Badge>
             )
 
           return (
             <div className="inline-flex flex-col items-start lg:items-end gap-0.5">
-              {pill}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span className="inline-flex">{pill}</span>
+                </TooltipTrigger>
+                <TooltipContent side="left" className="text-[11px] font-mono">
+                  {tip}
+                </TooltipContent>
+              </Tooltip>
               {space === 'scaled' && (
                 <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
                   shift {shift.toFixed(3)}
@@ -626,7 +609,7 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
               {
                 label: 'Tightness (Inertia)',
                 value: (
-                  <span className="inline-flex items-center gap-1.5 relative" ref={inertiaHelpRef}>
+                  <span className="inline-flex items-center gap-1.5">
                     <span>
                       {fromCluster.inertia !== null && toCluster.inertia !== null
                         ? `${fromCluster.inertia.toFixed(0)} → ${toCluster.inertia.toFixed(0)}${
@@ -634,25 +617,20 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                           }`
                         : '—'}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setInertiaPinned((p) => !p)}
-                      onMouseEnter={() => setInertiaHover(true)}
-                      onMouseLeave={() => setInertiaHover(false)}
-                      aria-label="About tightness and inertia"
-                      aria-expanded={inertiaHelpOpen}
-                      className="inline-flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
-                    >
-                      <HelpCircle className="size-3.5" />
-                    </button>
-                    {inertiaHelpOpen && (
-                      <div
-                        role="tooltip"
-                        className="absolute left-0 sm:left-1/2 sm:-translate-x-1/2 top-full mt-1.5 z-30 w-64 rounded-lg border border-border bg-card px-3 py-2 text-[11px] font-sans font-normal leading-relaxed text-foreground shadow-xl"
-                      >
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          aria-label="About tightness and inertia"
+                          className="inline-flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        >
+                          <HelpCircle className="size-3.5" />
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent side="bottom" className="max-w-64 text-[11px] font-sans font-normal leading-relaxed">
                         Sum of squared distances from offers to centroids — lower means tighter, more cohesive clusters.
-                      </div>
-                    )}
+                      </TooltipContent>
+                    </Tooltip>
                   </span>
                 ),
               },

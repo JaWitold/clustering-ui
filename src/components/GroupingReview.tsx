@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { AlertCircle, Archive, HelpCircle, MoreHorizontal, RefreshCw, SlidersHorizontal, Sparkles, X } from 'lucide-react'
 import type { Centroid, Cluster, FeatureVectorRow } from '../types/clustering'
 import { FEATURE_GROUPS } from '../types/clustering'
@@ -19,6 +19,7 @@ import { Checkbox } from './ui/checkbox'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table'
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
 type ReviewTab = 'compare' | 'map'
 type VizMode = 'pca' | 'tsne' | 'scatter'
@@ -82,10 +83,6 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
   const clusterFocus: ClusterFocus = query.perplexity === '15' ? 'local' : query.perplexity === '50' ? 'global' : 'balanced'
   const tsnePerplexity = FOCUS_PERPLEXITY[clusterFocus]
 
-  const [focusHelpHover, setFocusHelpHover] = useState(false)
-  const [focusHelpPinned, setFocusHelpPinned] = useState(false)
-  const focusHelpOpen = focusHelpHover || focusHelpPinned
-  const focusHelpRef = useRef<HTMLDivElement>(null)
   const [xAxisFeature, setXAxisFeature] = useState('priceLevel')
   const [yAxisFeature, setYAxisFeature] = useState('gapToBest')
   const [useSourceUnits, setUseSourceUnits] = useState(false)
@@ -120,27 +117,6 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
     },
     [groupingId, query],
   )
-
-  useEffect(() => {
-    const onDown = (event: MouseEvent) => {
-      if (focusHelpRef.current && !focusHelpRef.current.contains(event.target as Node)) {
-        setFocusHelpHover(false)
-        setFocusHelpPinned(false)
-      }
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setFocusHelpHover(false)
-        setFocusHelpPinned(false)
-      }
-    }
-    window.addEventListener('mousedown', onDown)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('mousedown', onDown)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [])
 
   const load = useCallback(async () => {
     const [list, detail] = await Promise.all([api.listClusters({ 'per-page': 100 }), api.getCluster(groupingId)])
@@ -794,27 +770,22 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
 
                 {vizMode === 'tsne' && (
                   <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <div className="relative inline-flex items-center gap-1" ref={focusHelpRef}>
+                    <div className="inline-flex items-center gap-1">
                       <span className="text-muted-foreground">Cluster focus</span>
-                      <button
-                        type="button"
-                        onClick={() => setFocusHelpPinned((p) => !p)}
-                        onMouseEnter={() => setFocusHelpHover(true)}
-                        onMouseLeave={() => setFocusHelpHover(false)}
-                        aria-label="About cluster focus"
-                        aria-expanded={focusHelpOpen}
-                        className="inline-flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
-                      >
-                        <HelpCircle className="size-3.5" />
-                      </button>
-                      {focusHelpOpen && (
-                        <div
-                          role="tooltip"
-                          className="absolute left-0 sm:left-1/2 sm:-translate-x-1/2 top-full mt-1.5 z-30 w-64 rounded-lg border border-border bg-card px-3 py-2 text-[11px] leading-relaxed text-foreground shadow-xl"
-                        >
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <button
+                            type="button"
+                            aria-label="About cluster focus"
+                            className="inline-flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                          >
+                            <HelpCircle className="size-3.5" />
+                          </button>
+                        </TooltipTrigger>
+                        <TooltipContent side="bottom" className="max-w-64 text-[11px] leading-relaxed">
                           Controls how many nearby offers shape each cluster (t-SNE perplexity: 15 / 30 / 50).
-                        </div>
-                      )}
+                        </TooltipContent>
+                      </Tooltip>
                     </div>
                     <SegmentedControl<ClusterFocus>
                       value={clusterFocus}
@@ -1099,14 +1070,21 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
                       <TableHead className="md:w-[135px] px-2.5 sm:px-3.5 py-2 sm:py-2.5 text-right whitespace-nowrap">vs Typical</TableHead>
                       {!inspectorShowMlScaled && <TableHead aria-hidden="true" className="hidden md:table-cell p-0" />}
                       {inspectorShowMlScaled && (
-                        <TableHead
-                          className="hidden sm:table-cell md:w-[88px] px-3.5 py-2.5 text-right whitespace-nowrap"
-                          title="IQR scaled: (value − median) / IQR, clipped to ±3"
-                        >
-                          <span className="inline-flex items-center justify-end gap-1 cursor-help">
-                            <span>Scaled</span>
-                            <HelpCircle className="size-3 text-muted-foreground shrink-0" aria-hidden="true" />
-                          </span>
+                        <TableHead className="hidden sm:table-cell md:w-[88px] px-3.5 py-2.5 text-right whitespace-nowrap">
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                className="inline-flex items-center justify-end gap-1 cursor-help focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded"
+                              >
+                                <span>Scaled</span>
+                                <HelpCircle className="size-3 text-muted-foreground shrink-0" aria-hidden="true" />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent side="bottom" className="text-[11px]">
+                              IQR scaled: (value − median) / IQR, clipped to ±3
+                            </TooltipContent>
+                          </Tooltip>
                         </TableHead>
                       )}
                       {inspectorShowMlScaled && hasAnchorDrift && (

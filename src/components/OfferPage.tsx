@@ -10,10 +10,11 @@ import { extractScalerScales } from '../utils/vectorProjection'
 import { OfferOutlook, TRAIL_DAYS } from './OfferOutlook'
 import { Verdict } from './ProgramOutline'
 import { Badge, Button, CopyUuid, ErrorBox, SegmentChip } from './ui'
+import { Card } from './ui/card'
 
 type Decision = { trace: Trace } | { none: string }
 
-const CARD = 'bg-card border border-border rounded-xl p-5'
+const CARD = 'border border-border ring-0 p-5'
 const LABEL = 'text-[11px] uppercase tracking-wider text-muted-foreground'
 
 /** One offer: price decision focal point, integrated segment & stability summary, restrained 30-day outlook, and historical sales baseline. */
@@ -140,7 +141,7 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Primary focal element: current price decision & single primary CTA */}
-        <section className="lg:col-span-7 bg-card border border-border rounded-xl p-5 flex flex-col justify-between gap-4 shadow-sm" aria-label="Price decision">
+        <Card role="region" className="lg:col-span-7 border border-border ring-0 p-5 flex flex-col justify-between gap-4 shadow-sm" aria-label="Price decision">
           <div>
             <div className={`${LABEL} mb-2`}>Price decision now</div>
             {decision === null ? (
@@ -180,10 +181,10 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
               ) : null}
             </div>
           )}
-        </section>
+        </Card>
 
         {/* Supporting answer card: Segment & drift stability (consolidates KPI strip metrics) */}
-        <section className={`${CARD} lg:col-span-5 flex flex-col justify-between gap-3`} aria-label="Segment">
+        <Card role="region" className={`${CARD} lg:col-span-5 flex flex-col justify-between gap-3`} aria-label="Segment">
           <div>
             <div className={LABEL}>Segment &amp; stability</div>
             <a href={href(['segments', assignment.segment.id])} className="inline-flex mt-2 text-base font-semibold hover:underline [&>span]:text-base [&>span]:max-w-none">
@@ -257,10 +258,10 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
             As of {assignment.day}
             {assignment.distance !== null && <> · distance to centre {assignment.distance.toFixed(3)}</>}
           </p>
-        </section>
+        </Card>
       </div>
 
-      <section className="bg-card/60 border border-border rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs" aria-label="14-day sales">
+      <Card role="region" className="bg-card/60 border border-border ring-0 px-4 py-3 flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs" aria-label="14-day sales">
         <span className="text-muted-foreground font-medium">14-day sales before grouping</span>
         {hasSales ? (
           <dl className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-x-5 gap-y-1.5">
@@ -272,7 +273,7 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
         ) : (
           <span className="text-muted-foreground">No sales recorded in this 14-day snapshot.</span>
         )}
-      </section>
+      </Card>
 
       {trail !== null && (
         <section aria-label="Outlook and history">

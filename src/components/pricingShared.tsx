@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Check, Copy, FlaskConical, Loader2, Search, XCircle } from 'lucide-react'
-import { pricingBtn, pricingInput } from '../utils/pricing'
+import { Button } from './ui/button'
+import { Input } from './ui/input'
 
 export const OfferTestForm: React.FC<{ onSubmit: (offerId: string) => void; busy: boolean; label: string; initial?: string }> = ({
   onSubmit,
@@ -19,18 +20,18 @@ export const OfferTestForm: React.FC<{ onSubmit: (offerId: string) => void; busy
     >
       <div className="relative min-w-0 flex-1">
         <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <input
+        <Input
           value={value}
           onChange={(event) => setValue(event.target.value)}
           placeholder="Offer UUID (e.g. …00000020)"
-          className={`${pricingInput} w-full pl-8`}
+          className="h-8 pl-8 text-xs"
           aria-label="Offer ID"
         />
       </div>
-      <button className={pricingBtn.primary} disabled={busy || !value.trim()}>
+      <Button type="submit" size="sm" disabled={busy || !value.trim()} className="h-8 px-3 text-xs font-semibold">
         {busy ? <Loader2 className="size-4 animate-spin" /> : <FlaskConical className="size-4" />}
-        {label}
-      </button>
+        <span>{label}</span>
+      </Button>
     </form>
   )
 }
@@ -38,8 +39,11 @@ export const OfferTestForm: React.FC<{ onSubmit: (offerId: string) => void; busy
 export const CopyButton: React.FC<{ text: string }> = ({ text }) => {
   const [copied, setCopied] = useState(false)
   return (
-    <button
-      className={pricingBtn.ghost}
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className="h-7 px-2.5 text-xs font-medium text-muted-foreground"
       onClick={() =>
         navigator.clipboard.writeText(text).then(() => {
           setCopied(true)
@@ -49,7 +53,7 @@ export const CopyButton: React.FC<{ text: string }> = ({ text }) => {
     >
       {copied ? <Check className="size-4 text-success" /> : <Copy className="size-4" />}
       {copied ? 'Copied' : 'Copy'}
-    </button>
+    </Button>
   )
 }
 
