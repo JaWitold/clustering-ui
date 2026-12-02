@@ -103,47 +103,43 @@ export const SegmentPricing: React.FC<SegmentPricingProps> = ({ segment, strateg
 
   const needsProgram = !assigned
 
+  const fallbackTitle = strategy ? `Fallback if unassigned: ${formatStrategyPair(strategy.cutStrategy, strategy.hikeStrategy)}` : undefined
+
   return (
-    <section className="bg-card border border-border rounded-xl p-5 flex flex-col gap-3" aria-label="Pricing">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-[11px] uppercase tracking-wider text-muted-foreground">Pricing</div>
+    <section className="bg-card/70 border border-border rounded-xl px-4 py-2.5 flex flex-col gap-2.5" aria-label="Pricing">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 min-w-0">
+          <span className="text-muted-foreground font-medium shrink-0">Pricing:</span>
           {assigned ? (
-            <div className="mt-1.5 flex flex-wrap items-center gap-2">
-              <a href={href(['pricing', assigned.id])} className="text-base font-semibold text-foreground hover:text-purple-200 hover:underline inline-flex items-center gap-1.5">
+            <>
+              <a
+                href={href(['pricing', assigned.id])}
+                title={fallbackTitle}
+                className="font-semibold text-foreground hover:text-purple-200 hover:underline inline-flex items-center gap-1"
+              >
                 <span>{assigned.name}</span>
                 <ArrowRight className="size-3.5 text-purple-300" />
               </a>
-              <span className="font-mono text-xs text-muted-foreground">{assigned.slug}</span>
               {assigned.needsFix && <Badge variant="warning">Needs fix</Badge>}
-            </div>
+            </>
           ) : strategy ? (
-            <div className="mt-1.5 flex flex-col gap-1 text-xs">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-base font-semibold text-foreground" title={`${strategy.cutStrategy} / ${strategy.hikeStrategy}`}>
-                  {formatStrategyPair(strategy.cutStrategy, strategy.hikeStrategy)}
-                </span>
-                {!strategy.enabled && <Badge variant="warning">Paused · global default applies</Badge>}
-              </div>
-              <div className="text-muted-foreground">
-                Last free change:{' '}
-                <span className="text-foreground/90">
-                  {formatStrategyPair(strategy.lastFreeChangeCutStrategy, strategy.lastFreeChangeHikeStrategy)}
-                </span>
-              </div>
-              {strategy.note && <div className="text-muted-foreground italic">{strategy.note}</div>}
-            </div>
+            <>
+              <span
+                className="font-semibold text-foreground"
+                title={strategy.note ?? `Last free change: ${formatStrategyPair(strategy.lastFreeChangeCutStrategy, strategy.lastFreeChangeHikeStrategy)}`}
+              >
+                {formatStrategyPair(strategy.cutStrategy, strategy.hikeStrategy)}
+              </span>
+              {!strategy.enabled && <Badge variant="warning">Paused · global default</Badge>}
+            </>
           ) : (
-            <div className="mt-1.5">
-              <p className="text-base font-semibold text-foreground">Global default</p>
-              <p className="text-xs text-muted-foreground mt-0.5">No program or cut/hike override is assigned to this segment.</p>
-            </div>
+            <span className="font-semibold text-foreground">Global default</span>
           )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           {programs !== null && !pickingProgram && (
-            <Button onClick={openProgramPicker} variant={needsProgram ? 'default' : 'outline'}>
+            <Button onClick={openProgramPicker} variant={needsProgram ? 'default' : 'outline'} className="px-3 py-1.5">
               {assigned ? 'Change' : 'Assign program'}
             </Button>
           )}
@@ -155,18 +151,13 @@ export const SegmentPricing: React.FC<SegmentPricingProps> = ({ segment, strateg
                 setEditingStrategy(true)
               }}
               variant="outline"
+              className="px-3 py-1.5"
             >
               {strategy ? 'Edit cut/hike' : 'Set cut/hike'}
             </Button>
           )}
         </div>
       </div>
-
-      {assigned && strategy && (
-        <p className="text-[11px] text-muted-foreground">
-          If unassigned, this segment falls back to its saved rule ({formatStrategyPair(strategy.cutStrategy, strategy.hikeStrategy)}).
-        </p>
-      )}
 
       {error && <ErrorBox message={error} />}
       {notice && <div className="px-3 py-2 rounded-lg bg-background/60 border border-border text-xs text-foreground">{notice}</div>}
@@ -177,10 +168,17 @@ export const SegmentPricing: React.FC<SegmentPricingProps> = ({ segment, strateg
         const nameCounts = new Map<string, number>()
         for (const p of programs) nameCounts.set(p.name, (nameCounts.get(p.name) ?? 0) + 1)
         return (
-        <form onSubmit={saveProgram} className="rounded-xl border border-border bg-background/60 p-4 flex flex-col gap-3">
-          <label htmlFor="segment-program-select" className="text-xs font-medium text-foreground">
-            Strategy program {currentVersion !== null ? `(v${currentVersion})` : ''}
-          </label>
+        <form onSubmit={saveProgram} className="rounded-lg border border-border bg-background/60 p-3.5 flex flex-col gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <label htmlFor="segment-program-select" className="text-xs font-medium text-foreground">
+              Strategy program {currentVersion !== null ? `(v${currentVersion})` : ''}
+            </label>
+            {strategy && (
+              <span className="text-[11px] text-muted-foreground">
+                Fallback if unassigned: {formatStrategyPair(strategy.cutStrategy, strategy.hikeStrategy)}
+              </span>
+            )}
+          </div>
           <div className="flex flex-col sm:flex-row gap-2">
             <select
               id="segment-program-select"

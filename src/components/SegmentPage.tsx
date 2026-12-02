@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight, ChevronRight, Edit2, RefreshCw, Repeat } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronRight, Edit2, RefreshCw, Repeat, Search, X } from 'lucide-react'
 import type {
   AuctionDynamics,
   Centroid,
@@ -17,13 +17,14 @@ import { addDays, errorMessage, segmentColor, segmentName, yesterday } from '../
 import { KEY_TRAITS, TRAITS, formatStrategyPair, level, money, suggestName } from '../utils/featureFormat'
 import type { MovementSummary, SegmentFlow } from '../utils/segmentMovement'
 import { SegmentPricing } from './SegmentPricing'
-import { Badge, Button, CopyUuid, EmptyRow, ErrorBox, INPUT, OfferCell, SegmentChip, TableCard, UnderlineTabs } from './ui'
+import { Badge, Button, CopyUuid, EmptyRow, ErrorBox, INPUT, OfferCell, SegmentChip, SegmentedControl, TableCard, UnderlineTabs } from './ui'
 
 const PER_PAGE = 20
 const MOVEMENT_DAYS = 14
-const MOVEMENT_LIMIT = 12
+const MOVEMENT_PAGE_SIZE = 10
 
 type SegmentTab = 'products' | 'movement' | 'traits'
+type MovementSubTab = 'leaving' | 'joining' | 'bouncing'
 
 const MEMBER_SORTS = [
   { value: '-profit', label: 'Profit' },
@@ -39,6 +40,7 @@ const when = (days: number): string => (days === 1 ? 'tomorrow' : `in ${days} da
 export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
   const { query } = useRoute()
   const activeTab: SegmentTab = query.tab === 'movement' ? 'movement' : query.tab === 'traits' ? 'traits' : 'products'
+  const movementSub: MovementSubTab = query.sub === 'joining' ? 'joining' : query.sub === 'bouncing' ? 'bouncing' : 'leaving'
 
   const [cluster, setCluster] = useState<Cluster | null | undefined>()
   const [totals, setTotals] = useState<SegmentMembershipTotals | null>(null)
@@ -52,6 +54,8 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
   const [renameBusy, setRenameBusy] = useState(false)
   const [renameError, setRenameError] = useState<string | null>(null)
   const [allTraits, setAllTraits] = useState(false)
+  const [movementSearch, setMovementSearch] = useState('')
+  const [movementPage, setMovementPage] = useState(0)
 
   const [sort, setSort] = useState('-profit')
   const [page, setPage] = useState(0)
@@ -180,6 +184,11 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
     }
   }
 
+  const switchMovementSub = (next: MovementSubTab) => {
+    setMovementPage(0)
+    navigate(href(['segments', segmentId], next === 'leaving' ? { tab: 'movement' } : { tab: 'movement', sub: next }), true)
+  }
+
   const ownProgram = programs?.find((p) => p.segments.some((s) => s.id === segmentId))
   const ownPricingLabel = ownProgram ? ownProgram.name : strategy && strategy.enabled ? formatStrategyPair(strategy.cutStrategy, strategy.hikeStrategy) : 'Global default'
   const pricingName = (id: number): string => {
@@ -190,47 +199,19 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
     return 'Global default'
   }
 
-  const movementRow = (row: AuctionDynamics, other: number, direction: 'out' | 'in') => {
-    const otherProgram = programs?.find((p) => p.segments.some((s) => s.id === other))
-    const changes = ownProgram || otherProgram ? ownProgram?.id !== otherProgram?.id : false
-    const days = row.daysToSwitch ?? 7
-    const otherLabel = otherProgram?.name ?? pricingName(other)
-    return (
-      <li key={row.offerId}>
-        <a href={href(['offers', row.offerId])} className="flex items-start justify-between gap-3 py-2.5 px-3 hover:bg-muted/35 transition-colors">
-          <div className="min-w-0">
-            <div className="text-xs font-medium text-foreground line-clamp-2 leading-snug">{row.productName ?? row.offerId}</div>
-            <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] text-muted-foreground">
-              <span>{direction === 'out' ? 'to' : 'from'}</span>
-              <SegmentChip id={other} segments={segments} />
-            </div>
-            {changes && (
-              <div className="mt-1 text-[11px] text-amber-300/90">
-                {direction === 'out' ? `${ownPricingLabel} → ${otherLabel}` : `${otherLabel} → ${ownPricingLabel}`}
-              </div>
-            )}
-          </div>
-          <Badge variant={days <= 2 ? 'destructive' : 'warning'} className="shrink-0">
-            {when(days)}
-          </Badge>
-        </a>
-      </li>
-    )
-  }
-
   const flowList = (rows: SegmentFlow[], emptyText: string) => {
     const max = Math.max(...rows.map((r) => r.moves), 1)
     return rows.length === 0 ? (
       <p className="text-xs text-muted-foreground">{emptyText}</p>
     ) : (
-      <ul className="space-y-2.5">
+      <ul className="space-y-2">
         {rows.slice(0, 6).map((row) => (
           <li key={row.segmentId} className="text-xs">
-            <div className="flex items-center justify-between gap-2">
-              <SegmentChip id={row.segmentId} segments={segments} />
-              <span className="font-mono text-muted-foreground">{row.moves}</span>
+            <div className="flex items-start justify-between gap-3">
+              <SegmentChip id={row.segmentId} segments={segments} full />
+              <span className="font-mono tabular-nums text-foreground shrink-0">{row.moves}</span>
             </div>
-            <div className="h-1.5 mt-1 rounded-full bg-slate-800/80 overflow-hidden">
+            <div className="h-1 mt-1 rounded-full bg-slate-800/80 overflow-hidden">
               <div className="h-full rounded-full bg-slate-500/75" style={{ width: `${(row.moves / max) * 100}%` }} />
             </div>
           </li>
@@ -477,88 +458,314 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
         )
       })()}
 
-      {activeTab === 'movement' && (
-        <section className="flex flex-col gap-4" aria-label="Movement">
-          {!segMovement ? (
-            <div className="rounded-xl border border-border bg-card/60 p-6 text-xs text-muted-foreground">No movement data recorded for this segment yet.</div>
-          ) : (
-            <>
-              <div className="rounded-xl border border-border bg-card/60 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="text-muted-foreground">
-                  <strong className="font-mono text-foreground">{segMovement.leaving.length}</strong> leaving soon ·{' '}
-                  <strong className="font-mono text-foreground">{segMovement.arriving.length}</strong> joining soon ·{' '}
-                  <strong className="font-mono text-foreground">{segMovement.movedOut}</strong> left /{' '}
-                  <strong className="font-mono text-foreground">{segMovement.movedIn}</strong> joined ·{' '}
-                  <strong className="font-mono text-foreground">{segMovement.cycling.length}</strong> bouncing ({MOVEMENT_DAYS}d)
-                </span>
+      {activeTab === 'movement' && (() => {
+        if (!segMovement) {
+          return (
+            <section className="flex flex-col gap-4" aria-label="Movement">
+              <div className="rounded-xl border border-border bg-card/60 p-6 text-xs text-muted-foreground">No movement data recorded for this segment yet.</div>
+            </section>
+          )
+        }
+
+        const q = movementSearch.trim().toLowerCase()
+        const matchesDynamics = (row: AuctionDynamics, otherSegId: number) =>
+          !q ||
+          (row.productName ?? '').toLowerCase().includes(q) ||
+          row.offerId.toLowerCase().includes(q) ||
+          segmentName(otherSegId, segments).toLowerCase().includes(q)
+        const filteredLeaving = segMovement.leaving.filter((r) => matchesDynamics(r, r.predictedSegment!))
+        const filteredJoining = segMovement.arriving.filter((r) => matchesDynamics(r, r.segment))
+        const filteredBouncing = segMovement.cycling.filter(
+          (r) => !q || (r.productName ?? '').toLowerCase().includes(q) || r.offerId.toLowerCase().includes(q),
+        )
+
+        const activeTotal =
+          movementSub === 'leaving' ? filteredLeaving.length : movementSub === 'joining' ? filteredJoining.length : filteredBouncing.length
+        const totalPages = Math.max(1, Math.ceil(activeTotal / MOVEMENT_PAGE_SIZE))
+        const safePage = Math.min(movementPage, totalPages - 1)
+        const start = safePage * MOVEMENT_PAGE_SIZE
+        const end = start + MOVEMENT_PAGE_SIZE
+
+        const pageLeaving = movementSub === 'leaving' ? filteredLeaving.slice(start, end) : []
+        const pageJoining = movementSub === 'joining' ? filteredJoining.slice(start, end) : []
+        const pageBouncing = movementSub === 'bouncing' ? filteredBouncing.slice(start, end) : []
+
+        const emptyQueueText = q
+          ? `No offers match “${movementSearch.trim()}”.`
+          : movementSub === 'leaving'
+            ? 'No offers are expected to leave in the next 7 days.'
+            : movementSub === 'joining'
+              ? 'No offers are expected to join in the next 7 days.'
+              : `No offer in this segment bounced in the last ${MOVEMENT_DAYS} days.`
+
+        return (
+          <section className="flex flex-col gap-4" aria-label="Movement">
+            {/* Compact full-width 14-day flows strip */}
+            <div className="rounded-xl border border-border bg-card/60 p-4 flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs border-b border-border/60 pb-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">14-day flows</span>
+                  <span className="text-muted-foreground">
+                    <strong className="font-mono text-foreground">{segMovement.movedOut}</strong> left ·{' '}
+                    <strong className="font-mono text-foreground">{segMovement.movedIn}</strong> joined
+                  </span>
+                </div>
                 <a href={href(['movement'])} className="text-purple-300 hover:underline font-medium inline-flex items-center gap-1">
                   <span>Open Movement</span>
                   <ArrowRight className="size-3.5" />
                 </a>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-                <div className="rounded-xl border border-border bg-card/60 overflow-hidden">
-                  <div className="px-4 py-3 border-b border-border text-xs font-semibold text-foreground">About to leave (7d)</div>
-                  {segMovement.leaving.length === 0 ? (
-                    <p className="p-4 text-xs text-muted-foreground">No offers are expected to leave.</p>
-                  ) : (
-                    <ul className="divide-y divide-border/60">{segMovement.leaving.slice(0, MOVEMENT_LIMIT).map((row) => movementRow(row, row.predictedSegment!, 'out'))}</ul>
-                  )}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+                <div>
+                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">
+                    Outgoing ({segMovement.movedOut})
+                  </div>
+                  {flowList(segMovement.destinations, 'None left.')}
                 </div>
-
-                <div className="rounded-xl border border-border bg-card/60 overflow-hidden">
-                  <div className="px-4 py-3 border-b border-border text-xs font-semibold text-foreground">About to join (7d)</div>
-                  {segMovement.arriving.length === 0 ? (
-                    <p className="p-4 text-xs text-muted-foreground">No offers are expected to join.</p>
-                  ) : (
-                    <ul className="divide-y divide-border/60">{segMovement.arriving.slice(0, MOVEMENT_LIMIT).map((row) => movementRow(row, row.segment, 'in'))}</ul>
-                  )}
+                <div>
+                  <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">
+                    Incoming ({segMovement.movedIn})
+                  </div>
+                  {flowList(segMovement.origins, 'None joined.')}
                 </div>
               </div>
+            </div>
 
-              {(segMovement.cycling.length > 0 || segMovement.destinations.length > 0 || segMovement.origins.length > 0) && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-                  <div className="rounded-xl border border-border bg-card/60 p-4">
-                    <h3 className="text-xs font-semibold text-foreground mb-3">14-day flows</h3>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                      <div>
-                        <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">Where they went</div>
-                        {flowList(segMovement.destinations, 'None left.')}
-                      </div>
-                      <div>
-                        <div className="text-[11px] uppercase tracking-wider text-muted-foreground mb-2">Where they came from</div>
-                        {flowList(segMovement.origins, 'None joined.')}
-                      </div>
-                    </div>
-                  </div>
+            {/* Sub-tabs + single search bar */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5">
+              <SegmentedControl<MovementSubTab>
+                value={movementSub}
+                ariaLabel="Movement queues"
+                options={[
+                  { value: 'leaving', label: `Leaving soon (${segMovement.leaving.length})` },
+                  { value: 'joining', label: `Joining soon (${segMovement.arriving.length})` },
+                  { value: 'bouncing', label: `Bouncing (${segMovement.cycling.length})` },
+                ]}
+                onChange={switchMovementSub}
+              />
 
-                  <div className="rounded-xl border border-border bg-card/60 overflow-hidden">
-                    <div className="px-4 py-3 border-b border-border text-xs font-semibold text-foreground">Bouncing offers ({MOVEMENT_DAYS}d)</div>
-                    {segMovement.cycling.length === 0 ? (
-                      <p className="p-4 text-xs text-muted-foreground">No offer in this segment bounced.</p>
-                    ) : (
-                      <ul className="divide-y divide-border/60">
-                        {segMovement.cycling.slice(0, MOVEMENT_LIMIT).map((row) => (
-                          <li key={row.offerId}>
-                            <a href={href(['offers', row.offerId])} className="flex items-start justify-between gap-3 px-4 py-2.5 hover:bg-muted/35 transition-colors">
-                              <span className="text-xs text-foreground line-clamp-2 leading-snug min-w-0">{row.productName ?? row.offerId}</span>
-                              <Badge variant="neutral" className="shrink-0 font-mono">
-                                <Repeat className="size-3" />
-                                {row.cycles} {row.cycles === 1 ? 'switch' : 'switches'}
-                              </Badge>
+              <div className="relative w-full md:w-72">
+                <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={movementSearch}
+                  onChange={(e) => {
+                    setMovementSearch(e.target.value)
+                    setMovementPage(0)
+                  }}
+                  placeholder="Filter by offer or segment…"
+                  aria-label="Filter movement offers"
+                  className={`${INPUT} w-full pl-9 pr-8`}
+                />
+                {movementSearch && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMovementSearch('')
+                      setMovementPage(0)
+                    }}
+                    aria-label="Clear filter"
+                    className="absolute right-2 top-1.5 p-0.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted/70"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Single full-width paginated table / narrow 2-line cards */}
+            <TableCard
+              page={safePage}
+              totalPages={totalPages}
+              totalCount={activeTotal}
+              pageSize={MOVEMENT_PAGE_SIZE}
+              loading={false}
+              onPage={setMovementPage}
+              cards={
+                <div className="divide-y divide-border/60 bg-card/40">
+                  {movementSub !== 'bouncing' &&
+                    (movementSub === 'leaving' ? pageLeaving : pageJoining).map((row) => {
+                      const other = movementSub === 'leaving' ? row.predictedSegment! : row.segment
+                      const otherLabel = pricingName(other)
+                      const ruleChanges = ownPricingLabel !== otherLabel
+                      const days = row.daysToSwitch ?? 7
+                      return (
+                        <div
+                          key={row.offerId}
+                          onClick={() => navigate(href(['offers', row.offerId]))}
+                          className="p-3 hover:bg-muted/35 transition-colors cursor-pointer flex flex-col gap-1.5 text-xs"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <a
+                              href={href(['offers', row.offerId])}
+                              onClick={(e) => e.stopPropagation()}
+                              className="font-medium text-foreground hover:underline line-clamp-2 leading-snug min-w-0 flex-1"
+                            >
+                              {row.productName ?? row.offerId}
                             </a>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
+                            <Badge variant={days <= 2 ? 'destructive' : 'warning'} className="shrink-0">
+                              {when(days)}
+                            </Badge>
+                          </div>
+                          <div className="flex flex-col gap-0.5 text-[11px]">
+                            <div className="flex items-start gap-1.5">
+                              <span className="text-muted-foreground shrink-0">{movementSub === 'leaving' ? '→' : '←'}</span>
+                              <SegmentChip id={other} segments={segments} full />
+                            </div>
+                            {ruleChanges && (
+                              <span className="text-warning pl-4">
+                                {movementSub === 'leaving' ? `→ ${otherLabel}` : `From ${otherLabel}`}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      )
+                    })}
+
+                  {movementSub === 'bouncing' &&
+                    pageBouncing.map((row) => (
+                      <div
+                        key={row.offerId}
+                        onClick={() => navigate(href(['offers', row.offerId]))}
+                        className="p-3 hover:bg-muted/35 transition-colors cursor-pointer flex flex-col gap-1.5 text-xs"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <a
+                            href={href(['offers', row.offerId])}
+                            onClick={(e) => e.stopPropagation()}
+                            className="font-medium text-foreground hover:underline line-clamp-2 leading-snug min-w-0 flex-1"
+                          >
+                            {row.productName ?? row.offerId}
+                          </a>
+                          <Badge variant="neutral" className="shrink-0 font-mono">
+                            <Repeat className="size-3" />
+                            {row.cycles} {row.cycles === 1 ? 'switch' : 'switches'}
+                          </Badge>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground font-mono">
+                          <span>{row.moves} moves</span>
+                          <span>·</span>
+                          <span>{row.segments} segments</span>
+                          <span>·</span>
+                          <span>last {row.lastChangeDay}</span>
+                        </div>
+                      </div>
+                    ))}
+
+                  {activeTotal === 0 && (
+                    <div className="p-6 text-center text-xs text-muted-foreground flex flex-col items-center gap-2">
+                      <span>{emptyQueueText}</span>
+                      {q && (
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            setMovementSearch('')
+                            setMovementPage(0)
+                          }}
+                        >
+                          Clear filter
+                        </Button>
+                      )}
+                    </div>
+                  )}
                 </div>
-              )}
-            </>
-          )}
-        </section>
-      )}
+              }
+            >
+              <thead className="bg-background/60 text-muted-foreground font-medium">
+                {movementSub === 'bouncing' ? (
+                  <tr>
+                    <th className="px-4 py-3">Offer</th>
+                    <th className="px-4 py-3">Activity</th>
+                    <th className="px-4 py-3 whitespace-nowrap">Last change</th>
+                    <th className="px-4 py-3 text-right whitespace-nowrap">Cycles</th>
+                  </tr>
+                ) : (
+                  <tr>
+                    <th className="px-4 py-3">Offer</th>
+                    <th className="px-4 py-3">{movementSub === 'leaving' ? 'Moving to' : 'Coming from'}</th>
+                    <th className="px-4 py-3">{movementSub === 'leaving' ? 'New strategy' : 'Incoming strategy'}</th>
+                    <th className="px-4 py-3 text-right whitespace-nowrap">ETA</th>
+                  </tr>
+                )}
+              </thead>
+              <tbody className="divide-y divide-border/60 bg-card/40">
+                {movementSub !== 'bouncing' &&
+                  (movementSub === 'leaving' ? pageLeaving : pageJoining).map((row) => {
+                    const other = movementSub === 'leaving' ? row.predictedSegment! : row.segment
+                    const otherLabel = pricingName(other)
+                    const ruleChanges = ownPricingLabel !== otherLabel
+                    const days = row.daysToSwitch ?? 7
+                    return (
+                      <tr
+                        key={row.offerId}
+                        onClick={() => navigate(href(['offers', row.offerId]))}
+                        className="hover:bg-muted/35 transition-colors cursor-pointer align-middle"
+                      >
+                        <OfferCell productName={row.productName} offerId={row.offerId} />
+                        <td className="px-4 py-3">
+                          <SegmentChip id={other} segments={segments} full />
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          {ruleChanges ? (
+                            <span className="text-warning font-medium">
+                              {movementSub === 'leaving' ? `→ ${otherLabel}` : `From ${otherLabel}`}
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground">No change</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                          <Badge variant={days <= 2 ? 'destructive' : 'warning'}>{when(days)}</Badge>
+                        </td>
+                      </tr>
+                    )
+                  })}
+
+                {movementSub === 'bouncing' &&
+                  pageBouncing.map((row) => (
+                    <tr
+                      key={row.offerId}
+                      onClick={() => navigate(href(['offers', row.offerId]))}
+                      className="hover:bg-muted/35 transition-colors cursor-pointer align-middle"
+                    >
+                      <OfferCell productName={row.productName} offerId={row.offerId} />
+                      <td className="px-4 py-3 font-mono text-muted-foreground whitespace-nowrap">
+                        {row.moves} moves · {row.segments} segments
+                      </td>
+                      <td className="px-4 py-3 font-mono text-muted-foreground whitespace-nowrap">{row.lastChangeDay}</td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <Badge variant="neutral" className="font-mono">
+                          <Repeat className="size-3" />
+                          {row.cycles} {row.cycles === 1 ? 'switch' : 'switches'}
+                        </Badge>
+                      </td>
+                    </tr>
+                  ))}
+
+                {activeTotal === 0 && (
+                  <EmptyRow columns={4}>
+                    <div className="flex flex-col items-center gap-2">
+                      <span>{emptyQueueText}</span>
+                      {q && (
+                        <Button
+                          variant="outline"
+                          onClick={() => {
+                            setMovementSearch('')
+                            setMovementPage(0)
+                          }}
+                        >
+                          Clear filter
+                        </Button>
+                      )}
+                    </div>
+                  </EmptyRow>
+                )}
+              </tbody>
+            </TableCard>
+          </section>
+        )
+      })()}
 
       {activeTab === 'traits' && (() => {
         const scales = (cluster.scalerStats && 'scales' in cluster.scalerStats ? cluster.scalerStats.scales : cluster.scalerStats) as

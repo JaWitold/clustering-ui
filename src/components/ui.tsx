@@ -162,10 +162,10 @@ export const SummaryStrip: React.FC<{ items: { label: string; value: React.React
   </div>
 )
 
-export const SegmentChip: React.FC<{ id: number; segments: AuctionSegment[] }> = ({ id, segments }) => (
-  <span className="inline-flex items-center gap-1.5 text-xs text-foreground whitespace-nowrap max-w-[12rem]">
+export const SegmentChip: React.FC<{ id: number; segments: AuctionSegment[]; full?: boolean }> = ({ id, segments, full = false }) => (
+  <span className={`inline-flex items-center gap-1.5 text-xs text-foreground ${full ? 'min-w-0 leading-snug' : 'whitespace-nowrap max-w-[12rem]'}`}>
     <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: segmentColor(id, segments) }} />
-    <span className="truncate">{segmentName(id, segments)}</span>
+    <span className={full ? 'break-words' : 'truncate'}>{segmentName(id, segments)}</span>
   </span>
 )
 
@@ -445,12 +445,14 @@ export const Toolbar: React.FC<{
 export const TableCard: React.FC<{
   page: number
   totalPages?: number
+  totalCount?: number
+  pageSize?: number
   loading: boolean
   onPage: (page: number) => void
   cards?: React.ReactNode
   breakpoint?: 'md' | 'lg'
   children: React.ReactNode
-}> = ({ page, totalPages, loading, onPage, cards, breakpoint = 'md', children }) => {
+}> = ({ page, totalPages, totalCount, pageSize, loading, onPage, cards, breakpoint = 'md', children }) => {
   const hideCards = breakpoint === 'lg' ? 'lg:hidden' : 'md:hidden'
   const showTable = breakpoint === 'lg' ? 'hidden lg:block' : 'hidden md:block'
   return (
@@ -461,8 +463,24 @@ export const TableCard: React.FC<{
       </div>
       <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-t border-border bg-background/50 text-xs">
         <div className="text-muted-foreground">
-          Page <span className="font-semibold text-foreground">{page + 1}</span>
-          {totalPages !== undefined && <span> of {Math.max(totalPages, 1)}</span>}
+          {totalCount !== undefined && pageSize !== undefined ? (
+            totalCount === 0 ? (
+              'Showing 0'
+            ) : (
+              <>
+                Showing{' '}
+                <span className="font-semibold text-foreground font-mono">
+                  {page * pageSize + 1}–{Math.min((page + 1) * pageSize, totalCount)}
+                </span>{' '}
+                of <span className="font-semibold text-foreground font-mono">{totalCount}</span>
+              </>
+            )
+          ) : (
+            <>
+              Page <span className="font-semibold text-foreground">{page + 1}</span>
+              {totalPages !== undefined && <span> of {Math.max(totalPages, 1)}</span>}
+            </>
+          )}
         </div>
         <div className="flex items-center gap-2">
           <button

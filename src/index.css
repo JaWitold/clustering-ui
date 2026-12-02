@@ -82,7 +82,10 @@
   stroke-width: 2px;
 }
 
-/* Dark-surface styling for Blockly Zelos literal & dropdown fields */
+/* Dark-surface styling for Blockly Zelos literal, full-block number, & dropdown fields */
+.injectionDiv .blocklyBlock:has(> .blocklyFullBlockField) > .blocklyPath {
+  fill: #27272a !important;
+}
 .injectionDiv .blocklyEditableField > rect.blocklyFieldRect {
   fill: #27272a !important;
   stroke: #3f3f46 !important;
