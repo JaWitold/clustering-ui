@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { AlertCircle, Archive, Check, HelpCircle, MoreHorizontal, RefreshCw, SlidersHorizontal, Sparkles, X } from 'lucide-react'
+import { AlertCircle, Archive, HelpCircle, MoreHorizontal, RefreshCw, SlidersHorizontal, Sparkles, X } from 'lucide-react'
 import type { Centroid, Cluster, FeatureVectorRow } from '../types/clustering'
 import { FEATURE_GROUPS } from '../types/clustering'
 import { api, ApiError } from '../api/client'
@@ -14,6 +14,7 @@ import { ClusterComparison } from './ClusterComparison'
 import { PlotlyChart } from './PlotlyChart'
 import { useTheme } from './theme-provider'
 import { Badge, Button, ErrorBox, INPUT, PageHeader, SegmentedControl, UnderlineTabs } from './ui'
+import { Checkbox } from './ui/checkbox'
 
 type ReviewTab = 'compare' | 'map'
 type VizMode = 'pca' | 'tsne' | 'scatter'
@@ -870,46 +871,38 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
                 <label
-                  className={`flex items-center gap-2 ${canVoronoi ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'}`}
+                  className={`flex items-center gap-2 select-none ${canVoronoi ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'}`}
                   title={canVoronoi ? 'Partition the 2D canvas around projected centroids' : 'Voronoi requires at least 2 centroids'}
                 >
-                  <input
-                    type="checkbox"
+                  <Checkbox
                     checked={canVoronoi && showVoronoi}
                     disabled={!canVoronoi}
-                    onChange={(e) => patchMapQuery({ voronoi: e.target.checked ? '1' : '0' })}
-                    className="rounded bg-background border-border text-primary"
+                    onCheckedChange={(checked) => patchMapQuery({ voronoi: checked === true ? '1' : '0' })}
                   />
                   <span>Voronoi regions</span>
                 </label>
                 {vizMode !== 'tsne' && (
-                  <label className="flex items-center gap-2 cursor-pointer" title="Overlay sampled offer vectors">
-                    <input
-                      type="checkbox"
+                  <label className="flex items-center gap-2 cursor-pointer select-none" title="Overlay sampled offer vectors">
+                    <Checkbox
                       checked={showOfferDots}
-                      onChange={(e) => patchMapQuery({ offers: e.target.checked ? '1' : '0' })}
-                      className="rounded bg-background border-border text-primary"
+                      onCheckedChange={(checked) => patchMapQuery({ offers: checked === true ? '1' : '0' })}
                     />
                     <span>Offer dots</span>
                   </label>
                 )}
                 {hasAnchorDrift && vizMode !== 'tsne' && (
-                  <label className="flex items-center gap-2 cursor-pointer" title="Show weekly anchor shift">
-                    <input
-                      type="checkbox"
+                  <label className="flex items-center gap-2 cursor-pointer select-none" title="Show weekly anchor shift">
+                    <Checkbox
                       checked={showDriftVectors}
-                      onChange={(e) => setShowDriftVectors(e.target.checked)}
-                      className="rounded bg-background border-border text-primary"
+                      onCheckedChange={(checked) => setShowDriftVectors(checked === true)}
                     />
                     <span>Drift arrows</span>
                   </label>
                 )}
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <Checkbox
                     checked={scaleBubbleSize}
-                    onChange={(e) => setScaleBubbleSize(e.target.checked)}
-                    className="rounded bg-background border-border text-primary"
+                    onCheckedChange={(checked) => setScaleBubbleSize(checked === true)}
                   />
                   <span>Size by offers</span>
                 </label>
@@ -1086,18 +1079,10 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
                 </p>
                 <div className="flex items-center gap-3 shrink-0 self-start sm:self-auto">
                   <label className="inline-flex items-center gap-2 text-xs text-muted-foreground hover:text-foreground cursor-pointer select-none whitespace-nowrap">
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={inspectorShowMlScaled}
-                      onChange={(e) => setInspectorShowMlScaled(e.target.checked)}
-                      className="peer sr-only"
+                      onCheckedChange={(checked) => setInspectorShowMlScaled(checked === true)}
                     />
-                    <span
-                      aria-hidden="true"
-                      className="size-3.5 rounded border border-input bg-background flex items-center justify-center transition-colors peer-checked:border-primary peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring/50 text-primary-foreground"
-                    >
-                      {inspectorShowMlScaled && <Check className="size-2.5 stroke-[3]" />}
-                    </span>
                     <span>ML scaled</span>
                   </label>
                   <SegmentedControl

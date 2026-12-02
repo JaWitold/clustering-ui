@@ -1,12 +1,15 @@
 // Small pieces shared by the views: inputs, surfaces, tabs, segment chips, paged tables, buttons & badges.
 import React, { useEffect, useRef, useState } from 'react'
 import { AlertCircle, ArrowLeft, Calendar, Check, ChevronLeft, ChevronRight, Copy, RefreshCw, Search } from 'lucide-react'
+import { cn } from 'cn'
 import type { AuctionSegment } from '../types/clustering'
 import { addDays, segmentColor, segmentName } from '../utils/drift'
 import { shortUuid } from '../utils/featureFormat'
+import { Badge as ShadcnBadge } from './ui/badge'
+import { Button as ShadcnButton } from './ui/button'
 
 export const INPUT =
-  'bg-background border border-border rounded-lg px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-primary'
+  'bg-background dark:bg-input/30 border border-border dark:border-input rounded-lg px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50'
 
 export const CARD = 'bg-card border border-border rounded-xl'
 
@@ -525,14 +528,14 @@ export const ErrorBox: React.FC<{ message: string }> = ({ message }) => (
 type ButtonVariant = 'default' | 'secondary' | 'outline' | 'ghost' | 'destructive'
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  default: 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm focus-visible:ring-2 focus-visible:ring-ring/70',
+  default: 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm',
   secondary: 'bg-muted text-foreground hover:bg-muted/80',
   outline: 'border border-border bg-transparent text-foreground hover:bg-muted/60',
   ghost: 'text-muted-foreground hover:text-foreground hover:bg-muted/50',
   destructive: 'border border-rose-500/40 bg-rose-500/10 text-rose-700 hover:bg-rose-500/20 dark:bg-rose-950/40 dark:text-rose-200 dark:hover:bg-rose-950/70',
 }
 
-/** Domain-free button/link primitive for primary and supporting actions. */
+/** Domain-free button/link primitive backed by shadcn Button. */
 export const Button: React.FC<{
   href?: string
   type?: 'button' | 'submit'
@@ -543,37 +546,32 @@ export const Button: React.FC<{
   className?: string
   children: React.ReactNode
 }> = ({ href, type = 'button', onClick, disabled, title, variant = 'default', className = '', children }) => {
-  const cls = `inline-flex items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-semibold transition-colors focus:outline-none disabled:opacity-50 disabled:pointer-events-none ${BUTTON_VARIANTS[variant]} ${className}`
+  const cls = cn('h-auto px-3.5 py-2 text-xs font-semibold rounded-lg', BUTTON_VARIANTS[variant], className)
   if (href) {
     return (
-      <a href={href} title={title} className={cls}>
-        {children}
-      </a>
+      <ShadcnButton asChild variant={variant} className={cls}>
+        <a href={href} title={title}>
+          {children}
+        </a>
+      </ShadcnButton>
     )
   }
   return (
-    <button type={type} onClick={onClick} disabled={disabled} title={title} className={cls}>
+    <ShadcnButton type={type} onClick={onClick} disabled={disabled} title={title} variant={variant} className={cls}>
       {children}
-    </button>
+    </ShadcnButton>
   )
 }
 
 type BadgeVariant = 'neutral' | 'accent' | 'warning' | 'destructive'
 
-const BADGE_VARIANTS: Record<BadgeVariant, string> = {
-  neutral: 'border-border bg-muted/60 text-muted-foreground',
-  accent: 'border-purple-500/35 bg-purple-500/10 text-purple-700 dark:text-purple-200',
-  warning: 'border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-200',
-  destructive: 'border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-200',
-}
-
-/** Domain-free subtle status pill backed by semantic color roles. */
+/** Domain-free subtle status pill backed by shadcn Badge semantic variants. */
 export const Badge: React.FC<{ variant?: BadgeVariant; className?: string; children: React.ReactNode }> = ({
   variant = 'neutral',
   className = '',
   children,
 }) => (
-  <span className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-medium ${BADGE_VARIANTS[variant]} ${className}`}>
+  <ShadcnBadge variant={variant === 'destructive' ? 'danger' : variant} className={cn('h-auto rounded-md px-2 py-0.5 text-[11px] font-medium', className)}>
     {children}
-  </span>
+  </ShadcnBadge>
 )

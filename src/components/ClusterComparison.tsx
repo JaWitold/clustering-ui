@@ -15,6 +15,7 @@ import { segmentColor } from '../utils/drift'
 import { PlotlyChart } from './PlotlyChart'
 import { useTheme } from './theme-provider'
 import { Badge, Button, ErrorBox, INPUT, SegmentedControl, SummaryStrip } from './ui'
+import { Checkbox } from './ui/checkbox'
 
 interface ClusterComparisonProps {
   /** Cluster cards (list endpoint) used to pick the counterpart. */
@@ -992,12 +993,10 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
               ) : (
                 <div className="p-3 bg-background/40 space-y-2">
                   <div className="px-1 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                    <label className="inline-flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
+                    <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                      <Checkbox
                         checked={hideUnchanged}
-                        onChange={(e) => setHideUnchanged(e.target.checked)}
-                        className="rounded bg-background border-border text-primary"
+                        onCheckedChange={(checked) => setHideUnchanged(checked === true)}
                       />
                       <span>Hide unchanged rows &amp; features</span>
                     </label>

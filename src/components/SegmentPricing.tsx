@@ -7,6 +7,8 @@ import { href } from '../router'
 import { errorMessage } from '../utils/drift'
 import { formatStrategyPair } from '../utils/featureFormat'
 import { Badge, Button, ErrorBox, INPUT } from './ui'
+import { Checkbox } from './ui/checkbox'
+import { Input } from './ui/input'
 
 interface SegmentPricingProps {
   segment: AuctionSegment
@@ -288,17 +290,20 @@ const StrategyModal: React.FC<{
           {select('lastFreeChangeHikeStrategy', 'Last free change: raise', HIKE_STRATEGY_NAMES)}
         </div>
 
-        <label className="flex items-center gap-2 text-foreground/90">
-          <input type="checkbox" checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
-          Active (unticked = segment uses the global default)
+        <label className="flex items-center gap-2 text-foreground/90 cursor-pointer select-none">
+          <Checkbox
+            checked={form.enabled}
+            onCheckedChange={(checked) => setForm({ ...form, enabled: checked === true })}
+          />
+          <span>Active (unticked = segment uses the global default)</span>
         </label>
 
-        <input
+        <Input
           value={form.note ?? ''}
           onChange={(e) => setForm({ ...form, note: e.target.value })}
           placeholder="Note, e.g. why these rules"
           aria-label="Note"
-          className="w-full bg-background border border-border rounded-lg p-2 text-foreground"
+          className="h-9 text-xs"
         />
 
         <div className="flex justify-between pt-3 border-t border-border">

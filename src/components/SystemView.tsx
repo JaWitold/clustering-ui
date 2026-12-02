@@ -41,6 +41,7 @@ function renderMessageWithIntactDay(message: string, day: string) {
   ))
 }
 import { Badge, Button, ErrorBox, INPUT, IsoDateInput, PageHeader, UnderlineTabs } from './ui'
+import { Checkbox } from './ui/checkbox'
 import {
   CodeBlock,
   CodeBlockActions,
@@ -670,12 +671,10 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
               )}
             </div>
 
-            <label className="flex items-center gap-2 text-muted-foreground cursor-pointer">
-              <input
-                type="checkbox"
+            <label className="flex items-center gap-2 text-muted-foreground cursor-pointer select-none">
+              <Checkbox
                 checked={autoRefresh}
-                onChange={(e) => setAutoRefresh(e.target.checked)}
-                className="rounded bg-background border-border text-primary"
+                onCheckedChange={(checked) => setAutoRefresh(checked === true)}
               />
               <span>Auto-refresh (5s)</span>
             </label>
