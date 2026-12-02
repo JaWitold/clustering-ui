@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { TRAITS, formatStrategyName, formatStrategyPair, level, money, shortUuid, suggestName } from '../src/utils/featureFormat.ts'
+import { TRAITS, formatStrategyName, formatStrategyPair, level, money, shortUuid, suggestName, typicalDeltaBadge } from '../src/utils/featureFormat.ts'
 
 test('source values read in business units', () => {
   assert.equal(TRAITS.priceLevel.format(Math.log(1234)), '€12.34')
@@ -9,6 +9,9 @@ test('source values read in business units', () => {
   assert.equal(TRAITS.competitors.format(Math.log1p(8.2)), '8.2')
   assert.equal(TRAITS.firstPositionShare.format(0.4), '40.0%')
   assert.equal(TRAITS.changeRateTop3.format(Math.log1p(0.1)), '2.4 / day')
+  assert.equal(TRAITS.reactionTime.format(Math.log(30)), '< 1 min')
+  assert.equal(TRAITS.reactionTime.format(Math.log(120)), '2 min')
+  assert.equal(TRAITS.reactionTime.format(Math.log(3595)), '1.0 h')
   assert.equal(TRAITS.reactionTime.format(Math.log(3 * 3600)), '3.0 h')
   assert.equal(TRAITS.cutSize.format(Math.log(100 / 90)), '10.0%')
   assert.equal(TRAITS.cutHikeBalance.format(-0.25), '25% more hikes')
@@ -24,6 +27,17 @@ test('level bands on the scaled value', () => {
   assert.equal(level(0.5), 'High')
   assert.equal(level(0.49), 'Typical')
   assert.equal(level(-0.5), 'Low')
+})
+
+test('typicalDeltaBadge maps thresholds into business direction and strength', () => {
+  assert.deepEqual(typicalDeltaBadge(2.02), { label: '↑ Much higher', direction: 'up', emphasis: 'strong' })
+  assert.deepEqual(typicalDeltaBadge(1.5), { label: '↑ Much higher', direction: 'up', emphasis: 'strong' })
+  assert.deepEqual(typicalDeltaBadge(0.5), { label: '↑ Higher', direction: 'up', emphasis: 'moderate' })
+  assert.deepEqual(typicalDeltaBadge(0.49), { label: 'Typical', direction: 'typical', emphasis: 'muted' })
+  assert.deepEqual(typicalDeltaBadge(-0.49), { label: 'Typical', direction: 'typical', emphasis: 'muted' })
+  assert.deepEqual(typicalDeltaBadge(-0.5), { label: '↓ Lower', direction: 'down', emphasis: 'moderate' })
+  assert.deepEqual(typicalDeltaBadge(-1.5), { label: '↓ Much lower', direction: 'down', emphasis: 'strong' })
+  assert.deepEqual(typicalDeltaBadge(Number.NaN), { label: '—', direction: 'missing', emphasis: 'muted' })
 })
 
 test('suggested name comes from the two most distinctive traits', () => {

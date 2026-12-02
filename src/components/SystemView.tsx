@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
+  AlertTriangle,
   Check,
   CheckCircle2,
   ChevronLeft,
@@ -18,9 +19,29 @@ import type { Cluster, ClusteringRun, RunMarking, RunType } from '../types/clust
 import { api } from '../api/client'
 import { href, navigate, useRoute } from '../router'
 import { addDays, errorMessage, formatJobType, formatTime24, yesterday } from '../utils/drift'
-import { Badge, Button, ErrorBox, INPUT, IsoDateInput, PageHeader, UnderlineTabs } from './ui'
+import {
+  ALL_PIPELINE_STAGES,
+  PIPELINE_DOWNSTREAM_STAGES,
+  PIPELINE_PREP_STAGES,
+  computePipelineStatuses,
+  getPipelineStageWarning,
+  type PipelineStageDef,
+  type PipelineStageId,
+  type StageStatusBadge,
+} from '../utils/pipelineStages'
 
-type StageId = 'measure' | 'vectorize' | 'train' | 'assign' | 'update'
+/** Keep ISO target dates together on one line so `YYYY-MM-DD` never wraps across hyphens. */
+function renderMessageWithIntactDay(message: string, day: string) {
+  if (!day || !message.includes(day)) return message
+  const parts = message.split(day)
+  return parts.map((part, idx) => (
+    <span key={idx}>
+      {part}
+      {idx < parts.length - 1 && <span className="whitespace-nowrap font-mono">{day}</span>}
+    </span>
+  ))
+}
+import { Badge, Button, ErrorBox, INPUT, IsoDateInput, PageHeader, UnderlineTabs } from './ui'
 
 type RetryState =
   | { status: 'idle' }
@@ -36,14 +57,6 @@ const STRIP_TYPES: { type: RunType; label: string; schedule: string }[] = [
   { type: 'DailyAssignment', label: formatJobType('DailyAssignment'), schedule: 'daily 01:00' },
   { type: 'WeeklyUpdate', label: formatJobType('WeeklyUpdate'), schedule: 'Mon 03:00' },
   { type: 'Training', label: formatJobType('Training'), schedule: 'on demand' },
-]
-
-const STAGES: { id: StageId; label: string; hint: string }[] = [
-  { id: 'assign', label: 'Daily assignment', hint: 'Assigns vectorised offers of a finished day to the live grouping.' },
-  { id: 'update', label: 'Weekly centroid update', hint: 'Moves live grouping centroids toward their offers for the window ending on a day.' },
-  { id: 'measure', label: 'Measure market days', hint: 'Replays parser history hour by hour to compute daily market metrics.' },
-  { id: 'vectorize', label: 'Vectorize features', hint: 'Aggregates 14 market days into 19-feature vectors for a day.' },
-  { id: 'train', label: 'Model training', hint: 'Fits scaler and trains candidate k-means groupings across k range.' },
 ]
 
 const isRetryable = (run: ClusteringRun): boolean => run.marking === 'Failed' && RETRYABLE.includes(run.type)
@@ -1068,10 +1081,53 @@ const ElbowPlot: React.FC<{
   )
 }
 
+const StageStatusPill: React.FC<{ badge: StageStatusBadge; title?: string }> = ({ badge, title }) => {
+  const icon =
+    badge.kind === 'done' ? (
+      <Check className="size-3 shrink-0" />
+    ) : badge.kind === 'failed' ? (
+      <X className="size-3 shrink-0" />
+    ) : badge.kind === 'loading' || badge.kind === 'running' ? (
+      <RefreshCw className="size-3 shrink-0 animate-spin" />
+    ) : null
+
+  if (badge.tone === 'success') {
+    return (
+      <span
+        title={title}
+        className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300 shrink-0"
+      >
+        {icon}
+        <span>{badge.label}</span>
+      </span>
+    )
+  }
+  if (badge.tone === 'info') {
+    return (
+      <span
+        title={title}
+        className="inline-flex items-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-200 shrink-0"
+      >
+        {icon}
+        <span>{badge.label}</span>
+      </span>
+    )
+  }
+  const variant = badge.tone === 'danger' ? 'destructive' : badge.tone === 'warning' ? 'warning' : 'neutral'
+  return (
+    <span title={title} className="shrink-0">
+      <Badge variant={variant}>
+        {icon}
+        <span>{badge.label}</span>
+      </Badge>
+    </span>
+  )
+}
+
 const StageRunnerModal: React.FC<{ onClose: () => void; onTriggered: () => void }> = ({ onClose, onTriggered }) => {
-  const [stage, setStage] = useState<StageId>('assign')
+  const [stage, setStage] = useState<PipelineStageId>('assign')
   const [day, setDay] = useState(yesterday)
-  const [from, setFrom] = useState(() => addDays(yesterday(), -6))
+  const [from, setFrom] = useState(yesterday)
   const [to, setTo] = useState(yesterday)
   const [minSegments, setMinSegments] = useState(3)
   const [maxSegments, setMaxSegments] = useState(6)
@@ -1079,8 +1135,96 @@ const StageRunnerModal: React.FC<{ onClose: () => void; onTriggered: () => void 
   const [restarts, setRestarts] = useState(5)
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
+  const [checkNonce, setCheckNonce] = useState(0)
 
-  const current = STAGES.find((s) => s.id === stage)!
+  const [readiness, setReadiness] = useState<{
+    loading: boolean
+    runs: ClusteringRun[]
+    vectorsCount: number | null
+    vectorsError: boolean
+    hasPromotedCluster: boolean | null
+  }>({
+    loading: true,
+    runs: [],
+    vectorsCount: null,
+    vectorsError: false,
+    hasPromotedCluster: null,
+  })
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !busy) onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [busy, onClose])
+
+  useEffect(() => {
+    let stale = false
+    Promise.resolve()
+      .then(async () => {
+        if (!stale) setReadiness((prev) => ({ ...prev, loading: true, vectorsError: false }))
+        const [runsRes, versionsRes, promotedRes] = await Promise.all([
+          api.listRuns({ dayFrom: day, dayTo: day, 'per-page': 20 }).catch(() => ({ runs: [] as ClusteringRun[] })),
+          api.listVectorVersions().catch(() => []),
+          api.listClusters({ marking: 'Promoted' }).catch(() => null),
+        ])
+
+        const vectorVersion = versionsRes.find((v) => v.marking === 'Promoted') ?? versionsRes[0]
+        let vectorsCount: number | null = null
+        let vectorsError = false
+        if (vectorVersion) {
+          try {
+            const vecRes = await api.listVectors(vectorVersion.name, { day, 'per-page': 10 })
+            vectorsCount = vecRes.totalCount ?? vecRes.vectors.length
+          } catch {
+            vectorsError = true
+          }
+        } else {
+          vectorsError = true
+        }
+
+        if (stale) return
+        setReadiness({
+          loading: false,
+          runs: runsRes.runs,
+          vectorsCount,
+          vectorsError,
+          hasPromotedCluster: promotedRes ? promotedRes.length > 0 : null,
+        })
+      })
+      .catch(() => {
+        if (stale) return
+        setReadiness((prev) => ({ ...prev, loading: false, vectorsError: true }))
+      })
+    return () => {
+      stale = true
+    }
+  }, [day, checkNonce])
+
+  const statuses = useMemo(
+    () =>
+      computePipelineStatuses({
+        runs: readiness.runs,
+        vectorsCount: readiness.vectorsCount,
+        loading: readiness.loading,
+        vectorsError: readiness.vectorsError,
+      }),
+    [readiness],
+  )
+
+  const warning = useMemo(
+    () =>
+      readiness.loading
+        ? null
+        : getPipelineStageWarning({
+            stage,
+            day,
+            statuses,
+            hasPromotedCluster: readiness.hasPromotedCluster,
+          }),
+    [readiness.loading, readiness.hasPromotedCluster, stage, day, statuses],
+  )
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1089,20 +1233,21 @@ const StageRunnerModal: React.FC<{ onClose: () => void; onTriggered: () => void 
     try {
       if (stage === 'measure') {
         await api.measureMarketDays({ from, to })
-        setResult({ ok: true, text: `Measure queued for ${from} to ${to}.` })
+        setResult({ ok: true, text: from === to ? `Measure market days queued for ${from}.` : `Measure market days queued for ${from} to ${to}.` })
       } else if (stage === 'vectorize') {
         await api.vectorizeAuctionFeatures({ day })
-        setResult({ ok: true, text: `Vectorize queued for ${day}.` })
+        setResult({ ok: true, text: `Vectorize features queued for ${day}.` })
       } else if (stage === 'train') {
         await api.trainClusters({ day, minSegments, maxSegments, iterations, restarts })
-        setResult({ ok: true, text: `Training queued for ${day} (k=${minSegments}..${maxSegments}).` })
+        setResult({ ok: true, text: `Model training queued for ${day} (k=${minSegments}..${maxSegments}).` })
       } else if (stage === 'assign') {
         await api.assignAuctionSegments({ day })
         setResult({ ok: true, text: `Daily assignment queued for ${day}.` })
       } else {
         await api.updateClusterCentroids({ day })
-        setResult({ ok: true, text: `Centroid update queued for window ending ${day}.` })
+        setResult({ ok: true, text: `Weekly centroid update queued for window ending ${day}.` })
       }
+      setCheckNonce((n) => n + 1)
       onTriggered()
     } catch (err) {
       setResult({ ok: false, text: errorMessage(err) })
@@ -1111,78 +1256,167 @@ const StageRunnerModal: React.FC<{ onClose: () => void; onTriggered: () => void 
     }
   }
 
+  const renderStageOption = (def: PipelineStageDef, extra?: React.ReactNode) => {
+    const selected = stage === def.id
+    const badge = statuses[def.id]
+    const tooltip =
+      def.id === 'measure' ? 'Runs asynchronously; completion is not listed in Run logs.' : undefined
+
+    return (
+      <div
+        className={`rounded-lg border transition-colors ${
+          selected ? 'border-primary/60 bg-primary/10' : 'border-border/80 bg-background/40 hover:bg-muted/40'
+        }`}
+      >
+        <label className="flex items-start gap-2.5 p-2.5 cursor-pointer">
+          <input
+            type="radio"
+            name="pipeline-stage"
+            value={def.id}
+            checked={selected}
+            onChange={() => {
+              setStage(def.id)
+              setResult(null)
+            }}
+            className="mt-0.5 accent-primary shrink-0"
+          />
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="font-medium text-foreground">
+                <span className="font-mono text-[11px] text-muted-foreground mr-1.5">{def.step}.</span>
+                {def.label}
+              </span>
+              <StageStatusPill badge={badge} title={tooltip} />
+            </div>
+            <p className="mt-0.5 text-[11px] text-muted-foreground">
+              {def.hint} <span className="text-muted-foreground/75">· {def.cadence}</span>
+            </p>
+          </div>
+        </label>
+        {selected && extra && <div className="px-3 pb-3 pt-1 pl-8 border-t border-border/50">{extra}</div>}
+      </div>
+    )
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Run pipeline stage"
+        aria-label="Run pipeline job"
         onClick={(e) => e.stopPropagation()}
-        className="bg-card border border-border rounded-xl w-full max-w-lg shadow-2xl overflow-hidden"
+        className="bg-card border border-border rounded-xl w-full max-w-xl max-h-[90vh] shadow-2xl flex flex-col overflow-hidden"
       >
-        <div className="flex items-center justify-between px-6 py-4 border-b border-border bg-background/60">
+        <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-border bg-background/60 shrink-0">
           <h3 className="text-base font-bold text-foreground">Run pipeline job</h3>
           <button type="button" onClick={onClose} aria-label="Close" className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted">
             <X className="size-5" />
           </button>
         </div>
 
-        <form onSubmit={submit} className="p-6 flex flex-col gap-4 text-xs">
+        <form onSubmit={submit} className="p-5 sm:p-6 overflow-y-auto flex flex-col gap-4 text-xs">
           <label className="flex flex-col gap-1.5">
-            <span className="font-medium text-foreground">Stage</span>
-            <select
-              value={stage}
-              onChange={(e) => {
-                setStage(e.target.value as StageId)
+            <span className="font-medium text-foreground">Target day</span>
+            <IsoDateInput
+              value={day}
+              onChange={(next) => {
+                if (!next) return
+                setDay(next)
+                setFrom(next)
+                setTo(next)
                 setResult(null)
               }}
-              className={`${INPUT} py-2`}
-            >
-              {STAGES.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-            <span className="text-muted-foreground">{current.hint}</span>
+              ariaLabel="Target day"
+              className="w-full"
+            />
           </label>
 
-          {stage === 'measure' ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <label className="flex flex-col gap-1.5">
-                <span className="font-medium text-foreground">From</span>
-                <IsoDateInput value={from} onChange={(next) => next && setFrom(next)} ariaLabel="From day" className="w-full" />
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="font-medium text-foreground">To</span>
-                <IsoDateInput value={to} onChange={(next) => next && setTo(next)} ariaLabel="To day" className="w-full" />
-              </label>
-            </div>
-          ) : (
-            <label className="flex flex-col gap-1.5">
-              <span className="font-medium text-foreground">Target day</span>
-              <IsoDateInput value={day} onChange={(next) => next && setDay(next)} ariaLabel="Target day" className="w-full" />
-            </label>
-          )}
+          <fieldset className="flex flex-col gap-2">
+            <legend className="font-medium text-foreground mb-1">Pipeline stage (select one to queue)</legend>
 
-          {stage === 'train' && (
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <label className="flex flex-col gap-1.5">
-                <span className="text-muted-foreground">Min k</span>
-                <input type="number" min={2} max={12} value={minSegments} onChange={(e) => setMinSegments(Number(e.target.value))} className={`${INPUT} font-mono py-2`} />
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-muted-foreground">Max k</span>
-                <input type="number" min={minSegments} max={16} value={maxSegments} onChange={(e) => setMaxSegments(Number(e.target.value))} className={`${INPUT} font-mono py-2`} />
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-muted-foreground">Iterations</span>
-                <input type="number" min={10} max={200} value={iterations} onChange={(e) => setIterations(Number(e.target.value))} className={`${INPUT} font-mono py-2`} />
-              </label>
-              <label className="flex flex-col gap-1.5">
-                <span className="text-muted-foreground">Restarts</span>
-                <input type="number" min={1} max={20} value={restarts} onChange={(e) => setRestarts(Number(e.target.value))} className={`${INPUT} font-mono py-2`} />
-              </label>
+            <div className="relative pl-3 border-l-2 border-border flex flex-col gap-2">
+              {PIPELINE_PREP_STAGES.map((def) => (
+                <div key={def.id} className="relative">
+                  <span className="absolute -left-3 top-4 w-3 border-t-2 border-border" aria-hidden="true" />
+                  {renderStageOption(
+                    def,
+                    def.id === 'measure' ? (
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                        <label className="flex flex-col gap-1">
+                          <span className="text-[11px] text-muted-foreground">From</span>
+                          <IsoDateInput value={from} onChange={(next) => next && setFrom(next)} ariaLabel="From day" className="w-full" />
+                        </label>
+                        <label className="flex flex-col gap-1">
+                          <span className="text-[11px] text-muted-foreground">To</span>
+                          <IsoDateInput value={to} onChange={(next) => next && setTo(next)} ariaLabel="To day" className="w-full" />
+                        </label>
+                      </div>
+                    ) : undefined,
+                  )}
+                </div>
+              ))}
+
+              <div className="pt-1 flex flex-col gap-2">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground pl-1">
+                  Downstream consumers (pick one)
+                </div>
+                {PIPELINE_DOWNSTREAM_STAGES.map((def) => (
+                  <div key={def.id} className="relative pl-3">
+                    <span className="absolute -left-3 top-4 w-6 border-t-2 border-border" aria-hidden="true" />
+                    {renderStageOption(
+                      def,
+                      def.id === 'train' ? (
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+                          <label className="flex flex-col gap-1">
+                            <span className="text-[11px] text-muted-foreground">Min k</span>
+                            <input type="number" min={2} max={12} value={minSegments} onChange={(e) => setMinSegments(Number(e.target.value))} className={`${INPUT} font-mono py-1.5`} />
+                          </label>
+                          <label className="flex flex-col gap-1">
+                            <span className="text-[11px] text-muted-foreground">Max k</span>
+                            <input type="number" min={minSegments} max={16} value={maxSegments} onChange={(e) => setMaxSegments(Number(e.target.value))} className={`${INPUT} font-mono py-1.5`} />
+                          </label>
+                          <label className="flex flex-col gap-1">
+                            <span className="text-[11px] text-muted-foreground">Iterations</span>
+                            <input type="number" min={10} max={200} value={iterations} onChange={(e) => setIterations(Number(e.target.value))} className={`${INPUT} font-mono py-1.5`} />
+                          </label>
+                          <label className="flex flex-col gap-1">
+                            <span className="text-[11px] text-muted-foreground">Restarts</span>
+                            <input type="number" min={1} max={20} value={restarts} onChange={(e) => setRestarts(Number(e.target.value))} className={`${INPUT} font-mono py-1.5`} />
+                          </label>
+                        </div>
+                      ) : undefined,
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </fieldset>
+
+          {warning && (
+            <div
+              role="status"
+              className={`p-3 rounded-lg border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                warning.tone === 'warning'
+                  ? 'border-amber-500/35 bg-amber-950/30 text-amber-200'
+                  : 'border-border bg-background/70 text-muted-foreground'
+              }`}
+            >
+              <span className="flex items-start gap-2">
+                {warning.tone === 'warning' && <AlertTriangle className="size-4 text-amber-400 shrink-0 mt-0.5" />}
+                <span>{renderMessageWithIntactDay(warning.message, day)}</span>
+              </span>
+              {warning.switchTo && warning.switchLabel && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStage(warning.switchTo!)
+                    setResult(null)
+                  }}
+                  className="shrink-0 font-medium text-amber-300 hover:text-amber-100 underline underline-offset-2 text-left sm:text-right"
+                >
+                  {warning.switchLabel}
+                </button>
+              )}
             </div>
           )}
 
@@ -1193,17 +1427,17 @@ const StageRunnerModal: React.FC<{ onClose: () => void; onTriggered: () => void 
               }`}
             >
               {result.ok ? <CheckCircle2 className="size-4 text-success shrink-0 mt-0.5" /> : <AlertCircle className="size-4 text-destructive shrink-0 mt-0.5" />}
-              <span>{result.text}</span>
+              <span>{renderMessageWithIntactDay(result.text, day)}</span>
             </div>
           )}
 
-          <div className="flex justify-end gap-2 pt-2 border-t border-border">
+          <div className="flex flex-wrap justify-end gap-2 pt-2 border-t border-border">
             <Button variant="outline" onClick={onClose}>
               Cancel
             </Button>
             <Button type="submit" disabled={busy}>
               {busy ? <RefreshCw className="size-3.5 animate-spin" /> : <Play className="size-3.5" />}
-              <span>Queue job</span>
+              <span>{busy ? 'Queuing…' : `Queue ${ALL_PIPELINE_STAGES.find((s) => s.id === stage)?.label ?? 'job'}`}</span>
             </Button>
           </div>
         </form>

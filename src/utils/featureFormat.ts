@@ -39,6 +39,39 @@ const lnRatio = (value: number): string => percent((Math.exp(value) - 1) * 100, 
 const share = (value: number): string => percent(value * 100)
 const perDay = (value: number): string => `${value.toFixed(1)} / day`
 
+/** Formats seconds into minutes when sub-hour (avoiding misleading `0.0 h`), or decimal hours otherwise. */
+const formatDurationSeconds = (seconds: number): string => {
+  if (!Number.isFinite(seconds) || seconds < 0) return '—'
+  if (seconds < 60) return '< 1 min'
+  const mins = Math.round(seconds / 60)
+  if (mins < 60) return `${mins} min`
+  return `${(seconds / 3600).toFixed(1)} h`
+}
+
+export interface TypicalDeltaInfo {
+  label: string
+  direction: 'up' | 'down' | 'typical' | 'missing'
+  emphasis: 'strong' | 'moderate' | 'muted'
+}
+
+/** Maps an IQR-scaled centroid feature to plain-language direction and tier relative to a typical offer. */
+export function typicalDeltaBadge(scaled: number): TypicalDeltaInfo {
+  if (!Number.isFinite(scaled)) {
+    return { label: '—', direction: 'missing', emphasis: 'muted' }
+  }
+  const abs = Math.abs(scaled)
+  if (abs < 0.5) {
+    return { label: 'Typical', direction: 'typical', emphasis: 'muted' }
+  }
+  const up = scaled > 0
+  const strong = abs >= 1.5
+  return {
+    label: up ? (strong ? '↑ Much higher' : '↑ Higher') : strong ? '↓ Much lower' : '↓ Lower',
+    direction: up ? 'up' : 'down',
+    emphasis: strong ? 'strong' : 'moderate',
+  }
+}
+
 // scaled = (value − market median) / IQR, so ±0.5 is half an interquartile range away from a typical auction
 export const level = (scaled: number): Level => (scaled >= 0.5 ? 'High' : scaled <= -0.5 ? 'Low' : 'Typical')
 
@@ -54,7 +87,7 @@ export const TRAITS: Record<string, Trait> = {
   changeRateMedian: { label: 'Typical seller changes', hint: 'Price changes per day by a typical seller', format: (v) => perDay(Math.expm1(v) * 24), words: ['sellers sit still', 'sellers reprice often'] },
   activeChangers: { label: 'Sellers changing price', hint: 'Share of sellers that changed their price', format: share, words: ['few repricers', 'many repricers'] },
   leaderChurn: { label: 'Leader changes', hint: 'How often the cheapest seller changes', format: (v) => perDay(Math.expm1(v)), words: ['stable leader', 'leader keeps changing'] },
-  reactionTime: { label: 'Time to be undercut', hint: 'Hours until a change of the cheapest price is undercut', format: (v) => `${(Math.exp(v) / 3600).toFixed(1)} h`, words: ['instant undercuts', 'slow undercuts'] },
+  reactionTime: { label: 'Time to be undercut', hint: 'Time until a change of the cheapest price is undercut', format: (v) => formatDurationSeconds(Math.exp(v)), words: ['instant undercuts', 'slow undercuts'] },
   reactionTimeMissing: { label: 'Days without reaction', hint: 'Share of days nobody reacted to a price change', format: share, words: ['changes get answered', 'changes go unanswered'] },
   undercutRate: { label: 'Our undercuts', hint: 'How often we undercut the cheapest seller', format: (v) => perDay(Math.expm1(v)), words: ['we rarely undercut', 'we undercut a lot'] },
   cutHikeBalance: {

@@ -1,9 +1,16 @@
-import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
-import { ArrowLeftRight, ArrowRight, ChevronRight, RefreshCw } from 'lucide-react'
+import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { ArrowLeftRight, ArrowRight, ChevronRight, HelpCircle, RefreshCw } from 'lucide-react'
 import type { Centroid, Cluster } from '../types/clustering'
 import { FEATURE_GROUPS } from '../types/clustering'
 import { api } from '../api/client'
 import { href } from '../router'
+import {
+  classifyCentroidChange,
+  computeSegmentMoves,
+  decodeFeatureDelta,
+  featureDisplayName,
+  type ComparisonSpace,
+} from '../utils/clusterComparison'
 import { segmentColor } from '../utils/drift'
 import { PlotlyChart } from './PlotlyChart'
 import { Badge, Button, ErrorBox, INPUT, SegmentedControl, SummaryStrip } from './ui'
@@ -107,9 +114,37 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
       return { forId: selected.id, swapped: typeof updater === 'function' ? updater(current) : updater }
     })
   }
-  const [space, setSpace] = useState<'scaled' | 'source'>('scaled')
+  const [space, setSpace] = useState<ComparisonSpace>('source')
+  const [chartView, setChartView] = useState<'shifts' | 'heatmap'>('shifts')
+  const [hideUnchanged, setHideUnchanged] = useState(true)
+  const [selectedShiftSegId, setSelectedShiftSegId] = useState<number | null>(null)
+  const [inertiaHover, setInertiaHover] = useState(false)
+  const [inertiaPinned, setInertiaPinned] = useState(false)
+  const inertiaHelpOpen = inertiaHover || inertiaPinned
+  const inertiaHelpRef = useRef<HTMLDivElement>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    const onDown = (event: MouseEvent) => {
+      if (inertiaHelpRef.current && !inertiaHelpRef.current.contains(event.target as Node)) {
+        setInertiaHover(false)
+        setInertiaPinned(false)
+      }
+    }
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setInertiaHover(false)
+        setInertiaPinned(false)
+      }
+    }
+    window.addEventListener('mousedown', onDown)
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('mousedown', onDown)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [])
 
   const { fromCluster, toCluster } = useMemo(() => {
     if (!counterpart) return { fromCluster: selected, toCluster: null }
@@ -183,19 +218,131 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
     const added = unmatchedTo.filter((b) => !usedB.has(b.id))
     shared.sort((x, y) => (x.how === y.how ? y.shift - x.shift : x.how === 'inherited' ? -1 : 1))
 
-    const pick = (c: Centroid) => (space === 'scaled' ? c.scaled : c.source)
-    const z = shared.map(({ a, b }) => featureNames.map((_, i) => (pick(b)[i] ?? 0) - (pick(a)[i] ?? 0)))
-    const custom = shared.map(({ a, b }) => featureNames.map((_, i) => [pick(a)[i] ?? 0, pick(b)[i] ?? 0]))
-    const maxAbs = z.reduce((m, row) => Math.max(m, ...row.map(Math.abs)), 0) || 1
+    const scaledZ = shared.map(({ a, b }) => featureNames.map((_, i) => (b.scaled[i] ?? 0) - (a.scaled[i] ?? 0)))
+    const hoverCells = shared.map(({ a, b, how }) =>
+      featureNames.map((fn, i) => {
+        const fromScaled = a.scaled[i] ?? 0
+        const toScaled = b.scaled[i] ?? 0
+        const fromSource = a.source[i] ?? 0
+        const toSource = b.source[i] ?? 0
+        const decoded = decodeFeatureDelta(fn, fromSource, toSource, fromScaled, toScaled)
+        const sDelta = toScaled - fromScaled
+        const matchNote = how === 'nearest' ? ` (vs ${segmentLabel(a)})` : ''
+        if (space === 'scaled') {
+          return [
+            fromScaled.toFixed(3),
+            toScaled.toFixed(3),
+            `${sDelta >= 0 ? '+' : ''}${sDelta.toFixed(3)} σ`,
+            `${segmentLabel(b)}${matchNote}`,
+          ]
+        }
+        return [decoded.fromText, decoded.toText, decoded.deltaText, `${segmentLabel(b)}${matchNote}`]
+      }),
+    )
+    const maxAbs = scaledZ.reduce((m, row) => Math.max(m, ...row.map(Math.abs)), 0) || 1
+    const shifted = shared.filter((p) => computeSegmentMoves(featureNames, p.a, p.b, 0.15).length > 0)
 
-    return { featureNames, shared, dropped, added, z, custom, maxAbs }
+    return { featureNames, shared, dropped, added, scaledZ, hoverCells, maxAbs, shifted }
   }, [fromCluster, toCluster, space])
 
-  const { plotData, plotLayout } = useMemo(() => {
-    if (!diff || !fromCluster || !toCluster || diff.shared.length === 0) return { plotData: [], plotLayout: {} }
-    const featureLabels = diff.featureNames.map((fn) => FEATURE_GROUPS[fn]?.label || fn)
-    const segLabelsFull = diff.shared.map(({ a, b, how }) => (how === 'inherited' ? segmentLabel(b) : `${segmentLabel(b)} ≈ ${segmentLabel(a)}`))
-    const unit = space === 'scaled' ? 'scaled' : 'source units'
+  const activeShiftedPair = useMemo(() => {
+    if (!diff?.shifted.length) return null
+    return diff.shifted.find((p) => p.segmentId === selectedShiftSegId) ?? diff.shifted[0]
+  }, [diff, selectedShiftSegId])
+
+  const activeMoves = useMemo(() => {
+    if (!diff || !activeShiftedPair) return []
+    return computeSegmentMoves(diff.featureNames, activeShiftedPair.a, activeShiftedPair.b, 0.15).slice(0, 10)
+  }, [diff, activeShiftedPair])
+
+  const keyShiftsChart = useMemo(() => {
+    if (!fromCluster || !toCluster || !activeShiftedPair || activeMoves.length === 0) {
+      return { data: [], layout: {} }
+    }
+    const ordered = [...activeMoves].reverse()
+    const xVals = ordered.map((m) => m.scaledDelta)
+    const yLabels = ordered.map((m) => m.label)
+    const barTexts = ordered.map((m) => {
+      if (space === 'scaled') return `${m.scaledDelta > 0 ? '+' : ''}${m.scaledDelta.toFixed(2)} σ`
+      const q = !isCompact && m.decoded.qualifier ? `  (${m.decoded.qualifier})` : ''
+      return `${m.decoded.deltaText}${q}`
+    })
+    const maxX = Math.max(...xVals.map(Math.abs), 0.5)
+    const bound = maxX * (isCompact ? 1.55 : 1.6)
+
+    const hoverTexts = ordered.map((m) => {
+      const fromVal = space === 'scaled' ? m.fromScaled.toFixed(2) : m.decoded.fromText
+      const toVal = space === 'scaled' ? m.toScaled.toFixed(2) : m.decoded.toText
+      const deltaVal = space === 'scaled' ? `${m.scaledDelta > 0 ? '+' : ''}${m.scaledDelta.toFixed(2)} σ` : m.decoded.deltaText
+      return `<b>${m.label}</b><br>#${fromCluster.id}: ${fromVal} → #${toCluster.id}: ${toVal}<br>Change: <b>${deltaVal}</b> (${m.scaledDelta > 0 ? '+' : ''}${m.scaledDelta.toFixed(2)} IQR)`
+    })
+
+    return {
+      data: [
+        {
+          type: 'bar',
+          orientation: 'h',
+          x: xVals,
+          y: yLabels,
+          width: activeMoves.length <= 2 ? 0.38 : 0.58,
+          marker: {
+            color: xVals.map((v) => (v >= 0 ? '#f59e0b' : '#38bdf8')),
+            opacity: 0.9,
+          },
+          text: barTexts,
+          textposition: 'outside',
+          textfont: { color: '#e2e8f0', size: isCompact ? 10 : 11 },
+          cliponaxis: false,
+          hovertext: hoverTexts,
+          hovertemplate: '%{hovertext}<extra></extra>',
+        },
+      ],
+      layout: {
+        showlegend: false,
+        margin: { l: isCompact ? 96 : 165, r: isCompact ? 56 : 120, t: 12, b: 34 },
+        xaxis: {
+          range: [-bound, bound],
+          zeroline: true,
+          zerolinecolor: '#64748b',
+          zerolinewidth: 1.5,
+          showgrid: true,
+          gridcolor: '#1e293b',
+          title: {
+            text:
+              space === 'source'
+                ? isCompact
+                  ? 'Relative shift'
+                  : `Relative shift vs #${fromCluster.id}`
+                : isCompact
+                  ? 'Shift (IQR)'
+                  : `Relative shift vs #${fromCluster.id} (IQR)`,
+            font: { color: '#94a3b8', size: 10 },
+          },
+        },
+        yaxis: {
+          automargin: true,
+          tickfont: { size: isCompact ? 10 : 11, color: '#e2e8f0' },
+        },
+      },
+    }
+  }, [fromCluster, toCluster, activeShiftedPair, activeMoves, space, isCompact])
+
+  const heatmapChart = useMemo(() => {
+    if (!diff || !fromCluster || !toCluster || diff.shared.length === 0) return { data: [], layout: {}, shownRows: 0, shownCols: 0 }
+
+    const rowIndices = diff.shared
+      .map((_, r) => r)
+      .filter((r) => !hideUnchanged || diff.scaledZ[r].some((v) => Math.abs(v) >= 0.05))
+    const colIndices = diff.featureNames
+      .map((_, c) => c)
+      .filter((c) => !hideUnchanged || rowIndices.some((r) => Math.abs(diff.scaledZ[r][c]) >= 0.05))
+
+    if (rowIndices.length === 0 || colIndices.length === 0) {
+      return { data: [], layout: {}, shownRows: 0, shownCols: 0 }
+    }
+
+    const featureLabels = colIndices.map((c) => featureDisplayName(diff.featureNames[c]))
+    const segNamesConcise = rowIndices.map((r) => shortName(segmentLabel(diff.shared[r].b), isCompact ? 14 : 24))
 
     const heatmapColorscale: [number, string][] = [
       [0, '#0284c7'],
@@ -208,14 +355,13 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
     ]
 
     if (isCompact) {
-      const xKeys = diff.shared.map(({ segmentId }) => `#${segmentId}`)
-      const xLabels = segLabelsFull.map((s, i) => `#${diff.shared[i].segmentId} ${shortName(s, 11)}`)
-      const zT = diff.featureNames.map((_, fi) => diff.shared.map((__, si) => diff.z[si][fi]))
-      const customT = diff.featureNames.map((_, fi) =>
-        diff.shared.map((__, si) => [diff.custom[si][fi][0], diff.custom[si][fi][1], segLabelsFull[si]]),
-      )
+      const xKeys = rowIndices.map((r) => `#${diff.shared[r].segmentId}`)
+      const zT = colIndices.map((c) => rowIndices.map((r) => diff.scaledZ[r][c]))
+      const customT = colIndices.map((c) => rowIndices.map((r) => diff.hoverCells[r][c]))
       return {
-        plotData: [
+        shownRows: rowIndices.length,
+        shownCols: colIndices.length,
+        data: [
           {
             type: 'heatmap',
             x: xKeys,
@@ -233,24 +379,23 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
               xanchor: 'center',
               len: 0.9,
               thickness: 10,
-              title: { text: `Δ (${unit})`, font: { color: '#94a3b8', size: 10 } },
+              title: { text: 'Δ (IQR)', font: { color: '#94a3b8', size: 10 } },
               tickfont: { color: '#94a3b8', size: 9 },
             },
             xgap: 2,
             ygap: 2,
             hovertemplate:
-              `<b>%{customdata[2]}</b> · %{y}<br>` +
-              `#${fromCluster.id}: %{customdata[0]:.4f}<br>` +
-              `#${toCluster.id}: %{customdata[1]:.4f}<br>` +
-              `Δ: <b>%{z:+.4f}</b><extra></extra>`,
+              `<b>%{customdata[3]}</b> · %{y}<br>` +
+              `#${fromCluster.id}: %{customdata[0]} → #${toCluster.id}: %{customdata[1]}<br>` +
+              `Δ: <b>%{customdata[2]}</b><extra></extra>`,
           },
         ],
-        plotLayout: {
+        layout: {
           xaxis: {
             type: 'category',
             tickmode: 'array',
             tickvals: xKeys,
-            ticktext: xLabels,
+            ticktext: segNamesConcise,
             tickangle: -28,
             tickfont: { size: 9 },
             automargin: true,
@@ -261,20 +406,24 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
       }
     }
 
+    const zFiltered = rowIndices.map((r) => colIndices.map((c) => diff.scaledZ[r][c]))
+    const customFiltered = rowIndices.map((r) => colIndices.map((c) => diff.hoverCells[r][c]))
     return {
-      plotData: [
+      shownRows: rowIndices.length,
+      shownCols: colIndices.length,
+      data: [
         {
           type: 'heatmap',
           x: featureLabels,
-          y: segLabelsFull,
-          z: diff.z,
-          customdata: diff.custom,
+          y: segNamesConcise,
+          z: zFiltered,
+          customdata: customFiltered,
           zmin: -diff.maxAbs,
           zmax: diff.maxAbs,
           zmid: 0,
           colorscale: heatmapColorscale,
           colorbar: {
-            title: { text: `Δ (${unit})`, font: { color: '#94a3b8', size: 11 } },
+            title: { text: 'Δ (IQR)', font: { color: '#94a3b8', size: 11 } },
             tickfont: { color: '#94a3b8', size: 10 },
             thickness: 12,
             len: 0.8,
@@ -282,19 +431,18 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
           xgap: 2,
           ygap: 2,
           hovertemplate:
-            `<b>%{y}</b> · %{x}<br>` +
-            `#${fromCluster.id}: %{customdata[0]:.4f}<br>` +
-            `#${toCluster.id}: %{customdata[1]:.4f}<br>` +
-            `Δ: <b>%{z:+.4f}</b><extra></extra>`,
+            `<b>%{customdata[3]}</b> · %{x}<br>` +
+            `#${fromCluster.id}: %{customdata[0]} → #${toCluster.id}: %{customdata[1]}<br>` +
+            `Δ: <b>%{customdata[2]}</b><extra></extra>`,
         },
       ],
-      plotLayout: {
-        xaxis: { tickangle: -40, tickfont: { size: 10 }, automargin: true },
+      layout: {
+        xaxis: { tickangle: -35, tickfont: { size: 10 }, automargin: true },
         yaxis: { autorange: 'reversed', automargin: true, tickfont: { size: 11 } },
-        margin: { l: 60, r: 20, t: 16, b: 100 },
+        margin: { l: 180, r: 20, t: 16, b: 96 },
       },
     }
-  }, [diff, fromCluster, toCluster, space, isCompact])
+  }, [diff, fromCluster, toCluster, hideUnchanged, isCompact])
 
   const selectedSideCentroid = (a: Centroid, b: Centroid): Centroid => (toCluster?.id === selected.id ? b : a)
   const inertiaDeltaPct =
@@ -367,12 +515,12 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
             {loading && <RefreshCw className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
           </div>
 
-          <SegmentedControl
+          <SegmentedControl<ComparisonSpace>
             value={space}
             ariaLabel="Feature units"
             options={[
-              { value: 'scaled', label: 'Scaled [-3, 3]' },
               { value: 'source', label: 'Source units' },
+              { value: 'scaled', label: 'ML scaled' },
             ]}
             onChange={setSpace}
           />
@@ -381,23 +529,121 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
 
       {error && <ErrorBox message={error} />}
 
-      {fromCluster && toCluster && diff ? (
+      {fromCluster && toCluster && diff ? (() => {
+        const inheritedCount = diff.shared.filter((p) => p.how === 'inherited').length
+        const remappedCount = diff.shared.filter((p) => p.how === 'nearest').length
+        const matchSummaryParts = [
+          `${inheritedCount} inherited`,
+          ...(remappedCount > 0 ? [`${remappedCount} remapped`] : []),
+          `${diff.added.length} new`,
+          ...(diff.dropped.length > 0 ? [`${diff.dropped.length} dropped`] : []),
+        ]
+
+        const renderChangeBadge = (shift: number, drift: number) => {
+          const info = classifyCentroidChange(shift, drift)
+          const tip = `Centroid shift: ${shift.toFixed(3)}${hasAnchorDrift ? ` · Weekly drift: ${drift.toFixed(3)}` : ''}`
+          const pill =
+            info.tone === 'warning' ? (
+              <span title={tip}>
+                <Badge variant="warning">{info.tier}</Badge>
+              </span>
+            ) : info.tone === 'info' ? (
+              <span
+                title={tip}
+                className="inline-flex items-center rounded-md border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-200"
+              >
+                {info.tier}
+              </span>
+            ) : (
+              <span title={tip}>
+                <Badge variant="neutral">{info.tier}</Badge>
+              </span>
+            )
+
+          return (
+            <div className="inline-flex flex-col items-start lg:items-end gap-0.5">
+              {pill}
+              {space === 'scaled' && (
+                <span className="font-mono text-[10px] text-muted-foreground tabular-nums">
+                  shift {shift.toFixed(3)}
+                  {hasAnchorDrift && drift > 0.0001 ? ` · drift ${drift.toFixed(3)}` : ''}
+                </span>
+              )}
+            </div>
+          )
+        }
+
+        const renderDrivers = (a: Centroid, b: Centroid, shift: number, drift: number) => {
+          const moves = computeSegmentMoves(diff.featureNames, a, b, 0.15)
+          if (shift <= 0.05 || moves.length === 0) {
+            return (
+              <span className="text-muted-foreground">
+                {drift >= 0.05 ? 'Minor weekly drift' : 'No material change'}
+              </span>
+            )
+          }
+          return (
+            <div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[11px]">
+              {moves.slice(0, 2).map((m) => {
+                const isUp = m.scaledDelta > 0
+                const val =
+                  space === 'source'
+                    ? m.decoded.deltaText
+                    : `${m.scaledDelta > 0 ? '+' : ''}${m.scaledDelta.toFixed(2)} σ`
+                return (
+                  <span key={m.fn} className="inline-flex items-center gap-1 whitespace-nowrap text-muted-foreground">
+                    <span>{m.label}</span>
+                    <span className={isUp ? 'text-amber-300 font-medium' : 'text-sky-300 font-medium'}>
+                      {isUp ? '↑' : '↓'} {val}
+                    </span>
+                  </span>
+                )
+              })}
+            </div>
+          )
+        }
+
+        return (
         <>
           <SummaryStrip
             items={[
               { label: 'Segments', value: `${fromCluster.segmentCount} → ${toCluster.segmentCount}` },
               {
-                label: 'Inertia',
-                value:
-                  fromCluster.inertia !== null && toCluster.inertia !== null
-                    ? `${fromCluster.inertia.toFixed(0)} → ${toCluster.inertia.toFixed(0)}${
-                        inertiaDeltaPct !== null ? ` (${inertiaDeltaPct > 0 ? '+' : ''}${inertiaDeltaPct.toFixed(1)}%)` : ''
-                      }`
-                    : '—',
+                label: 'Tightness (Inertia)',
+                value: (
+                  <span className="inline-flex items-center gap-1.5 relative" ref={inertiaHelpRef}>
+                    <span>
+                      {fromCluster.inertia !== null && toCluster.inertia !== null
+                        ? `${fromCluster.inertia.toFixed(0)} → ${toCluster.inertia.toFixed(0)}${
+                            inertiaDeltaPct !== null ? ` (${inertiaDeltaPct > 0 ? '+' : ''}${inertiaDeltaPct.toFixed(1)}%)` : ''
+                          }`
+                        : '—'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setInertiaPinned((p) => !p)}
+                      onMouseEnter={() => setInertiaHover(true)}
+                      onMouseLeave={() => setInertiaHover(false)}
+                      aria-label="About tightness and inertia"
+                      aria-expanded={inertiaHelpOpen}
+                      className="inline-flex items-center justify-center rounded-full text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary"
+                    >
+                      <HelpCircle className="size-3.5" />
+                    </button>
+                    {inertiaHelpOpen && (
+                      <div
+                        role="tooltip"
+                        className="absolute left-0 sm:left-1/2 sm:-translate-x-1/2 top-full mt-1.5 z-30 w-64 rounded-lg border border-border bg-card px-3 py-2 text-[11px] font-sans font-normal leading-relaxed text-foreground shadow-xl"
+                      >
+                        Sum of squared distances from offers to centroids — lower means tighter, more cohesive clusters.
+                      </div>
+                    )}
+                  </span>
+                ),
               },
               {
                 label: 'Match',
-                value: `${diff.shared.filter((p) => p.how === 'inherited').length} inherited · ${diff.added.length} new · ${diff.dropped.length} dropped`,
+                value: matchSummaryParts.join(' · '),
                 tone: diff.dropped.length > 0 ? 'warning' : 'neutral',
               },
               ...(fromCluster.vectorVersion !== toCluster.vectorVersion
@@ -409,11 +655,7 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
           {/* Single unified comparison & segment inspection view */}
           <div className="rounded-xl border border-border bg-card/60 overflow-hidden">
             <div className="lg:hidden divide-y divide-border/60">
-              {diff.shared.map(({ segmentId, a, b, shift, sizeDelta, how }, row) => {
-                const top = diff.featureNames
-                  .map((fn, i) => ({ fn, d: diff.z[row][i] }))
-                  .sort((x, y) => Math.abs(y.d) - Math.abs(x.d))
-                  .slice(0, 2)
+              {diff.shared.map(({ segmentId, a, b, shift, sizeDelta, how }) => {
                 const ownCentroid = selectedSideCentroid(a, b)
                 const ownDrift = driftByCentroidId.get(ownCentroid.id) ?? 0
                 return (
@@ -431,10 +673,16 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                         </span>
                       </div>
                       <div className="shrink-0">
-                        {how === 'inherited' ? <Badge variant="neutral">Inherited</Badge> : <Badge variant="neutral">Nearest ≈ {segmentLabel(a)}</Badge>}
+                        {renderChangeBadge(shift, ownDrift)}
                       </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2 rounded-lg bg-background/50 border border-border/50 px-2.5 py-1.5 text-[11px]">
+                      <div>
+                        <div className="text-muted-foreground">Match</div>
+                        <div className="text-foreground font-medium truncate">
+                          {how === 'inherited' ? 'Inherited' : `Remapped (vs ${shortName(segmentLabel(a), 16)})`}
+                        </div>
+                      </div>
                       <div>
                         <div className="text-muted-foreground">Offers</div>
                         <div className="font-mono tabular-nums text-foreground font-medium">
@@ -444,28 +692,9 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                           </span>
                         </div>
                       </div>
-                      <div>
-                        <div className="text-muted-foreground">{hasAnchorDrift ? 'Shift / Drift' : 'Centroid shift'}</div>
-                        <div className="font-mono tabular-nums">
-                          <span className={shift > 0.5 ? 'text-warning font-semibold' : 'text-foreground'}>{shift.toFixed(3)}</span>
-                          {hasAnchorDrift && ownDrift > 0.0001 && (
-                            <span className="text-muted-foreground ml-1.5">· drift {ownDrift.toFixed(3)}</span>
-                          )}
-                        </div>
-                      </div>
                     </div>
                     <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-                      <div className="font-mono flex flex-wrap gap-x-2.5 gap-y-0.5 min-w-0">
-                        {top.map(({ fn, d }) => (
-                          <span key={fn}>
-                            {FEATURE_GROUPS[fn]?.label || fn}{' '}
-                            <span className={d > 0 ? 'text-emerald-300' : d < 0 ? 'text-sky-300' : 'text-foreground'}>
-                              {d > 0 ? '+' : ''}
-                              {d.toFixed(2)}
-                            </span>
-                          </span>
-                        ))}
-                      </div>
+                      <div className="min-w-0 flex-1">{renderDrivers(a, b, shift, ownDrift)}</div>
                       <span className="inline-flex items-center gap-0.5 text-foreground font-medium shrink-0">
                         Inspect
                         <ChevronRight className="size-3.5" />
@@ -489,11 +718,11 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                         <span className="font-semibold text-foreground truncate">{segmentLabel(b)}</span>
                         <span className="text-[11px] font-mono text-muted-foreground shrink-0">#{b.segment?.id}</span>
                       </div>
-                      <Badge variant="neutral">New in #{toCluster.id}</Badge>
+                      <Badge variant="neutral">New</Badge>
                     </div>
                     <div className="flex items-center justify-between text-[11px] text-muted-foreground">
                       <span>
-                        <strong className="font-mono tabular-nums text-foreground">{b.size.toLocaleString('en-US')}</strong> offers
+                        <strong className="font-mono tabular-nums text-foreground">{b.size.toLocaleString('en-US')}</strong> offers · No baseline in #{fromCluster.id}
                       </span>
                       {canInspect && (
                         <span className="inline-flex items-center gap-0.5 text-foreground font-medium">
@@ -514,10 +743,10 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                       <span className="font-semibold text-foreground truncate">{segmentLabel(a)}</span>
                       <span className="text-[11px] font-mono text-muted-foreground shrink-0">#{a.segment?.id}</span>
                     </div>
-                    <Badge variant="warning">Dropped in #{toCluster.id}</Badge>
+                    <Badge variant="warning">Dropped</Badge>
                   </div>
                   <div className="text-[11px] font-mono tabular-nums text-muted-foreground">
-                    {a.size.toLocaleString('en-US')} → 0 offers
+                    {a.size.toLocaleString('en-US')} → 0 offers · No equivalent in #{toCluster.id}
                   </div>
                 </div>
               ))}
@@ -530,17 +759,13 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                     <th className="px-4 py-3">Segment</th>
                     <th className="px-4 py-3 whitespace-nowrap">Match</th>
                     <th className="px-4 py-3 text-right whitespace-nowrap">Offers</th>
-                    <th className="px-4 py-3 text-right whitespace-nowrap">{hasAnchorDrift ? 'Shift / Drift' : 'Centroid shift'}</th>
-                    <th className="px-4 py-3">Largest feature moves</th>
+                    <th className="px-4 py-3 text-right whitespace-nowrap">Change</th>
+                    <th className="px-4 py-3">Key drivers</th>
                     <th className="px-4 py-3 text-right whitespace-nowrap">19 features</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border/60">
-                  {diff.shared.map(({ segmentId, a, b, shift, sizeDelta, how }, row) => {
-                    const top = diff.featureNames
-                      .map((fn, i) => ({ fn, d: diff.z[row][i] }))
-                      .sort((x, y) => Math.abs(y.d) - Math.abs(x.d))
-                      .slice(0, 2)
+                  {diff.shared.map(({ segmentId, a, b, shift, sizeDelta, how }) => {
                     const ownCentroid = selectedSideCentroid(a, b)
                     const ownDrift = driftByCentroidId.get(ownCentroid.id) ?? 0
                     return (
@@ -549,7 +774,7 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                         onClick={() => onInspectCentroid(ownCentroid)}
                         className="hover:bg-muted/35 transition-colors cursor-pointer align-middle"
                       >
-                        <td className="px-4 py-3 max-w-[22rem]">
+                        <td className="px-4 py-3 max-w-[20rem]">
                           <div className="flex items-start gap-2">
                             <span className="size-2 rounded-full shrink-0 mt-1.5" style={{ backgroundColor: segmentColor(ownCentroid.segment.id, selectedSegments) }} />
                             <span className="font-semibold text-foreground break-words leading-snug">{segmentLabel(b)}</span>
@@ -562,7 +787,12 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                           {how === 'inherited' ? (
                             <Badge variant="neutral">Inherited</Badge>
                           ) : (
-                            <Badge variant="neutral">Nearest ≈ {segmentLabel(a)}</Badge>
+                            <div className="flex flex-col items-start gap-0.5">
+                              <Badge variant="neutral">Remapped</Badge>
+                              <span className="text-[11px] text-muted-foreground truncate max-w-[13rem]" title={`Matched to ${segmentLabel(a)}`}>
+                                vs {segmentLabel(a)}
+                              </span>
+                            </div>
                           )}
                         </td>
                         <td className="px-4 py-3 text-right font-mono tabular-nums text-foreground whitespace-nowrap">
@@ -571,22 +801,11 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                             ({sizeDelta > 0 ? `+${sizeDelta}` : sizeDelta})
                           </span>
                         </td>
-                        <td className="px-4 py-3 text-right font-mono tabular-nums whitespace-nowrap">
-                          <span className={shift > 0.5 ? 'text-warning font-semibold' : 'text-foreground'}>{shift.toFixed(3)}</span>
-                          {hasAnchorDrift && ownDrift > 0.0001 && (
-                            <div className="text-[11px] text-muted-foreground">drift {ownDrift.toFixed(3)}</div>
-                          )}
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                          {renderChangeBadge(shift, ownDrift)}
                         </td>
-                        <td className="px-4 py-3 font-mono text-[11px] text-muted-foreground">
-                          {top.map(({ fn, d }) => (
-                            <span key={fn} className="inline-block mr-3 whitespace-nowrap">
-                              {FEATURE_GROUPS[fn]?.label || fn}{' '}
-                              <span className={d > 0 ? 'text-emerald-300' : d < 0 ? 'text-sky-300' : 'text-foreground'}>
-                                {d > 0 ? '+' : ''}
-                                {d.toFixed(2)}
-                              </span>
-                            </span>
-                          ))}
+                        <td className="px-4 py-3">
+                          {renderDrivers(a, b, shift, ownDrift)}
                         </td>
                         <td className="px-4 py-3 text-right whitespace-nowrap">
                           <button
@@ -613,7 +832,7 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                         onClick={() => canInspect && onInspectCentroid(b)}
                         className={`hover:bg-muted/35 transition-colors align-middle ${canInspect ? 'cursor-pointer' : ''}`}
                       >
-                        <td className="px-4 py-3 max-w-[18rem]">
+                        <td className="px-4 py-3 max-w-[20rem]">
                           <div className="flex items-center gap-2">
                             <span className="size-2 rounded-full shrink-0" style={{ backgroundColor: segmentColor(b.segment.id, selectedSegments) }} />
                             <span className="font-semibold text-foreground truncate">{segmentLabel(b)}</span>
@@ -624,8 +843,10 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                           <Badge variant="neutral">New in #{toCluster.id}</Badge>
                         </td>
                         <td className="px-4 py-3 text-right font-mono tabular-nums text-foreground whitespace-nowrap">{b.size.toLocaleString('en-US')}</td>
-                        <td className="px-4 py-3 text-right text-muted-foreground">—</td>
-                        <td className="px-4 py-3 text-muted-foreground">—</td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                          <Badge variant="neutral">New</Badge>
+                        </td>
+                        <td className="px-4 py-3 text-muted-foreground">No baseline in #{fromCluster.id}</td>
                         <td className="px-4 py-3 text-right whitespace-nowrap">
                           {canInspect ? (
                             <button
@@ -649,7 +870,7 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
 
                   {diff.dropped.map((a) => (
                     <tr key={`dropped-${a.segment?.id}`} className="align-middle opacity-80">
-                      <td className="px-4 py-3 max-w-[18rem]">
+                      <td className="px-4 py-3 max-w-[20rem]">
                         <div className="flex items-center gap-2">
                           <span className="size-2 rounded-full shrink-0 bg-muted-foreground" />
                           <span className="font-semibold text-foreground truncate">{segmentLabel(a)}</span>
@@ -660,8 +881,10 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                         <Badge variant="warning">Dropped in #{toCluster.id}</Badge>
                       </td>
                       <td className="px-4 py-3 text-right font-mono tabular-nums text-muted-foreground whitespace-nowrap">{a.size.toLocaleString('en-US')} → 0</td>
-                      <td className="px-4 py-3 text-right text-muted-foreground">—</td>
-                      <td className="px-4 py-3 text-muted-foreground">—</td>
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                        <Badge variant="warning">Dropped</Badge>
+                      </td>
+                      <td className="px-4 py-3 text-muted-foreground">No equivalent in #{toCluster.id}</td>
                       <td className="px-4 py-3 text-right text-muted-foreground">—</td>
                     </tr>
                   ))}
@@ -671,20 +894,124 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
           </div>
 
           {diff.shared.length > 0 && (
-            <details className="rounded-xl border border-border bg-card/60 overflow-hidden" open>
-              <summary className="px-4 py-3 cursor-pointer text-xs font-semibold text-foreground select-none border-b border-border/60 flex items-center justify-between">
-                <span>
-                  Feature shift heatmap (#{toCluster.id} − #{fromCluster.id}, {space === 'scaled' ? 'scaled' : 'source units'})
-                </span>
-                <span className="text-[11px] font-normal text-muted-foreground">Amber = higher in #{toCluster.id} · Blue = lower</span>
-              </summary>
-              <div className="p-3 bg-background/40">
-                <PlotlyChart data={plotData} layout={plotLayout} className={isCompact ? 'w-full h-[480px]' : 'w-full h-[320px]'} />
+            <section className="rounded-xl border border-border bg-card/60 overflow-hidden" aria-label="Feature shifts comparison">
+              <div className="px-4 py-3 border-b border-border/60 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-col gap-0.5">
+                  <h3 className="text-xs font-semibold text-foreground">
+                    What changed in #{toCluster.id} vs #{fromCluster.id}
+                  </h3>
+                  <p className="text-[11px] text-muted-foreground">
+                    {chartView === 'shifts'
+                      ? space === 'source'
+                        ? 'Features with notable movement, ranked by impact'
+                        : 'Features with notable movement (|Δ| ≥ 0.15 IQR), ranked by impact'
+                      : 'Amber = higher in new grouping · Sky = lower'}
+                  </p>
+                </div>
+                <SegmentedControl<'shifts' | 'heatmap'>
+                  value={chartView}
+                  ariaLabel="Comparison chart mode"
+                  options={[
+                    { value: 'shifts', label: 'Key shifts' },
+                    { value: 'heatmap', label: 'Full heatmap' },
+                  ]}
+                  onChange={setChartView}
+                />
               </div>
-            </details>
+
+              {chartView === 'shifts' ? (
+                diff.shifted.length > 0 && activeShiftedPair ? (
+                  <div className="p-3 sm:p-4 bg-background/40 space-y-3">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                      <span className="text-muted-foreground mr-1">Viewing:</span>
+                      {diff.shifted.map((pair) => {
+                        const isActive = pair.segmentId === activeShiftedPair.segmentId
+                        const color = segmentColor(pair.b.segment.id, selectedSegments)
+                        const oldHint = pair.how === 'nearest' ? ` (vs ${shortName(segmentLabel(pair.a), 22)})` : ''
+                        return (
+                          <button
+                            key={pair.segmentId}
+                            type="button"
+                            onClick={() => setSelectedShiftSegId(pair.segmentId)}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] transition-colors ${
+                              isActive
+                                ? 'border-primary/60 bg-primary/15 text-foreground font-medium'
+                                : 'border-border/80 bg-card/70 text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                            }`}
+                          >
+                            <span className="size-2 rounded-full shrink-0" style={{ backgroundColor: color }} aria-hidden="true" />
+                            <span className="truncate max-w-[16rem] sm:max-w-[24rem]">{segmentLabel(pair.b)}</span>
+                            {oldHint && <span className="text-muted-foreground hidden sm:inline">{oldHint}</span>}
+                          </button>
+                        )
+                      })}
+                    </div>
+
+                    {activeMoves.length > 0 ? (
+                      <div style={{ height: Math.max(108, activeMoves.length * 34 + 62) }} className="w-full">
+                        <PlotlyChart
+                          data={keyShiftsChart.data}
+                          layout={keyShiftsChart.layout}
+                          className="w-full h-full"
+                        />
+                      </div>
+                    ) : (
+                      <div className="py-10 text-center text-xs text-muted-foreground">
+                        {space === 'source'
+                          ? 'No individual feature shifted materially for this segment.'
+                          : 'No individual feature shifted by ≥ 0.15 IQR for this segment.'}
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="p-8 text-center flex flex-col items-center gap-3 text-xs text-muted-foreground">
+                    <p>
+                      {space === 'source'
+                        ? `No material feature shifts between #${fromCluster.id} and #${toCluster.id}.`
+                        : `No material feature shifts (|Δ| ≥ 0.15 IQR) between #${fromCluster.id} and #${toCluster.id}.`}
+                    </p>
+                    <Button variant="outline" onClick={() => setChartView('heatmap')}>
+                      Open full heatmap
+                    </Button>
+                  </div>
+                )
+              ) : (
+                <div className="p-3 bg-background/40 space-y-2">
+                  <div className="px-1 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <label className="inline-flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={hideUnchanged}
+                        onChange={(e) => setHideUnchanged(e.target.checked)}
+                        className="rounded bg-background border-border text-primary"
+                      />
+                      <span>Hide unchanged rows &amp; features</span>
+                    </label>
+                    <span className="text-[11px]">
+                      Showing {heatmapChart.shownRows} of {diff.shared.length} segments · {heatmapChart.shownCols} of {diff.featureNames.length} features
+                    </span>
+                  </div>
+                  {heatmapChart.shownRows > 0 && heatmapChart.shownCols > 0 ? (
+                    <PlotlyChart
+                      data={heatmapChart.data}
+                      layout={heatmapChart.layout}
+                      className={isCompact ? 'w-full h-[460px]' : 'w-full h-[320px]'}
+                    />
+                  ) : (
+                    <div className="py-10 text-center flex flex-col items-center gap-2.5 text-xs text-muted-foreground">
+                      <p>All segments and features changed by less than 0.05 IQR.</p>
+                      <Button variant="outline" onClick={() => setHideUnchanged(false)}>
+                        Show all features
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </section>
           )}
         </>
-      ) : (
+        )
+      })() : (
         /* Standalone segment list when no counterpart exists or comparison is cleared */
         <div className="rounded-xl border border-border bg-card/60 overflow-hidden">
           <div className="md:hidden divide-y divide-border/60">

@@ -31,3 +31,9 @@ test('stacked bars keep one trace per segment', () => {
     ['bar', 'Segment #2', [0, 5]],
   ])
 })
+
+test('hiddenIds dims selected traces with legendonly without dropping series', () => {
+  const hidden = new Set([2])
+  assert.deepEqual(segmentTraces(daily, 'profit', color, hidden).map((t) => t.visible), [true, 'legendonly'])
+  assert.deepEqual(stackedTraces(daily, 'unitsSold', color, hidden).map((t) => t.visible), [true, 'legendonly'])
+})

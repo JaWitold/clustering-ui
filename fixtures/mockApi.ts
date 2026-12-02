@@ -76,16 +76,42 @@ export function fixturesApi(): Plugin {
     { id: 1, name: 'v1', marking: 'Candidate', createdAt: now(), updatedAt: now() },
     { id: 2, name: 'v2', marking: 'Promoted', createdAt: now(), updatedAt: now() },
   ]
+  const promotedCluster = db.clusters.find((c) => c.marking === 'Promoted')
+  const scalerScales: Record<string, { center: number; scale: number }> = promotedCluster?.scalerStats?.scales ?? {}
+  const centroidBySegment = new Map<number, Row>((promotedCluster?.centroids ?? []).map((ce: Row) => [ce.segment.id, ce]))
+
+  const hash01 = (a: number, b: number) => {
+    let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0xc2b2ae35, 0x27d4eb2f)
+    h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d)
+    return ((h ^ (h >>> 12)) >>> 0) / 4294967296
+  }
+
   // Vectors are derived on the fly: one per assignment per day (no day after today), deterministic per offer, day and version.
   const vectorOf = (version: string, a: Row, day: string): Row => {
     const seed = a.id * 31 + Number(day.replaceAll('-', '')) % 997 + (version === 'v1' ? 7 : 0)
     const promoted = vectorVersions.find((v) => v.name === version)?.marking === 'Promoted'
+    const featureList = VECTOR_FEATURES[version] ?? VECTOR_FEATURES.v1
+    const centroid = centroidBySegment.get(a.segment.id)
+    const features = Object.fromEntries(
+      featureList.map((f, j) => {
+        const stat = scalerScales[f]
+        if (centroid && stat) {
+          const baseScaled = centroid.scaled?.[VECTOR_FEATURES.v1.indexOf(f)] ?? 0
+          const jitter = (hash01(seed, j * 2 + 1) + hash01(seed, j * 2 + 2) - 1) * 0.45
+          const scaled = Math.max(-3, Math.min(3, baseScaled + jitter))
+          const raw = scaled * stat.scale + stat.center
+          const clamped = f === 'firstPositionShare' || f === 'reactionTimeMissing' ? Math.max(0, Math.min(1, raw)) : raw
+          return [f, Math.round(clamped * 1e6) / 1e6]
+        }
+        return [f, Math.round(Math.sin(seed + j * 1.7) * 1e6) / 1e6]
+      }),
+    )
     return {
       offerId: a.offerId,
       productId: a.productId,
       productName: a.productName,
       day,
-      features: Object.fromEntries(VECTOR_FEATURES[version].map((f, j) => [f, Math.round(Math.sin(seed + j * 1.7) * 1e6) / 1e6])),
+      features,
       segment: promoted ? a.segment.id : null,
       distance: promoted ? a.distance : null,
     }
@@ -224,7 +250,6 @@ export function fixturesApi(): Plugin {
 
   // Segment history and dynamics are derived from the assignments (see drift.ts); yesterday is the newest day with data.
 
-  const promotedCluster = db.clusters.find((c) => c.marking === 'Promoted')
   const promotedSegments: Row[] = promotedCluster?.centroids.map((ce: Row) => ce.segment) ?? []
   const changes = generateChanges(db.assignments, promotedSegments, lastDay)
   const DYNAMICS_SORTS = ['daysToSwitch', 'switchMargin', 'switchMarginVelocity', 'speed', 'offerId', 'productName']
@@ -350,10 +375,12 @@ export function fixturesApi(): Plugin {
     if (!name) return method === 'GET' ? paginate(vectorVersions.map((v) => pick(v, ['id', 'name', 'marking', 'createdAt'])), q, res) : error(res, 405, 'Method not allowed.')
 
     const version = vectorVersions.find((v) => v.name === name)
-    if (!version) return error(res, 404, `No vector version ${name}.`)
+    const clusterVersionKnown = action === 'vectors' && method === 'GET' && db.clusters.some((c) => c.vectorVersion === name)
+    if (!version && !clusterVersionKnown) return error(res, 404, `No vector version ${name}.`)
     if (!action && method === 'GET') return send(res, 200, version)
 
     if (action === 'transitions' && method === 'POST') {
+      if (!version) return error(res, 404, `No vector version ${name}.`)
       const t = (await readBody(req)).transition
       if (t === 'Promote') {
         if (version.marking !== 'Candidate') return error(res, 409, `Vector version ${name} is not a candidate.`)

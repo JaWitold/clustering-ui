@@ -1,7 +1,8 @@
-import React, { useEffect, useImperativeHandle, useRef } from 'react'
+import React, { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import * as Blockly from 'blockly'
+import { Crosshair, Trash2, ZoomIn, ZoomOut } from 'lucide-react'
 import { fixtureCatalog, type SystemFunction } from '../strategyLanguage/catalog'
-import { BLOCK_THEME, CONNECTION_CHECKER, defineBlocks, defineFunctionBlocks, defineMissingFunctionBlocks, foldNegations, toolbox } from '../strategyLanguage/blocks'
+import { BLOCK_THEME, CONNECTION_CHECKER, WORKSPACE_THEME, defineBlocks, defineFunctionBlocks, defineMissingFunctionBlocks, foldNegations, toolbox } from '../strategyLanguage/blocks'
 import { astToState, blockAt, functionNames, stateToAst, type BlockMap, type Hole, type WorkspaceState } from '../strategyLanguage/mapping'
 import type { Program } from '../strategyLanguage/ast'
 
@@ -13,24 +14,25 @@ export type EditorHandle = {
   insertFunction: (name: string) => void
 }
 
+const DEFAULT_SCALE = 0.75
 const blockStyle = (fill: string, stroke: string) => ({
   colourPrimary: fill,
-  colourSecondary: BLOCK_THEME.border,
+  colourSecondary: WORKSPACE_THEME.blockInputBorder,
   colourTertiary: stroke,
 })
 
-// Shadcn dark surfaces (#18181b) on zinc-950 (#09090b) dot-grid canvas with subtle semantic border accents
+// App-aligned navy-slate surfaces on #0b101d dot-grid canvas with muted structural borders
 const theme = Blockly.Theme.defineTheme('strategy_programs', {
   name: 'strategy_programs',
   base: Blockly.Themes.Zelos,
   blockStyles: {
-    sl_program: blockStyle(BLOCK_THEME.programSurface, BLOCK_THEME.programBorder),
-    sl_statement: blockStyle(BLOCK_THEME.surface, BLOCK_THEME.accent.statement),
-    sl_action: blockStyle(BLOCK_THEME.surface, BLOCK_THEME.accent.action),
-    sl_logic: blockStyle(BLOCK_THEME.surface, BLOCK_THEME.accent.logic),
-    sl_number: blockStyle(BLOCK_THEME.surface, BLOCK_THEME.accent.number),
-    sl_constant: blockStyle(BLOCK_THEME.surface, BLOCK_THEME.accent.constant),
-    sl_function: blockStyle(BLOCK_THEME.surface, BLOCK_THEME.accent.function),
+    sl_program: blockStyle(WORKSPACE_THEME.programSurface, WORKSPACE_THEME.containerBorderHex),
+    sl_statement: blockStyle(WORKSPACE_THEME.blockSurface, WORKSPACE_THEME.containerBorderHex),
+    sl_action: blockStyle(WORKSPACE_THEME.blockSurface, BLOCK_THEME.accent.action),
+    sl_logic: blockStyle(WORKSPACE_THEME.blockSurface, BLOCK_THEME.accent.logic),
+    sl_number: blockStyle(WORKSPACE_THEME.blockSurface, BLOCK_THEME.accent.number),
+    sl_constant: blockStyle(WORKSPACE_THEME.blockSurface, BLOCK_THEME.accent.constant),
+    sl_function: blockStyle(WORKSPACE_THEME.blockSurface, BLOCK_THEME.accent.function),
     sl_missing: blockStyle('#1f1215', BLOCK_THEME.accent.missing),
   },
   categoryStyles: {
@@ -47,18 +49,18 @@ const theme = Blockly.Theme.defineTheme('strategy_programs', {
     sl_fn_time: { colour: BLOCK_THEME.accent.fnTime },
   },
   componentStyles: {
-    workspaceBackgroundColour: BLOCK_THEME.canvas,
-    toolboxBackgroundColour: BLOCK_THEME.surface,
-    toolboxForegroundColour: BLOCK_THEME.text,
-    flyoutBackgroundColour: BLOCK_THEME.surface,
-    flyoutForegroundColour: BLOCK_THEME.text,
+    workspaceBackgroundColour: WORKSPACE_THEME.canvasBg,
+    toolboxBackgroundColour: WORKSPACE_THEME.toolboxBg,
+    toolboxForegroundColour: WORKSPACE_THEME.blockText,
+    flyoutBackgroundColour: WORKSPACE_THEME.flyoutBg,
+    flyoutForegroundColour: WORKSPACE_THEME.blockText,
     flyoutOpacity: 0.98,
-    scrollbarColour: '#3f3f46',
-    insertionMarkerColour: BLOCK_THEME.text,
+    scrollbarColour: '#94a3b8',
+    insertionMarkerColour: WORKSPACE_THEME.blockText,
     insertionMarkerOpacity: 0.25,
     selectedGlowColour: BLOCK_THEME.accent.action,
   },
-  fontStyle: { family: 'system-ui, sans-serif', weight: '500', size: 11 },
+  fontStyle: { family: "'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif", weight: '500', size: 11 },
 })
 
 type Props = {
@@ -79,17 +81,20 @@ const resetViewportToProgram = (target: Blockly.WorkspaceSvg) => {
   const root = target.getBlocksByType('sl_program')[0]
   if (root) {
     const xy = root.getRelativeToSurfaceXY()
-    target.scroll(-xy.x + 16, -xy.y + 16)
+    target.scroll(-xy.x + 32, -xy.y + 28)
   } else {
-    target.scroll(16, 16)
+    target.scroll(32, 28)
   }
 }
 
 export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onChange, marks, highlight, toolboxVisible = true, ref }) => {
   const container = useRef<HTMLDivElement>(null)
+  const trashButtonRef = useRef<HTMLButtonElement>(null)
   const workspace = useRef<Blockly.WorkspaceSvg | null>(null)
   const blocks = useRef<BlockMap>({})
   const notify = useRef(onChange)
+  const [canDeleteSelected, setCanDeleteSelected] = useState(false)
+  const [dragOverTrash, setDragOverTrash] = useState(false)
   useEffect(() => {
     notify.current = onChange
   }, [onChange])
@@ -102,25 +107,65 @@ export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onC
       renderer: 'zelos',
       theme,
       plugins: { connectionChecker: CONNECTION_CHECKER },
-      grid: { spacing: 20, length: 2, colour: BLOCK_THEME.border, snap: true },
-      zoom: { controls: true, wheel: true, startScale: 0.75 },
-      trashcan: true,
+      grid: { spacing: 20, length: 2, colour: WORKSPACE_THEME.dotGrid, snap: true },
+      zoom: { controls: false, wheel: true, startScale: DEFAULT_SCALE },
+      trashcan: false,
       move: { scrollbars: true, drag: true, wheel: false },
     })
     workspace.current = injected
+    let draggedBlockId: string | null = null
+
+    const syncSelection = () => {
+      const sel = Blockly.common.getSelected()
+      setCanDeleteSelected(sel instanceof Blockly.BlockSvg && sel.isDeletable())
+    }
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!draggedBlockId || !trashButtonRef.current) return
+      const rect = trashButtonRef.current.getBoundingClientRect()
+      const hit = e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom
+      setDragOverTrash(hit)
+    }
+
+    const onPointerUp = (e: PointerEvent) => {
+      if (!draggedBlockId) return
+      const blockId = draggedBlockId
+      draggedBlockId = null
+      setDragOverTrash(false)
+      if (!trashButtonRef.current) return
+      const rect = trashButtonRef.current.getBoundingClientRect()
+      if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
+        const block = injected.getBlockById(blockId)
+        if (block?.isDeletable()) {
+          requestAnimationFrame(() => block.dispose(true, true))
+        }
+      }
+    }
+
     const refresh = (event: Blockly.Events.Abstract) => {
+      if (event.type === Blockly.Events.SELECTED) syncSelection()
+      if (event.type === Blockly.Events.BLOCK_DRAG) {
+        const drag = event as Blockly.Events.BlockDrag
+        draggedBlockId = drag.isStart && drag.blockId ? drag.blockId : null
+        if (!drag.isStart) setDragOverTrash(false)
+      }
       if (event.isUiEvent || injected.isDragging()) return
       if (event.type === Blockly.Events.BLOCK_MOVE || event.type === Blockly.Events.BLOCK_CREATE) foldNegations(injected)
       const result = stateToAst(Blockly.serialization.workspaces.save(injected) as WorkspaceState)
       blocks.current = result.blocks
       notify.current(result)
+      syncSelection()
     }
     injected.addChangeListener(Blockly.Events.disableOrphans)
     injected.addChangeListener(refresh)
+    window.addEventListener('pointermove', onPointerMove)
+    window.addEventListener('pointerup', onPointerUp)
     // the canvas follows its box: side panel, window size
     const observer = new ResizeObserver(() => Blockly.svgResize(injected))
     observer.observe(container.current)
     return () => {
+      window.removeEventListener('pointermove', onPointerMove)
+      window.removeEventListener('pointerup', onPointerUp)
       observer.disconnect()
       injected.dispose()
       workspace.current = null
@@ -193,5 +238,66 @@ export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onC
     },
   }))
 
-  return <div ref={container} className={`h-full w-full ${toolboxVisible ? '' : 'sl-toolbox-hidden'}`} />
+  const zoomBy = (amount: number) => {
+    const target = workspace.current
+    if (!target) return
+    target.zoomCenter(amount)
+  }
+
+  const resetView = () => {
+    const target = workspace.current
+    if (!target) return
+    target.setScale(DEFAULT_SCALE)
+    resetViewportToProgram(target)
+  }
+
+  const deleteSelected = () => {
+    const sel = Blockly.common.getSelected()
+    if (sel instanceof Blockly.BlockSvg && sel.isDeletable()) {
+      sel.dispose(true, true)
+      setCanDeleteSelected(false)
+    }
+  }
+
+  const iconBtn =
+    'inline-flex size-7 items-center justify-center rounded-md text-slate-300 transition-colors hover:bg-slate-800 hover:text-slate-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary disabled:opacity-40 disabled:pointer-events-none'
+
+  return (
+    <div className="relative h-full w-full">
+      <div ref={container} className={`h-full w-full ${toolboxVisible ? '' : 'sl-toolbox-hidden'}`} />
+      <div
+        role="toolbar"
+        aria-label="Workspace controls"
+        className="absolute bottom-3 right-3 z-20 flex items-center gap-0.5 rounded-lg border border-slate-800 bg-slate-900/90 p-1 shadow-lg backdrop-blur-sm"
+      >
+        <button type="button" onClick={() => zoomBy(1)} title="Zoom in" aria-label="Zoom in" className={iconBtn}>
+          <ZoomIn className="size-3.5" />
+        </button>
+        <button type="button" onClick={() => zoomBy(-1)} title="Zoom out" aria-label="Zoom out" className={iconBtn}>
+          <ZoomOut className="size-3.5" />
+        </button>
+        <button type="button" onClick={resetView} title="Reset view" aria-label="Reset view" className={iconBtn}>
+          <Crosshair className="size-3.5" />
+        </button>
+        <span className="mx-0.5 h-4 w-px bg-slate-800" aria-hidden="true" />
+        <button
+          ref={trashButtonRef}
+          type="button"
+          onClick={deleteSelected}
+          disabled={!canDeleteSelected && !dragOverTrash}
+          title={dragOverTrash ? 'Drop to delete block' : 'Delete selected block (Del)'}
+          aria-label="Delete selected block"
+          className={`inline-flex size-7 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-rose-400 ${
+            dragOverTrash
+              ? 'bg-rose-500/20 text-rose-300'
+              : canDeleteSelected
+                ? 'text-slate-300 hover:bg-rose-950/60 hover:text-rose-300'
+                : 'text-slate-600 cursor-not-allowed'
+          }`}
+        >
+          <Trash2 className="size-3.5" />
+        </button>
+      </div>
+    </div>
+  )
 }

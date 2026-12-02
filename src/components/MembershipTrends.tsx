@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { AuctionSegment, SegmentDailyMembershipTotals } from '../types/clustering'
 import { api } from '../api/client'
 import { addDays, errorMessage, segmentColor, yesterday } from '../utils/drift'
 import { money } from '../utils/featureFormat'
-import { segmentTraces, stackedTraces, TREND_METRICS, type TrendMetric } from '../utils/membershipTrends'
+import { LINE_DASHES, segmentTraces, stackedTraces, TREND_METRICS, type LineDash, type TrendMetric } from '../utils/membershipTrends'
 import { PlotlyChart } from './PlotlyChart'
 import { ErrorBox, INPUT, IsoDateInput, SegmentedControl } from './ui'
 
@@ -11,6 +11,21 @@ import { ErrorBox, INPUT, IsoDateInput, SegmentedControl } from './ui'
 const RETENTION_DAYS = 30
 const DEFAULT_DAYS = 14
 const CHART_CONFIG = { displayModeBar: false }
+
+const DASH_ARRAY: Record<LineDash, string | undefined> = {
+  solid: undefined,
+  dash: '5 3',
+  dot: '2 3',
+  dashdot: '6 3 2 3',
+  longdash: '10 3',
+}
+
+const subscribeCompact = (cb: () => void) => {
+  const mql = window.matchMedia('(max-width: 639px)')
+  mql.addEventListener('change', cb)
+  return () => mql.removeEventListener('change', cb)
+}
+const getCompactSnapshot = () => window.matchMedia('(max-width: 639px)').matches
 
 const formatRange = (fromDay: string, toDay: string): string => `${fromDay} – ${toDay}`
 
@@ -21,6 +36,7 @@ interface MembershipTrendsProps {
 }
 
 export const MembershipTrends: React.FC<MembershipTrendsProps> = ({ clusterId, segments, reloadKey = 0 }) => {
+  const isCompact = useSyncExternalStore(subscribeCompact, getCompactSnapshot, () => false)
   const latest = yesterday()
   const oldest = addDays(latest, -(RETENTION_DAYS - 1))
   const defaultFrom = addDays(latest, -(DEFAULT_DAYS - 1))
@@ -32,6 +48,16 @@ export const MembershipTrends: React.FC<MembershipTrendsProps> = ({ clusterId, s
   const [daily, setDaily] = useState<SegmentDailyMembershipTotals[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [hiddenSegments, setHiddenSegments] = useState<Set<number>>(() => new Set())
+
+  const toggleSegment = (segmentId: number) => {
+    setHiddenSegments((prev) => {
+      const next = new Set(prev)
+      if (next.has(segmentId)) next.delete(segmentId)
+      else next.add(segmentId)
+      return next
+    })
+  }
 
   const waitingForStart = to !== '' && from === ''
 
@@ -64,23 +90,26 @@ export const MembershipTrends: React.FC<MembershipTrendsProps> = ({ clusterId, s
     const metricLabel = definition?.label ?? metric
     const dayCount = daily[0]?.days.length ?? 0
     const yaxis = { title: { text: isMoney ? `${metricLabel} (€)` : metricLabel, font: { size: 11 } }, tickformat: isMoney ? ',.0f' : ',d', automargin: true }
-    const xaxis = { type: 'date', tickformat: '%Y-%m-%d', dtick: 86400000 * Math.max(1, Math.ceil(dayCount / 6)), automargin: true }
+    const xaxis = isCompact
+      ? { type: 'date', tickformat: '%m-%d', tickangle: 0, dtick: 86400000 * Math.max(1, Math.ceil(dayCount / 4)), automargin: false, tickfont: { size: 10 } }
+      : { type: 'date', tickformat: '%Y-%m-%d', dtick: 86400000 * Math.max(1, Math.ceil(dayCount / 6)), automargin: true }
     const legend = { orientation: 'h', y: -0.26, x: 0, font: { size: 10 }, entrywidth: 0.48, entrywidthmode: 'fraction' }
-    const margin = { l: 44, r: 16, t: 14, b: 64 }
+    const margin = isCompact ? { l: 42, r: 12, t: 12, b: 32 } : { l: 44, r: 16, t: 14, b: 64 }
+    const showlegend = !isCompact
 
     return {
       isMoney,
       metricLabel,
       lines: {
-        data: segmentTraces(daily, metric, color),
-        layout: { margin, xaxis, yaxis, legend, hovermode: 'x unified' },
+        data: segmentTraces(daily, metric, color, hiddenSegments),
+        layout: { margin, xaxis, yaxis, showlegend, legend, hovermode: 'x unified' },
       },
       stacked: {
-        data: stackedTraces(daily, metric, color),
-        layout: { margin, barmode: 'relative', xaxis, yaxis, legend, hovermode: 'x unified' },
+        data: stackedTraces(daily, metric, color, hiddenSegments),
+        layout: { margin, barmode: 'relative', xaxis, yaxis, showlegend, legend, hovermode: 'x unified' },
       },
     }
-  }, [daily, metric, segments])
+  }, [daily, metric, segments, isCompact, hiddenSegments])
 
   const grandTotal = daily.reduce((sum, segment) => sum + segment.days.reduce((total, d) => total + d[metric], 0), 0) / (isMoney ? 100 : 1)
   const format = (value: number) => (isMoney ? money(Math.round(value * 100)) : value.toLocaleString('en-US'))
@@ -214,15 +243,53 @@ export const MembershipTrends: React.FC<MembershipTrendsProps> = ({ clusterId, s
               {daily.length} segments · {daily.reduce((sum, s) => sum + s.offers, 0).toLocaleString('en-US')} offers · {days.length} days
             </span>
           </div>
-          <div className="rounded-xl border border-border bg-card/40 overflow-hidden p-2 sm:p-3 space-y-2">
+          <div className="rounded-xl border border-border bg-card/40 overflow-hidden p-2 sm:p-3 space-y-2.5">
             <div className="px-1 text-xs font-medium text-foreground">
               {mode === 'lines' ? `${metricLabel} per segment, day by day` : `${metricLabel}, all segments together`}
             </div>
             {mode === 'lines' ? (
-              <PlotlyChart data={lines.data} layout={lines.layout} config={CHART_CONFIG} className="w-full h-[300px] sm:h-[380px]" />
+              <PlotlyChart data={lines.data} layout={lines.layout} config={CHART_CONFIG} className="w-full h-[250px] sm:h-[380px]" />
             ) : (
-              <PlotlyChart data={stacked.data} layout={stacked.layout} config={CHART_CONFIG} className="w-full h-[300px] sm:h-[380px]" />
+              <PlotlyChart data={stacked.data} layout={stacked.layout} config={CHART_CONFIG} className="w-full h-[250px] sm:h-[380px]" />
             )}
+
+            <div className="sm:hidden px-1 pt-1 flex flex-col gap-1.5" aria-label="Trend series legend">
+              {daily.map((segment, index) => {
+                const segColor = segmentColor(segment.segmentId, segments)
+                const segName = segment.segmentName || `Segment #${segment.segmentId}`
+                const dashStyle = LINE_DASHES[index % LINE_DASHES.length]
+                const isHidden = hiddenSegments.has(segment.segmentId)
+                return (
+                  <button
+                    key={segment.segmentId}
+                    type="button"
+                    aria-pressed={!isHidden}
+                    onClick={() => toggleSegment(segment.segmentId)}
+                    className={`w-full flex items-center gap-2.5 px-2.5 py-1.5 rounded-lg border border-border/80 bg-card/70 hover:bg-muted/60 text-left text-xs transition-opacity ${
+                      isHidden ? 'opacity-45 text-muted-foreground' : 'text-foreground'
+                    }`}
+                  >
+                    {mode === 'lines' ? (
+                      <svg width="24" height="10" viewBox="0 0 24 10" className="shrink-0" aria-hidden="true">
+                        <line
+                          x1="0"
+                          y1="5"
+                          x2="24"
+                          y2="5"
+                          stroke={segColor}
+                          strokeWidth="2.5"
+                          strokeDasharray={DASH_ARRAY[dashStyle]}
+                        />
+                      </svg>
+                    ) : (
+                      <span className="size-2.5 rounded-xs shrink-0" style={{ backgroundColor: segColor }} aria-hidden="true" />
+                    )}
+                    <span className={`min-w-0 flex-1 break-words leading-snug ${isHidden ? 'line-through' : ''}`}>{segName}</span>
+                  </button>
+                )
+              })}
+              <p className="text-[11px] text-muted-foreground pt-0.5">Tap a segment to hide or show it.</p>
+            </div>
           </div>
         </>
       )}

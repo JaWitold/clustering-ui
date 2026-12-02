@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react'
-import { ArrowRight, Repeat, TrendingDown, TrendingUp } from 'lucide-react'
+import { ArrowRight, ChevronDown, ChevronUp, Repeat, TrendingDown, TrendingUp } from 'lucide-react'
 import type { AssignmentChange, AuctionDynamics, AuctionSegment } from '../types/clustering'
 import { TRAITS } from '../utils/featureFormat'
 import { CHANGE_TYPES, addDays, featureLabel, segmentName, signed, yesterday } from '../utils/drift'
@@ -10,6 +10,7 @@ import { Badge, SegmentedControl } from './ui'
 export const TRAIL_DAYS = 30
 const CHART_MARGIN = { l: 44, r: 12, t: 12, b: 32 }
 const MAX_SHIFTS = 5
+const INITIAL_HISTORY_LIMIT = 5
 
 const EVENT_DOT: Record<string, string> = {
   Switched: 'bg-purple-400',
@@ -29,6 +30,10 @@ export const OfferOutlook: React.FC<{
   asOfDay?: string
 }> = ({ trail, changes, segments, currentSegmentId, asOfDay }) => {
   const [chartMode, setChartMode] = useState<'margin' | 'distances'>('margin')
+  const [expandedForChanges, setExpandedForChanges] = useState<AssignmentChange[] | null>(null)
+  const showAllHistory = expandedForChanges === changes
+  const visibleChanges = showAllHistory ? changes : changes.slice(0, INITIAL_HISTORY_LIMIT)
+  const canExpandHistory = changes.length > INITIAL_HISTORY_LIMIT
   const latest = trail.length > 0 ? trail[trail.length - 1] : null
   const endDay = latest?.day ?? asOfDay ?? yesterday()
   const startDay = addDays(endDay, -(TRAIL_DAYS - 1))
@@ -221,6 +226,13 @@ export const OfferOutlook: React.FC<{
         <Panel
           title={hasCycles ? 'Segment path & cycles' : 'Segment history'}
           hint={hasCycles ? `Bounced between segments in the last ${TRAIL_DAYS} days (${startDay} to ${endDay}).` : 'Recorded segment transitions, newest first.'}
+          right={
+            changes.length > 0 ? (
+              <span className="font-mono text-[11px] text-muted-foreground tabular-nums shrink-0">
+                {changes.length} {changes.length === 1 ? 'event' : 'events'}
+              </span>
+            ) : undefined
+          }
         >
           {hasCycles && (
             <div className="mb-4 rounded-lg border border-border bg-background/60 p-3 flex flex-col gap-2">
@@ -277,28 +289,49 @@ export const OfferOutlook: React.FC<{
           {changes.length === 0 ? (
             <div className="py-6 text-center text-xs text-muted-foreground">No recorded events yet.</div>
           ) : (
-            <ol className="divide-y divide-border/50 max-h-60 overflow-y-auto pr-1 [scrollbar-color:#334155_transparent] [scrollbar-width:thin]">
-              {changes.map((change) => (
-                <li key={change.id} className="py-2 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2.5 text-xs">
-                  <div className="flex items-center gap-2.5 shrink-0">
-                    <span className="font-mono text-muted-foreground w-20 shrink-0">{change.day}</span>
-                    <span className="inline-flex items-center gap-1.5 w-20 shrink-0 text-foreground/90 font-medium" title={CHANGE_TYPES[change.type].hint}>
-                      <span className={`size-1.5 rounded-full shrink-0 ${EVENT_DOT[change.type] ?? 'bg-slate-400'}`} />
-                      <span>{CHANGE_TYPES[change.type].label}</span>
+            <>
+              <ol className="divide-y divide-border/50">
+                {visibleChanges.map((change) => (
+                  <li key={change.id} className="py-2 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2.5 text-xs">
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <span className="font-mono text-muted-foreground w-20 shrink-0">{change.day}</span>
+                      <span className="inline-flex items-center gap-1.5 w-20 shrink-0 text-foreground/90 font-medium" title={CHANGE_TYPES[change.type].hint}>
+                        <span className={`size-1.5 rounded-full shrink-0 ${EVENT_DOT[change.type] ?? 'bg-slate-400'}`} />
+                        <span>{CHANGE_TYPES[change.type].label}</span>
+                      </span>
+                    </div>
+                    <span className="text-muted-foreground break-words leading-snug">
+                      {change.fromSegment ? (
+                        <>
+                          {segmentName(change.fromSegment.id, segments)}
+                          <ArrowRight className="w-3 h-3 inline mx-1 text-slate-500" />
+                        </>
+                      ) : null}
+                      <span className="text-foreground">{segmentName(change.toSegment.id, segments)}</span>
                     </span>
-                  </div>
-                  <span className="text-muted-foreground break-words leading-snug">
-                    {change.fromSegment ? (
-                      <>
-                        {segmentName(change.fromSegment.id, segments)}
-                        <ArrowRight className="w-3 h-3 inline mx-1 text-slate-500" />
-                      </>
-                    ) : null}
-                    <span className="text-foreground">{segmentName(change.toSegment.id, segments)}</span>
-                  </span>
-                </li>
-              ))}
-            </ol>
+                  </li>
+                ))}
+              </ol>
+              {canExpandHistory && (
+                <button
+                  type="button"
+                  onClick={() => setExpandedForChanges(showAllHistory ? null : changes)}
+                  className="mt-2.5 w-full py-2 px-3 rounded-lg border border-border/80 bg-background/50 hover:bg-muted/60 text-xs font-medium text-foreground/90 flex items-center justify-center gap-1.5 transition-colors"
+                >
+                  {showAllHistory ? (
+                    <>
+                      <ChevronUp className="size-3.5 text-muted-foreground" />
+                      <span>Show recent {INITIAL_HISTORY_LIMIT}</span>
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="size-3.5 text-muted-foreground" />
+                      <span>Show all {changes.length} transitions</span>
+                    </>
+                  )}
+                </button>
+              )}
+            </>
           )}
         </Panel>
       </div>
@@ -306,10 +339,15 @@ export const OfferOutlook: React.FC<{
   )
 }
 
-const Panel: React.FC<{ title: string; hint: string; children: React.ReactNode }> = ({ title, hint, children }) => (
+const Panel: React.FC<{ title: string; hint: string; right?: React.ReactNode; children: React.ReactNode }> = ({ title, hint, right, children }) => (
   <section className="bg-card border border-border rounded-xl p-4">
-    <h3 className="text-sm font-semibold text-foreground">{title}</h3>
-    <p className="text-[11px] text-muted-foreground mb-3">{hint}</p>
+    <div className="mb-3 flex items-start justify-between gap-2">
+      <div>
+        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      </div>
+      {right}
+    </div>
     {children}
   </section>
 )

@@ -13,16 +13,42 @@ const KEYWORDS = new Set([
 const VALUE = ['Number', 'Boolean']
 const NESTED = ['sl_if', 'sl_return']
 
+export const WORKSPACE_THEME = {
+  // Matches app navy-slate instead of neutral charcoal
+  canvasBg: '#0b101d', // slightly deeper than side panel
+  dotGrid: '#1e293b', // subtle slate-800 dots
+  toolboxBg: '#111827', // matches Inspector panel surface
+  toolboxBorder: '#1e293b',
+  flyoutBg: '#0f172a',
+
+  // Block surfaces (cool slate instead of flat gray)
+  blockSurface: '#151d2e',
+  programSurface: '#0f172a',
+  blockInputBg: '#0d1321',
+  blockInputBorder: '#28354d',
+  blockText: '#e2e8f0',
+  containerBorderHex: '#243044',
+  containerBorder: 'rgba(148, 163, 184, 0.18)',
+  emptySlotBg: 'rgba(139, 92, 246, 0.12)',
+  emptySlotBorder: '#7c3aed',
+} as const
+
 export const BLOCK_THEME = {
-  canvas: '#09090b',
-  surface: '#18181b',
-  programSurface: '#121215',
-  border: '#27272a',
-  programBorder: '#3f3f46',
-  text: '#fafafa',
+  canvas: WORKSPACE_THEME.canvasBg,
+  surface: WORKSPACE_THEME.blockSurface,
+  programSurface: WORKSPACE_THEME.programSurface,
+  toolboxBg: WORKSPACE_THEME.toolboxBg,
+  toolboxBorder: WORKSPACE_THEME.toolboxBorder,
+  flyoutBg: WORKSPACE_THEME.flyoutBg,
+  border: WORKSPACE_THEME.dotGrid,
+  programBorder: WORKSPACE_THEME.containerBorder,
+  statementBorder: WORKSPACE_THEME.containerBorder,
+  inputBg: WORKSPACE_THEME.blockInputBg,
+  inputBorder: WORKSPACE_THEME.blockInputBorder,
+  text: WORKSPACE_THEME.blockText,
   accent: {
-    program: '#a1a1aa',
-    statement: '#71717a',
+    program: '#94a3b8',
+    statement: '#64748b',
     action: '#a78bfa',
     logic: '#34d399',
     number: '#60a5fa',
@@ -112,11 +138,50 @@ function setStatementChecks(block: Blockly.Block): void {
 
 let defined = false
 
+/** Renders toolbox categories with a compact circular dot indicator and neutral active/hover rows. */
+class StrategyToolboxCategory extends Blockly.ToolboxCategory {
+  protected override addColourBorder_(colour: string): void {
+    if (this.rowDiv_) {
+      this.rowDiv_.style.borderLeft = 'none'
+    }
+    if (this.iconDom_ instanceof HTMLElement && colour) {
+      this.iconDom_.classList.add('sl-toolbox-dot')
+      this.iconDom_.style.display = 'inline-block'
+      this.iconDom_.style.visibility = 'visible'
+      this.iconDom_.style.width = '6px'
+      this.iconDom_.style.height = '6px'
+      this.iconDom_.style.borderRadius = '9999px'
+      this.iconDom_.style.flexShrink = '0'
+      this.iconDom_.style.backgroundColor = colour
+    }
+  }
+
+  override setSelected(isSelected: boolean): void {
+    super.setSelected(isSelected)
+    if (this.rowDiv_) {
+      this.rowDiv_.style.backgroundColor = ''
+    }
+  }
+}
+
+/** Renders a non-interactive uppercase section header inside the Blockly toolbox. */
+class ToolboxSectionLabel extends Blockly.ToolboxSeparator {
+  protected override createDom_(): HTMLDivElement {
+    const el = super.createDom_()
+    el.className = 'sl-toolbox-section'
+    el.textContent = (this.toolboxItemDef_ as { name?: string }).name ?? ''
+    el.setAttribute('role', 'presentation')
+    return el
+  }
+}
+
 export function defineBlocks(catalog: Catalog): void {
   if (defined) return
   defined = true
 
   Blockly.registry.register(Blockly.registry.Type.CONNECTION_CHECKER, CONNECTION_CHECKER, StrategyConnectionChecker)
+  Blockly.registry.register(Blockly.registry.Type.TOOLBOX_ITEM, Blockly.ToolboxCategory.registrationName, StrategyToolboxCategory, true)
+  Blockly.registry.register(Blockly.registry.Type.TOOLBOX_ITEM, 'sl_section', ToolboxSectionLabel, true)
 
   // the built-in `if` mutator adds these labels; the blocks read like the text of the language
   Blockly.Msg.CONTROLS_IF_MSG_THEN = 'then'
@@ -306,7 +371,11 @@ export function defineBlocks(catalog: Catalog): void {
       for (const name of names) {
         const type = callee?.constants.find((constant) => constant.name === name)?.type
         const check = type === undefined ? VALUE : type === 'bool' ? 'Boolean' : 'Number'
-        const input = this.getInput(OVERRIDE_PREFIX + name) ?? this.appendValueInput(OVERRIDE_PREFIX + name).appendField(`${name} =`)
+        const input =
+          this.getInput(OVERRIDE_PREFIX + name) ??
+          this.appendValueInput(OVERRIDE_PREFIX + name)
+            .appendField(new Blockly.FieldLabel(name, 'sl-mono-text'))
+            .appendField('=')
         input.setCheck(check)
         this.moveInputBefore(OVERRIDE_PREFIX + name, null)
       }
@@ -325,7 +394,7 @@ export function defineFunctionBlocks(functions: SystemFunction[]): void {
     const replacement = fn.deprecation?.replacement ? ` Use ${fn.deprecation.replacement}() instead.` : ''
     Blockly.Blocks[FUNCTION_PREFIX + fn.name] = {
       init(this: Blockly.Block) {
-        this.appendDummyInput().appendField(`${fn.name}()${fn.deprecation ? ' ⚠' : ''}`)
+        this.appendDummyInput().appendField(new Blockly.FieldLabel(`${fn.name}()${fn.deprecation ? ' ⚠' : ''}`, 'sl-mono-text'))
         this.setOutput(true, fn.returnType === 'bool' ? 'Boolean' : 'Number')
         this.setStyle('sl_function')
         this.setTooltip(fn.deprecation ? `Deprecated since v${fn.deprecation.since}: ${fn.deprecation.note}.${replacement}` : `${fn.description} (${fn.returnType})`)
@@ -346,7 +415,7 @@ export function defineMissingFunctionBlocks(names: string[]): void {
 function missingFunctionBlock(name: string): void {
   Blockly.Blocks[FUNCTION_PREFIX + name] = {
     init(this: Blockly.Block) {
-      this.appendDummyInput().appendField(`${name}() ✕`)
+      this.appendDummyInput().appendField(new Blockly.FieldLabel(`${name}() ✕`, 'sl-mono-text'))
       this.setOutput(true, VALUE)
       this.setStyle('sl_missing')
       this.setTooltip('Not a function of this language version.')
@@ -361,6 +430,7 @@ export function toolbox(catalog: Catalog) {
   return {
     kind: 'categoryToolbox',
     contents: [
+      { kind: 'sl_section', name: 'Structure' },
       { kind: 'category', name: 'Rules', categorystyle: 'sl_statement', contents: blocks('sl_if', 'sl_return') },
       { kind: 'category', name: 'Result', categorystyle: 'sl_action', contents: blocks('sl_action', 'sl_program_call') },
       { kind: 'category', name: 'Logic', categorystyle: 'sl_logic', contents: blocks('sl_compare', 'sl_logic', 'sl_not', 'sl_boolean') },
@@ -371,6 +441,7 @@ export function toolbox(catalog: Catalog) {
         categorystyle: 'sl_constant',
         contents: [{ kind: 'block', type: 'sl_const', fields: { NAME: 'limit' }, inputs: { VALUE: { block: { type: 'sl_number' } } } }, ...blocks('sl_const_ref')],
       },
+      { kind: 'sl_section', name: 'Market data' },
       ...FUNCTION_CATEGORIES.map(([category, name]) => ({
         kind: 'category',
         name,
