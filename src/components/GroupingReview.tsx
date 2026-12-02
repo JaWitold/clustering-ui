@@ -14,8 +14,10 @@ import { ClusterComparison } from './ClusterComparison'
 import { PlotlyChart } from './PlotlyChart'
 import { useTheme } from './theme-provider'
 import { Badge, Button, ErrorBox, INPUT, PageHeader, SegmentedControl, UnderlineTabs } from './ui'
+import { Button as ShadcnButton } from './ui/button'
 import { Checkbox } from './ui/checkbox'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 
 type ReviewTab = 'compare' | 'map'
 type VizMode = 'pca' | 'tsne' | 'scatter'
@@ -72,8 +74,6 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
   const [actionBusy, setActionBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
-  const [menuOpen, setMenuOpen] = useState(false)
-  const menuRef = useRef<HTMLDivElement>(null)
 
   const vizMode: VizMode = query.mode === 'tsne' || query.mode === 'scatter' ? query.mode : 'pca'
   const showVoronoi = query.voronoi === '1' ? true : query.voronoi === '0' ? false : vizMode === 'tsne'
@@ -122,7 +122,6 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
 
   useEffect(() => {
     const onDown = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenuOpen(false)
       if (focusHelpRef.current && !focusHelpRef.current.contains(event.target as Node)) {
         setFocusHelpHover(false)
         setFocusHelpPinned(false)
@@ -130,10 +129,8 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
     }
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setMenuOpen(false)
         setFocusHelpHover(false)
         setFocusHelpPinned(false)
-        setInspectedCentroid(null)
       }
     }
     window.addEventListener('mousedown', onDown)
@@ -196,7 +193,6 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
 
   const retire = async () => {
     if (!selected) return
-    setMenuOpen(false)
     const consequence =
       selected.marking === 'Promoted'
         ? `Retire live grouping #${selected.id}? No grouping will be live until you promote another one.`
@@ -708,30 +704,27 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
               </Button>
             )}
             {(selected.marking === 'Candidate' || selected.marking === 'Promoted') && (
-              <div className="relative" ref={menuRef}>
-                <Button
-                  variant="outline"
-                  onClick={() => setMenuOpen((o) => !o)}
-                  disabled={actionBusy}
-                  aria-label="More actions"
-                >
-                  <MoreHorizontal className="size-4" />
-                  <span>More</span>
-                </Button>
-                {menuOpen && (
-                  <div role="menu" className="absolute right-0 mt-1 w-44 rounded-xl border border-border bg-card shadow-2xl p-1 z-30 flex flex-col">
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={retire}
-                      className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-destructive hover:bg-rose-500/10 dark:hover:bg-rose-950/40 text-left"
-                    >
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <ShadcnButton
+                    variant="outline"
+                    disabled={actionBusy}
+                    aria-label="More actions"
+                    className="h-auto px-3.5 py-2 text-xs font-semibold rounded-lg"
+                  >
+                    <MoreHorizontal className="size-4" />
+                    <span>More</span>
+                  </ShadcnButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-44">
+                  <DropdownMenuGroup>
+                    <DropdownMenuItem variant="destructive" onSelect={retire} className="text-xs gap-2 py-2">
                       <Archive className="size-3.5" />
                       <span>Retire grouping</span>
-                    </button>
-                  </div>
-                )}
-              </div>
+                    </DropdownMenuItem>
+                  </DropdownMenuGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
           </>
         }

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { ArrowLeft, Copy, MoreHorizontal, Pencil, RefreshCw, Trash2 } from 'lucide-react'
 import type { AuctionSegment } from '../types/clustering'
 import { api } from '../api/client'
@@ -10,6 +10,8 @@ import { ProgramOutline, Verdict } from './ProgramOutline'
 import { programErrorText } from '../utils/pricing'
 import { OfferTestForm, PricingBanner } from './pricingShared'
 import { Badge, Button, PageHeader, SegmentChip } from './ui'
+import { Button as ShadcnButton } from './ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
 
 /** Program detail page: readable rules, assigned segments, callers/callees, and live offer path highlight (`?offer=`). */
 export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
@@ -23,24 +25,7 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
   const [trace, setTrace] = useState<Trace | null>(null)
   const [evaluating, setEvaluating] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [menuOpen, setMenuOpen] = useState(false)
   const [busy, setBusy] = useState(false)
-  const menuRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const onDown = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenuOpen(false)
-    }
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuOpen(false)
-    }
-    window.addEventListener('mousedown', onDown)
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('mousedown', onDown)
-      window.removeEventListener('keydown', onKey)
-    }
-  }, [])
 
   useEffect(() => {
     let stale = false
@@ -107,7 +92,6 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
   const duplicate = async () => {
     if (!program) return
     setBusy(true)
-    setMenuOpen(false)
     setError(null)
     try {
       const copy = await programsApi.copy(program.id)
@@ -121,7 +105,6 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
 
   const remove = async () => {
     if (!program) return
-    setMenuOpen(false)
     const msg = program.segments.length
       ? `Delete "${program.name}"? It is assigned to ${program.segments.length} segment(s).`
       : `Delete "${program.name}"? This cannot be undone.`
@@ -255,39 +238,31 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
               <span>Edit</span>
             </Button>
 
-            <div className="relative" ref={menuRef}>
-              <Button
-                variant="outline"
-                onClick={() => setMenuOpen((o) => !o)}
-                disabled={busy}
-                aria-label="More actions"
-              >
-                <MoreHorizontal className="size-4" />
-                <span>More</span>
-              </Button>
-              {menuOpen && (
-                <div role="menu" className="absolute right-0 mt-1 w-44 rounded-xl border border-border bg-card shadow-2xl p-1 z-30 flex flex-col">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={duplicate}
-                    className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-foreground hover:bg-muted text-left"
-                  >
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <ShadcnButton
+                  variant="outline"
+                  disabled={busy}
+                  aria-label="More actions"
+                  className="h-auto px-3.5 py-2 text-xs font-semibold rounded-lg"
+                >
+                  <MoreHorizontal className="size-4" />
+                  <span>More</span>
+                </ShadcnButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44">
+                <DropdownMenuGroup>
+                  <DropdownMenuItem onSelect={duplicate} className="text-xs gap-2 py-2">
                     <Copy className="size-3.5 text-muted-foreground" />
                     <span>Duplicate</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={remove}
-                    className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-destructive hover:bg-rose-500/10 dark:hover:bg-rose-950/40 text-left"
-                  >
+                  </DropdownMenuItem>
+                  <DropdownMenuItem variant="destructive" onSelect={remove} className="text-xs gap-2 py-2">
                     <Trash2 className="size-3.5" />
                     <span>Delete</span>
-                  </button>
-                </div>
-              )}
-            </div>
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </>
         }
       />
