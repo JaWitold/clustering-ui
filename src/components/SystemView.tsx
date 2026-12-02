@@ -44,6 +44,7 @@ import { Badge, Button, ErrorBox, INPUT, IsoDateInput, PageHeader, SelectField, 
 import { Checkbox } from './ui/checkbox'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table'
 import {
   CodeBlock,
   CodeBlockActions,
@@ -458,20 +459,20 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                   />
                 </div>
 
-                <div className="md:col-span-7 overflow-x-auto rounded-xl border border-border bg-background/40 min-w-0">
-                  <table className="min-w-full divide-y divide-border/70 text-left text-xs">
-                    <thead className="bg-background/60 text-muted-foreground font-medium border-b border-border">
-                      <tr>
-                        <th className="py-2.5 pl-2.5 sm:pl-4 pr-1.5 sm:pr-3">Grouping</th>
-                        <th className="py-2.5 px-1.5 sm:px-3 text-right">k</th>
-                        <th className="py-2.5 px-1.5 sm:px-3 text-right">Inertia</th>
-                        {liveCluster?.inertia != null && <th className="py-2.5 px-1.5 sm:px-3 text-right">vs Live</th>}
-                        <th className="py-2.5 pl-1 pr-2.5 sm:pl-3 sm:pr-4 text-right">
+                <div className="md:col-span-7 rounded-xl border border-border bg-background/40 min-w-0 overflow-hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead className="py-2.5 pl-2.5 sm:pl-4 pr-1.5 sm:pr-3">Grouping</TableHead>
+                        <TableHead className="py-2.5 px-1.5 sm:px-3 text-right">k</TableHead>
+                        <TableHead className="py-2.5 px-1.5 sm:px-3 text-right">Inertia</TableHead>
+                        {liveCluster?.inertia != null && <TableHead className="py-2.5 px-1.5 sm:px-3 text-right">vs Live</TableHead>}
+                        <TableHead className="py-2.5 pl-1 pr-2.5 sm:pl-3 sm:pr-4 text-right">
                           <span className="hidden sm:inline">Review</span>
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/60">
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {latestBatch.clusters.map((c) => {
                         const vsLivePct =
                           c.inertia !== null && liveCluster?.inertia ? ((c.inertia - liveCluster.inertia) / liveCluster.inertia) * 100 : null
@@ -480,14 +481,14 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                         const isHighlighted = hoveredId === c.id
                         const destination = href(['system', 'groupings', c.id])
                         return (
-                          <tr
+                          <TableRow
                             key={c.id}
                             onMouseEnter={() => setHoveredId(c.id)}
                             onMouseLeave={() => setHoveredId(null)}
                             onClick={() => navigate(destination)}
-                            className={`transition-colors cursor-pointer ${isHighlighted ? 'bg-muted/50' : 'hover:bg-muted/35'}`}
+                            className={`cursor-pointer ${isHighlighted ? 'bg-muted/50' : ''}`}
                           >
-                            <td className="py-2.5 pl-2.5 sm:pl-4 pr-1.5 sm:pr-3 whitespace-nowrap">
+                            <TableCell className="py-2.5 pl-2.5 sm:pl-4 pr-1.5 sm:pr-3 whitespace-nowrap">
                               <div className="flex items-center gap-1.5 sm:gap-2">
                                 <span className="font-mono font-semibold text-foreground">#{c.id}</span>
                                 {isLive && <Badge variant="accent">Live</Badge>}
@@ -501,17 +502,17 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                                   <span className="text-[11px] text-muted-foreground hidden sm:inline">= live k</span>
                                 )}
                               </div>
-                            </td>
-                            <td className="py-2.5 px-1.5 sm:px-3 text-right font-mono font-semibold text-foreground tabular-nums">{c.segmentCount}</td>
-                            <td className="py-2.5 px-1.5 sm:px-3 text-right font-mono text-foreground tabular-nums">
+                            </TableCell>
+                            <TableCell className="py-2.5 px-1.5 sm:px-3 text-right font-mono font-semibold text-foreground tabular-nums">{c.segmentCount}</TableCell>
+                            <TableCell className="py-2.5 px-1.5 sm:px-3 text-right font-mono text-foreground tabular-nums">
                               {c.inertia !== null ? c.inertia.toFixed(1) : '—'}
-                            </td>
+                            </TableCell>
                             {liveCluster?.inertia != null && (
-                              <td className="py-2.5 px-1.5 sm:px-3 text-right font-mono tabular-nums text-muted-foreground">
+                              <TableCell className="py-2.5 px-1.5 sm:px-3 text-right font-mono tabular-nums text-muted-foreground">
                                 {isLive ? 'baseline' : vsLivePct !== null ? `${vsLivePct > 0 ? '+' : ''}${vsLivePct.toFixed(1)}%` : '—'}
-                              </td>
+                              </TableCell>
                             )}
-                            <td className="py-2.5 pl-1 pr-2.5 sm:pl-3 sm:pr-4 text-right whitespace-nowrap">
+                            <TableCell className="py-2.5 pl-1 pr-2.5 sm:pl-3 sm:pr-4 text-right whitespace-nowrap">
                               <a
                                 href={destination}
                                 onClick={(e) => e.stopPropagation()}
@@ -521,12 +522,12 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                                 <span className="hidden sm:inline">Review</span>
                                 <ChevronRight className="size-3.5" />
                               </a>
-                            </td>
-                          </tr>
+                            </TableCell>
+                          </TableRow>
                         )
                       })}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 </div>
               </div>
             )}
@@ -736,24 +737,24 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
               )}
             </div>
 
-            <div className="hidden md:block overflow-x-auto">
-              <table className="min-w-full divide-y divide-border/70 text-left text-xs">
-                <thead className="bg-background/60 text-muted-foreground font-medium border-b border-border">
-                  <tr>
-                    <th className="px-4 py-3 whitespace-nowrap">Run</th>
-                    <th className="px-4 py-3 whitespace-nowrap">Type</th>
-                    <th className="px-4 py-3 whitespace-nowrap">Status</th>
-                    <th className="px-4 py-3 whitespace-nowrap">Target day</th>
-                    <th className="px-4 py-3 whitespace-nowrap">Grouping</th>
-                    <th className="px-4 py-3 text-right whitespace-nowrap">Duration</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/60 bg-card/40">
+            <div className="hidden md:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="px-4 py-3 whitespace-nowrap">Run</TableHead>
+                    <TableHead className="px-4 py-3 whitespace-nowrap">Type</TableHead>
+                    <TableHead className="px-4 py-3 whitespace-nowrap">Status</TableHead>
+                    <TableHead className="px-4 py-3 whitespace-nowrap">Target day</TableHead>
+                    <TableHead className="px-4 py-3 whitespace-nowrap">Grouping</TableHead>
+                    <TableHead className="px-4 py-3 text-right whitespace-nowrap">Duration</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody className="bg-card/40">
                   {runs.map((r) => (
-                    <tr key={r.id} onClick={() => inspectRun(r)} className="hover:bg-muted/35 cursor-pointer transition-colors">
-                      <td className="px-4 py-3 font-mono font-medium text-foreground whitespace-nowrap">#{r.id}</td>
-                      <td className="px-4 py-3 whitespace-nowrap text-foreground">{formatJobType(r.type)}</td>
-                      <td className="px-4 py-3 max-w-[18rem]">
+                    <TableRow key={r.id} onClick={() => inspectRun(r)} className="cursor-pointer">
+                      <TableCell className="px-4 py-3 font-mono font-medium text-foreground whitespace-nowrap">#{r.id}</TableCell>
+                      <TableCell className="px-4 py-3 whitespace-nowrap text-foreground">{formatJobType(r.type)}</TableCell>
+                      <TableCell className="px-4 py-3 max-w-[18rem]">
                         <div className="flex items-center gap-2">
                           <Badge variant={runStatusVariant(r.marking)} className="shrink-0">
                             {r.marking === 'Completed' ? (
@@ -771,23 +772,23 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                             </span>
                           )}
                         </div>
-                      </td>
-                      <td className="px-4 py-3 font-mono text-foreground whitespace-nowrap">{r.day}</td>
-                      <td className="px-4 py-3 font-mono text-muted-foreground whitespace-nowrap">{r.cluster?.id ? `#${r.cluster.id}` : '—'}</td>
-                      <td className="px-4 py-3 text-right font-mono text-muted-foreground whitespace-nowrap">
+                      </TableCell>
+                      <TableCell className="px-4 py-3 font-mono text-foreground whitespace-nowrap">{r.day}</TableCell>
+                      <TableCell className="px-4 py-3 font-mono text-muted-foreground whitespace-nowrap">{r.cluster?.id ? `#${r.cluster.id}` : '—'}</TableCell>
+                      <TableCell className="px-4 py-3 text-right font-mono text-muted-foreground whitespace-nowrap">
                         {formatDuration(r.startedAt, r.finishedAt)}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
                   {runs.length === 0 && !runsLoading && (
-                    <tr>
-                      <td colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={6} className="px-4 py-10 text-center text-muted-foreground">
                         No runs match the current filters.
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   )}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 border-t border-border bg-background/50 text-xs">

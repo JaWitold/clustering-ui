@@ -7,6 +7,7 @@ import { href, navigate, useRoute } from '../router'
 import { errorMessage, segmentName, signed, yesterday } from '../utils/drift'
 import { formatStrategyPair } from '../utils/featureFormat'
 import { Badge, Button, CopyUuid, EmptyRow, ErrorBox, IsoDateInput, OfferCell, SegmentChip, SegmentSelect, SegmentedControl, SelectField, SummaryStrip, TableCard, Toolbar } from './ui'
+import { TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table'
 
 const PER_PAGE = 20
 
@@ -372,31 +373,31 @@ export const MovementView: React.FC = () => {
           </div>
         }
       >
-        <thead className="bg-background/60 text-muted-foreground font-medium border-b border-border">
-          <tr>
-            <th className="px-4 py-3">Offer</th>
-            <th className="px-4 py-3">Current segment</th>
-            <th className="px-4 py-3">Forecast &amp; pricing impact</th>
-            <th className="px-4 py-3 text-right whitespace-nowrap">Timing</th>
-            <th className="px-4 py-3 text-right whitespace-nowrap">Margin / pace</th>
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-border/60 bg-card/40">
+        <TableHeader>
+          <TableRow>
+            <TableHead className="px-4 py-3">Offer</TableHead>
+            <TableHead className="px-4 py-3">Current segment</TableHead>
+            <TableHead className="px-4 py-3">Forecast &amp; pricing impact</TableHead>
+            <TableHead className="px-4 py-3 text-right whitespace-nowrap">Timing</TableHead>
+            <TableHead className="px-4 py-3 text-right whitespace-nowrap">Margin / pace</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody className="bg-card/40">
           {visibleRows.map((row) => {
             const currentRule = pricingLabelOf(row.segment)
             const nextRule = row.predictedSegment !== null ? pricingLabelOf(row.predictedSegment) : null
             const ruleChanges = nextRule !== null && nextRule !== currentRule
             return (
-              <tr
+              <TableRow
                 key={row.offerId}
                 onClick={() => navigate(href(['offers', row.offerId]))}
-                className="hover:bg-muted/50 transition-colors cursor-pointer align-middle"
+                className="cursor-pointer align-middle"
               >
                 <OfferCell productName={row.productName} offerId={row.offerId} />
-                <td className="px-4 py-3">
+                <TableCell className="px-4 py-3">
                   <SegmentChip id={row.segment} segments={segments} />
-                </td>
-                <td className="px-4 py-3">
+                </TableCell>
+                <TableCell className="px-4 py-3">
                   {row.daysToSwitch !== null && row.predictedSegment !== null ? (
                     <div className="flex flex-col gap-1">
                       <div className="flex items-center gap-1.5">
@@ -414,8 +415,8 @@ export const MovementView: React.FC = () => {
                       Stays{row.runnerUpSegment !== null ? ` · nearest ${segmentName(row.runnerUpSegment, segments)}` : ''}
                     </span>
                   )}
-                </td>
-                <td className="px-4 py-3 text-right whitespace-nowrap">
+                </TableCell>
+                <TableCell className="px-4 py-3 text-right whitespace-nowrap">
                   {row.daysToSwitch !== null ? (
                     <Badge variant={row.daysToSwitch <= 1 ? 'destructive' : row.daysToSwitch <= 3 ? 'warning' : 'neutral'}>
                       {row.daysToSwitch === 1 ? 'tomorrow' : `${row.daysToSwitch} days`}
@@ -423,8 +424,8 @@ export const MovementView: React.FC = () => {
                   ) : (
                     <span className="text-muted-foreground">—</span>
                   )}
-                </td>
-                <td className="px-4 py-3 text-right font-mono tabular-nums whitespace-nowrap">
+                </TableCell>
+                <TableCell className="px-4 py-3 text-right font-mono tabular-nums whitespace-nowrap">
                   {row.switchMargin !== null ? (
                     <div>
                       <span className="text-foreground font-medium">{row.switchMargin.toFixed(3)}</span>
@@ -437,8 +438,8 @@ export const MovementView: React.FC = () => {
                   ) : (
                     <span className="text-muted-foreground">—</span>
                   )}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             )
           })}
           {visibleRows.length === 0 && loading && <EmptyRow columns={5}>Loading movement…</EmptyRow>}
@@ -465,7 +466,7 @@ export const MovementView: React.FC = () => {
               </div>
             </EmptyRow>
           )}
-        </tbody>
+        </TableBody>
       </TableCard>
     </div>
   )

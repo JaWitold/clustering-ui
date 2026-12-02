@@ -18,6 +18,7 @@ import { KEY_TRAITS, TRAITS, formatStrategyPair, level, money, suggestName } fro
 import type { MovementSummary, SegmentFlow } from '../utils/segmentMovement'
 import { SegmentPricing } from './SegmentPricing'
 import { Badge, Button, CopyUuid, EmptyRow, ErrorBox, INPUT, OfferCell, SegmentChip, SegmentedControl, SelectField, TableCard, UnderlineTabs } from './ui'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table'
 
 const PER_PAGE = 20
 const MOVEMENT_DAYS = 14
@@ -335,7 +336,7 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
           const asc = sort === field
           const active = desc || asc
           return (
-            <th className={`px-4 py-3 font-medium whitespace-nowrap ${align === 'left' ? 'text-left' : 'text-right'}`}>
+            <TableHead className={`px-4 py-3 font-medium whitespace-nowrap ${align === 'left' ? 'text-left' : 'text-right'}`}>
               <button
                 type="button"
                 onClick={() => toggleMemberSort(field, defaultDesc)}
@@ -344,7 +345,7 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
                 <span>{label}</span>
                 {active && <span className="text-[10px]">{desc ? '▼' : '▲'}</span>}
               </button>
-            </th>
+            </TableHead>
           )
         }
         return (
@@ -417,36 +418,36 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
               </div>
             }
           >
-            <thead className="bg-background/60 text-muted-foreground font-medium">
-              <tr>
+            <TableHeader>
+              <TableRow>
                 {memberSortHeader('productName', 'Product', 'left', false)}
                 {memberSortHeader('unitsSold', 'Units')}
                 {memberSortHeader('revenue', 'Revenue')}
                 {memberSortHeader('profit', 'Profit')}
                 {memberSortHeader('priceChanges', 'Price changes')}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/60 bg-card/40">
+              </TableRow>
+            </TableHeader>
+            <TableBody className="bg-card/40">
               {members.map((m) => (
-                <tr
+                <TableRow
                   key={m.id}
                   onClick={() => navigate(href(['offers', m.offerId]))}
-                  className="hover:bg-muted/50 transition-colors cursor-pointer"
+                  className="cursor-pointer"
                 >
                   <OfferCell productName={m.productName} offerId={m.offerId} />
-                  <td className="px-4 py-3 text-right font-mono tabular-nums text-foreground">{m.unitsSold.toLocaleString('en-US')}</td>
-                  <td className="px-4 py-3 text-right font-mono tabular-nums text-foreground">{money(m.revenue)}</td>
-                  <td className={`px-4 py-3 text-right font-mono tabular-nums ${m.profit < 0 ? 'text-destructive font-semibold' : 'text-foreground'}`}>
+                  <TableCell className="px-4 py-3 text-right font-mono tabular-nums text-foreground">{m.unitsSold.toLocaleString('en-US')}</TableCell>
+                  <TableCell className="px-4 py-3 text-right font-mono tabular-nums text-foreground">{money(m.revenue)}</TableCell>
+                  <TableCell className={`px-4 py-3 text-right font-mono tabular-nums ${m.profit < 0 ? 'text-destructive font-semibold' : 'text-foreground'}`}>
                     {money(m.profit)}
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono tabular-nums text-muted-foreground">
+                  </TableCell>
+                  <TableCell className="px-4 py-3 text-right font-mono tabular-nums text-muted-foreground">
                     {m.priceChanges} ({m.paidPriceChanges} paid)
-                  </td>
-                </tr>
+                  </TableCell>
+                </TableRow>
               ))}
               {members.length === 0 && membersLoading && <EmptyRow columns={5}>Loading products…</EmptyRow>}
               {members.length === 0 && !membersLoading && <EmptyRow columns={5}>No sales figures recorded for this segment yet.</EmptyRow>}
-            </tbody>
+            </TableBody>
           </TableCard>
         </section>
         )
@@ -666,24 +667,24 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
                 </div>
               }
             >
-              <thead className="bg-background/60 text-muted-foreground font-medium">
+              <TableHeader>
                 {movementSub === 'bouncing' ? (
-                  <tr>
-                    <th className="px-4 py-3">Offer</th>
-                    <th className="px-4 py-3">Activity</th>
-                    <th className="px-4 py-3 whitespace-nowrap">Last change</th>
-                    <th className="px-4 py-3 text-right whitespace-nowrap">Cycles</th>
-                  </tr>
+                  <TableRow>
+                    <TableHead className="px-4 py-3">Offer</TableHead>
+                    <TableHead className="px-4 py-3">Activity</TableHead>
+                    <TableHead className="px-4 py-3 whitespace-nowrap">Last change</TableHead>
+                    <TableHead className="px-4 py-3 text-right whitespace-nowrap">Cycles</TableHead>
+                  </TableRow>
                 ) : (
-                  <tr>
-                    <th className="px-4 py-3">Offer</th>
-                    <th className="px-4 py-3">{movementSub === 'leaving' ? 'Moving to' : 'Coming from'}</th>
-                    <th className="px-4 py-3">{movementSub === 'leaving' ? 'New strategy' : 'Incoming strategy'}</th>
-                    <th className="px-4 py-3 text-right whitespace-nowrap">ETA</th>
-                  </tr>
+                  <TableRow>
+                    <TableHead className="px-4 py-3">Offer</TableHead>
+                    <TableHead className="px-4 py-3">{movementSub === 'leaving' ? 'Moving to' : 'Coming from'}</TableHead>
+                    <TableHead className="px-4 py-3">{movementSub === 'leaving' ? 'New strategy' : 'Incoming strategy'}</TableHead>
+                    <TableHead className="px-4 py-3 text-right whitespace-nowrap">ETA</TableHead>
+                  </TableRow>
                 )}
-              </thead>
-              <tbody className="divide-y divide-border/60 bg-card/40">
+              </TableHeader>
+              <TableBody className="bg-card/40">
                 {movementSub !== 'bouncing' &&
                   (movementSub === 'leaving' ? pageLeaving : pageJoining).map((row) => {
                     const other = movementSub === 'leaving' ? row.predictedSegment! : row.segment
@@ -691,16 +692,16 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
                     const ruleChanges = ownPricingLabel !== otherLabel
                     const days = row.daysToSwitch ?? 7
                     return (
-                      <tr
+                      <TableRow
                         key={row.offerId}
                         onClick={() => navigate(href(['offers', row.offerId]))}
-                        className="hover:bg-muted/35 transition-colors cursor-pointer align-middle"
+                        className="cursor-pointer align-middle"
                       >
                         <OfferCell productName={row.productName} offerId={row.offerId} />
-                        <td className="px-4 py-3">
+                        <TableCell className="px-4 py-3">
                           <SegmentChip id={other} segments={segments} full />
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
+                        </TableCell>
+                        <TableCell className="px-4 py-3 whitespace-nowrap">
                           {ruleChanges ? (
                             <span className="text-warning font-medium">
                               {movementSub === 'leaving' ? `→ ${otherLabel}` : `From ${otherLabel}`}
@@ -708,33 +709,33 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
                           ) : (
                             <span className="text-muted-foreground">No change</span>
                           )}
-                        </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                        </TableCell>
+                        <TableCell className="px-4 py-3 text-right whitespace-nowrap">
                           <Badge variant={days <= 2 ? 'destructive' : 'warning'}>{when(days)}</Badge>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     )
                   })}
 
                 {movementSub === 'bouncing' &&
                   pageBouncing.map((row) => (
-                    <tr
+                    <TableRow
                       key={row.offerId}
                       onClick={() => navigate(href(['offers', row.offerId]))}
-                      className="hover:bg-muted/35 transition-colors cursor-pointer align-middle"
+                      className="cursor-pointer align-middle"
                     >
                       <OfferCell productName={row.productName} offerId={row.offerId} />
-                      <td className="px-4 py-3 font-mono text-muted-foreground whitespace-nowrap">
+                      <TableCell className="px-4 py-3 font-mono text-muted-foreground whitespace-nowrap">
                         {row.moves} moves · {row.segments} segments
-                      </td>
-                      <td className="px-4 py-3 font-mono text-muted-foreground whitespace-nowrap">{row.lastChangeDay}</td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                      </TableCell>
+                      <TableCell className="px-4 py-3 font-mono text-muted-foreground whitespace-nowrap">{row.lastChangeDay}</TableCell>
+                      <TableCell className="px-4 py-3 text-right whitespace-nowrap">
                         <Badge variant="neutral" className="font-mono">
                           <Repeat className="size-3" />
                           {row.cycles} {row.cycles === 1 ? 'switch' : 'switches'}
                         </Badge>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
 
                 {activeTotal === 0 && (
@@ -755,7 +756,7 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
                     </div>
                   </EmptyRow>
                 )}
-              </tbody>
+              </TableBody>
             </TableCard>
           </section>
         )
@@ -777,44 +778,42 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
             </button>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="border-b border-border bg-background/60 text-muted-foreground">
-                <tr>
-                  <th className="py-2.5 pl-3 sm:pl-4 pr-2 sm:pr-3 font-medium">Feature</th>
-                  <th className="px-2 sm:px-3 py-2.5 font-medium text-right whitespace-nowrap">Segment avg</th>
-                  <th className="hidden sm:table-cell px-2 sm:px-3 py-2.5 font-medium text-right whitespace-nowrap">Typical</th>
-                  <th className="py-2.5 pl-2 sm:pl-3 pr-3 sm:pr-4 font-medium text-right whitespace-nowrap">vs Typical</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/60">
-                {traitList.map((name) => {
-                  const i = featureNames.indexOf(name)
-                  if (i < 0 || !TRAITS[name]) return null
-                  const lvl = level(centroid.scaled[i])
-                  const center = scales?.[name]?.center
-                  return (
-                    <tr key={name} title={TRAITS[name].hint} className="hover:bg-muted/25">
-                      <td className="py-2.5 pl-3 sm:pl-4 pr-2 sm:pr-3 text-foreground">{TRAITS[name].label}</td>
-                      <td className="px-2 sm:px-3 py-2.5 text-right font-mono tabular-nums text-foreground whitespace-nowrap">{TRAITS[name].format(centroid.source[i])}</td>
-                      <td className="hidden sm:table-cell px-2 sm:px-3 py-2.5 text-right font-mono tabular-nums text-muted-foreground whitespace-nowrap">
-                        {center !== undefined ? TRAITS[name].format(center) : '—'}
-                      </td>
-                      <td className="py-2.5 pl-2 sm:pl-3 pr-3 sm:pr-4 text-right whitespace-nowrap font-medium">
-                        {lvl === 'High' ? (
-                          <span className="text-foreground">↑ Above typical</span>
-                        ) : lvl === 'Low' ? (
-                          <span className="text-foreground/80">↓ Below typical</span>
-                        ) : (
-                          <span className="text-muted-foreground">Typical</span>
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="py-2.5 pl-3 sm:pl-4 pr-2 sm:pr-3">Feature</TableHead>
+                <TableHead className="px-2 sm:px-3 py-2.5 text-right whitespace-nowrap">Segment avg</TableHead>
+                <TableHead className="hidden sm:table-cell px-2 sm:px-3 py-2.5 text-right whitespace-nowrap">Typical</TableHead>
+                <TableHead className="py-2.5 pl-2 sm:pl-3 pr-3 sm:pr-4 text-right whitespace-nowrap">vs Typical</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {traitList.map((name) => {
+                const i = featureNames.indexOf(name)
+                if (i < 0 || !TRAITS[name]) return null
+                const lvl = level(centroid.scaled[i])
+                const center = scales?.[name]?.center
+                return (
+                  <TableRow key={name} title={TRAITS[name].hint}>
+                    <TableCell className="py-2.5 pl-3 sm:pl-4 pr-2 sm:pr-3 text-foreground">{TRAITS[name].label}</TableCell>
+                    <TableCell className="px-2 sm:px-3 py-2.5 text-right font-mono tabular-nums text-foreground whitespace-nowrap">{TRAITS[name].format(centroid.source[i])}</TableCell>
+                    <TableCell className="hidden sm:table-cell px-2 sm:px-3 py-2.5 text-right font-mono tabular-nums text-muted-foreground whitespace-nowrap">
+                      {center !== undefined ? TRAITS[name].format(center) : '—'}
+                    </TableCell>
+                    <TableCell className="py-2.5 pl-2 sm:pl-3 pr-3 sm:pr-4 text-right whitespace-nowrap font-medium">
+                      {lvl === 'High' ? (
+                        <span className="text-foreground">↑ Above typical</span>
+                      ) : lvl === 'Low' ? (
+                        <span className="text-foreground/80">↓ Below typical</span>
+                      ) : (
+                        <span className="text-muted-foreground">Typical</span>
+                      )}
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
         </section>
         )
       })()}

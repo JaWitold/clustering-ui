@@ -11,6 +11,7 @@ import { TRAITS, formatStrategyPair, money, standsOut } from '../utils/featureFo
 import type { MovementSummary } from '../utils/segmentMovement'
 import { MembershipTrends } from './MembershipTrends'
 import { Badge, Button, ErrorBox, PageHeader, SegmentedControl, SelectField } from './ui'
+import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from './ui/table'
 
 const MOVEMENT_DAYS = 14
 const TEXT_SORTS = new Set(['segment', 'pricing'])
@@ -145,7 +146,7 @@ export const SegmentsView: React.FC = () => {
   const sortHeader = (key: string, label: string, align: 'left' | 'right' = 'right', hint?: string) => {
     const active = sort.key === key
     return (
-      <th key={key} title={hint} className={`px-3 py-3 font-medium whitespace-nowrap ${align === 'left' ? 'text-left' : 'text-right'} ${key === 'segment' ? 'pl-4' : ''}`}>
+      <TableHead key={key} title={hint} className={`px-3 py-3 font-medium whitespace-nowrap ${align === 'left' ? 'text-left' : 'text-right'} ${key === 'segment' ? 'pl-4' : ''}`}>
         <button
           onClick={() => toggleSort(key)}
           className={`inline-flex items-center gap-1 transition-colors ${active ? 'text-primary' : 'hover:text-foreground'}`}
@@ -153,7 +154,7 @@ export const SegmentsView: React.FC = () => {
           <span>{label}</span>
           <span className="text-[10px]">{active ? (sort.dir === 'desc' ? '▼' : '▲') : ''}</span>
         </button>
-      </th>
+      </TableHead>
     )
   }
 
@@ -366,20 +367,20 @@ export const SegmentsView: React.FC = () => {
             </div>
           </div>
 
-          <div className="hidden lg:block overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="text-muted-foreground border-b border-border bg-background/60">
-                <tr>
+          <div className="hidden lg:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
                   {sortHeader('segment', 'Segment', 'left')}
                   {sortHeader('offers', 'Offers', 'right')}
                   {sortHeader('unitsSold', 'Units (14d)', 'right')}
                   {sortHeader('profit', 'Profit (14d)', 'right')}
                   {sortHeader('stability', 'Stability', 'left', `Leaving soon or bouncing over the last ${MOVEMENT_DAYS} days`)}
                   {sortHeader('pricing', 'Pricing', 'left')}
-                  <th className="w-8 pr-4" aria-hidden="true" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/60">
+                  <TableHead className="w-8 pr-4" aria-hidden="true" />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {rows.map((centroid) => {
                   const segment = centroid.segment
                   const t = totalsBySegment.get(segment.id)
@@ -389,15 +390,15 @@ export const SegmentsView: React.FC = () => {
                     .filter(Boolean)
                     .join(' · ')
                   return (
-                    <tr
+                    <TableRow
                       key={centroid.id}
                       onClick={(e) => {
                         if ((e.target as HTMLElement).closest('a, button')) return
                         navigate(destination)
                       }}
-                      className="group hover:bg-muted/50 transition-colors cursor-pointer align-middle"
+                      className="group cursor-pointer align-middle"
                     >
-                      <td className="px-3 py-3 pl-4 min-w-[14rem] max-w-[24rem]">
+                      <TableCell className="px-3 py-3 pl-4 min-w-[14rem] max-w-[24rem]">
                         <a href={destination} className="inline-flex items-start gap-2 font-semibold text-foreground max-w-full leading-snug">
                           <span className="size-2.5 rounded-full shrink-0 mt-1" style={{ backgroundColor: segmentColor(segment.id, segments) }} />
                           <span className="break-words" title={segmentName(segment.id, segments)}>
@@ -405,47 +406,47 @@ export const SegmentsView: React.FC = () => {
                           </span>
                         </a>
                         {traitsHint && <div className="text-[11px] text-muted-foreground mt-0.5 pl-4.5 truncate">{traitsHint}</div>}
-                      </td>
-                      <td className="px-3 py-3 text-right font-mono tabular-nums text-foreground whitespace-nowrap">
+                      </TableCell>
+                      <TableCell className="px-3 py-3 text-right font-mono tabular-nums text-foreground whitespace-nowrap">
                         {(t?.offers ?? centroid.size).toLocaleString('en-US')}
-                      </td>
-                      <td className="px-3 py-3 text-right font-mono tabular-nums text-foreground whitespace-nowrap">
+                      </TableCell>
+                      <TableCell className="px-3 py-3 text-right font-mono tabular-nums text-foreground whitespace-nowrap">
                         {t ? t.unitsSold.toLocaleString('en-US') : '—'}
-                      </td>
-                      <td className={`px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap ${(t?.profit ?? 0) < 0 ? 'text-destructive font-semibold' : 'text-foreground'}`}>
+                      </TableCell>
+                      <TableCell className={`px-3 py-3 text-right font-mono tabular-nums whitespace-nowrap ${(t?.profit ?? 0) < 0 ? 'text-destructive font-semibold' : 'text-foreground'}`}>
                         {t ? money(t.profit) : '—'}
-                      </td>
-                      <td className="px-3 py-3 text-muted-foreground whitespace-nowrap">{stabilitySummary(segment)}</td>
-                      <td className="px-3 py-3 max-w-[16rem]">{pricingCell(segment.id)}</td>
-                      <td className="pr-4 py-3 text-right text-muted-foreground">
+                      </TableCell>
+                      <TableCell className="px-3 py-3 text-muted-foreground whitespace-nowrap">{stabilitySummary(segment)}</TableCell>
+                      <TableCell className="px-3 py-3 max-w-[16rem]">{pricingCell(segment.id)}</TableCell>
+                      <TableCell className="pr-4 py-3 text-right text-muted-foreground">
                         <ChevronRight className="size-4 inline group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   )
                 })}
-              </tbody>
+              </TableBody>
               {rows.length > 0 && (() => {
                 const totalOffers = rows.reduce((sum, c) => sum + (totalsBySegment.get(c.segment.id)?.offers ?? c.size), 0)
                 const hasTotals = totals.length > 0
                 const totalUnits = totals.reduce((sum, t) => sum + t.unitsSold, 0)
                 const totalProfit = totals.reduce((sum, t) => sum + t.profit, 0)
                 return (
-                  <tfoot className="border-t border-border bg-background/60 font-semibold text-foreground">
-                    <tr>
-                      <td className="px-3 py-2.5 pl-4">Total ({rows.length} segments)</td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums whitespace-nowrap">{totalOffers.toLocaleString('en-US')}</td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums whitespace-nowrap">{hasTotals ? totalUnits.toLocaleString('en-US') : '—'}</td>
-                      <td className={`px-3 py-2.5 text-right font-mono tabular-nums whitespace-nowrap ${hasTotals && totalProfit < 0 ? 'text-destructive' : ''}`}>
+                  <TableFooter className="border-t border-border bg-background/60 font-semibold text-foreground">
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell className="px-3 py-2.5 pl-4">Total ({rows.length} segments)</TableCell>
+                      <TableCell className="px-3 py-2.5 text-right font-mono tabular-nums whitespace-nowrap">{totalOffers.toLocaleString('en-US')}</TableCell>
+                      <TableCell className="px-3 py-2.5 text-right font-mono tabular-nums whitespace-nowrap">{hasTotals ? totalUnits.toLocaleString('en-US') : '—'}</TableCell>
+                      <TableCell className={`px-3 py-2.5 text-right font-mono tabular-nums whitespace-nowrap ${hasTotals && totalProfit < 0 ? 'text-destructive' : ''}`}>
                         {hasTotals ? money(totalProfit) : '—'}
-                      </td>
-                      <td className="px-3 py-2.5 text-muted-foreground font-normal" colSpan={3}>
+                      </TableCell>
+                      <TableCell className="px-3 py-2.5 text-muted-foreground font-normal" colSpan={3}>
                         {movement ? `${movement.switchingSoon}${movement.capped ? '+' : ''} switching · ${movement.cycling} bouncing` : ''}
-                      </td>
-                    </tr>
-                  </tfoot>
+                      </TableCell>
+                    </TableRow>
+                  </TableFooter>
                 )
               })()}
-            </table>
+            </Table>
           </div>
         </div>
       )}

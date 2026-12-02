@@ -16,6 +16,7 @@ import { PlotlyChart } from './PlotlyChart'
 import { useTheme } from './theme-provider'
 import { Badge, Button, ErrorBox, SegmentedControl, SelectField, SummaryStrip } from './ui'
 import { Checkbox } from './ui/checkbox'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table'
 
 interface ClusterComparisonProps {
   /** Cluster cards (list endpoint) used to pick the counterpart. */
@@ -766,29 +767,29 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
               ))}
             </div>
 
-            <div className="hidden lg:block overflow-x-auto">
-              <table className="min-w-full divide-y divide-border/70 text-left text-xs">
-                <thead className="bg-background/60 text-muted-foreground font-medium border-b border-border">
-                  <tr>
-                    <th className="px-4 py-3">Segment</th>
-                    <th className="px-4 py-3 whitespace-nowrap">Match</th>
-                    <th className="px-4 py-3 text-right whitespace-nowrap">Offers</th>
-                    <th className="px-4 py-3 text-right whitespace-nowrap">Change</th>
-                    <th className="px-4 py-3">Key drivers</th>
-                    <th className="px-4 py-3 text-right whitespace-nowrap">19 features</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/60">
+            <div className="hidden lg:block">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="px-4 py-3">Segment</TableHead>
+                    <TableHead className="px-4 py-3 whitespace-nowrap">Match</TableHead>
+                    <TableHead className="px-4 py-3 text-right whitespace-nowrap">Offers</TableHead>
+                    <TableHead className="px-4 py-3 text-right whitespace-nowrap">Change</TableHead>
+                    <TableHead className="px-4 py-3">Key drivers</TableHead>
+                    <TableHead className="px-4 py-3 text-right whitespace-nowrap">19 features</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {diff.shared.map(({ segmentId, a, b, shift, sizeDelta, how }) => {
                     const ownCentroid = selectedSideCentroid(a, b)
                     const ownDrift = driftByCentroidId.get(ownCentroid.id) ?? 0
                     return (
-                      <tr
+                      <TableRow
                         key={segmentId}
                         onClick={() => onInspectCentroid(ownCentroid)}
-                        className="hover:bg-muted/35 transition-colors cursor-pointer align-middle"
+                        className="cursor-pointer align-middle"
                       >
-                        <td className="px-4 py-3 max-w-[20rem]">
+                        <TableCell className="px-4 py-3 max-w-[20rem]">
                           <div className="flex items-start gap-2">
                             <span className="size-2 rounded-full shrink-0 mt-1.5" style={{ backgroundColor: segmentColor(ownCentroid.segment.id, selectedSegments) }} />
                             <span className="font-semibold text-foreground break-words leading-snug">{segmentLabel(b)}</span>
@@ -796,8 +797,8 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                               #{segmentId}
                             </span>
                           </div>
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
+                        </TableCell>
+                        <TableCell className="px-4 py-3 whitespace-nowrap">
                           {how === 'inherited' ? (
                             <Badge variant="neutral">Inherited</Badge>
                           ) : (
@@ -808,20 +809,20 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                               </span>
                             </div>
                           )}
-                        </td>
-                        <td className="px-4 py-3 text-right font-mono tabular-nums text-foreground whitespace-nowrap">
+                        </TableCell>
+                        <TableCell className="px-4 py-3 text-right font-mono tabular-nums text-foreground whitespace-nowrap">
                           {b.size.toLocaleString('en-US')}
                           <span className={`ml-1.5 ${sizeDelta > 0 ? 'text-emerald-700 dark:text-emerald-300' : sizeDelta < 0 ? 'text-rose-700 dark:text-rose-300' : 'text-muted-foreground'}`}>
                             ({sizeDelta > 0 ? `+${sizeDelta}` : sizeDelta})
                           </span>
-                        </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                        </TableCell>
+                        <TableCell className="px-4 py-3 text-right whitespace-nowrap">
                           {renderChangeBadge(shift, ownDrift)}
-                        </td>
-                        <td className="px-4 py-3">
+                        </TableCell>
+                        <TableCell className="px-4 py-3">
                           {renderDrivers(a, b, shift, ownDrift)}
-                        </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                        </TableCell>
+                        <TableCell className="px-4 py-3 text-right whitespace-nowrap">
                           <button
                             type="button"
                             onClick={(e) => {
@@ -833,35 +834,35 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                             <span>Inspect</span>
                             <ChevronRight className="size-3.5" />
                           </button>
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     )
                   })}
 
                   {diff.added.map((b) => {
                     const canInspect = toCluster.id === selected.id
                     return (
-                      <tr
+                      <TableRow
                         key={`added-${b.segment?.id}`}
                         onClick={() => canInspect && onInspectCentroid(b)}
-                        className={`hover:bg-muted/35 transition-colors align-middle ${canInspect ? 'cursor-pointer' : ''}`}
+                        className={`align-middle ${canInspect ? 'cursor-pointer' : 'hover:bg-transparent'}`}
                       >
-                        <td className="px-4 py-3 max-w-[20rem]">
+                        <TableCell className="px-4 py-3 max-w-[20rem]">
                           <div className="flex items-center gap-2">
                             <span className="size-2 rounded-full shrink-0" style={{ backgroundColor: segmentColor(b.segment.id, selectedSegments) }} />
                             <span className="font-semibold text-foreground truncate">{segmentLabel(b)}</span>
                             <span className="text-[11px] font-mono text-muted-foreground shrink-0">#{b.segment?.id}</span>
                           </div>
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
+                        </TableCell>
+                        <TableCell className="px-4 py-3 whitespace-nowrap">
                           <Badge variant="neutral">New in #{toCluster.id}</Badge>
-                        </td>
-                        <td className="px-4 py-3 text-right font-mono tabular-nums text-foreground whitespace-nowrap">{b.size.toLocaleString('en-US')}</td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                        </TableCell>
+                        <TableCell className="px-4 py-3 text-right font-mono tabular-nums text-foreground whitespace-nowrap">{b.size.toLocaleString('en-US')}</TableCell>
+                        <TableCell className="px-4 py-3 text-right whitespace-nowrap">
                           <Badge variant="neutral">New</Badge>
-                        </td>
-                        <td className="px-4 py-3 text-muted-foreground">No baseline in #{fromCluster.id}</td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                        </TableCell>
+                        <TableCell className="px-4 py-3 text-muted-foreground">No baseline in #{fromCluster.id}</TableCell>
+                        <TableCell className="px-4 py-3 text-right whitespace-nowrap">
                           {canInspect ? (
                             <button
                               type="button"
@@ -877,33 +878,33 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                           ) : (
                             <span className="text-muted-foreground">—</span>
                           )}
-                        </td>
-                      </tr>
+                        </TableCell>
+                      </TableRow>
                     )
                   })}
 
                   {diff.dropped.map((a) => (
-                    <tr key={`dropped-${a.segment?.id}`} className="align-middle opacity-80">
-                      <td className="px-4 py-3 max-w-[20rem]">
+                    <TableRow key={`dropped-${a.segment?.id}`} className="align-middle opacity-80 hover:bg-transparent">
+                      <TableCell className="px-4 py-3 max-w-[20rem]">
                         <div className="flex items-center gap-2">
                           <span className="size-2 rounded-full shrink-0 bg-muted-foreground" />
                           <span className="font-semibold text-foreground truncate">{segmentLabel(a)}</span>
                           <span className="text-[11px] font-mono text-muted-foreground shrink-0">#{a.segment?.id}</span>
                         </div>
-                      </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      </TableCell>
+                      <TableCell className="px-4 py-3 whitespace-nowrap">
                         <Badge variant="warning">Dropped in #{toCluster.id}</Badge>
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono tabular-nums text-muted-foreground whitespace-nowrap">{a.size.toLocaleString('en-US')} → 0</td>
-                      <td className="px-4 py-3 text-right whitespace-nowrap">
+                      </TableCell>
+                      <TableCell className="px-4 py-3 text-right font-mono tabular-nums text-muted-foreground whitespace-nowrap">{a.size.toLocaleString('en-US')} → 0</TableCell>
+                      <TableCell className="px-4 py-3 text-right whitespace-nowrap">
                         <Badge variant="warning">Dropped</Badge>
-                      </td>
-                      <td className="px-4 py-3 text-muted-foreground">No equivalent in #{toCluster.id}</td>
-                      <td className="px-4 py-3 text-right text-muted-foreground">—</td>
-                    </tr>
+                      </TableCell>
+                      <TableCell className="px-4 py-3 text-muted-foreground">No equivalent in #{toCluster.id}</TableCell>
+                      <TableCell className="px-4 py-3 text-right text-muted-foreground">—</TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
           </div>
 
@@ -1074,23 +1075,23 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
               )
             })}
           </div>
-          <div className="hidden md:block overflow-x-auto">
-            <table className="min-w-full divide-y divide-border/70 text-left text-xs">
-              <thead className="bg-background/60 text-muted-foreground font-medium border-b border-border">
-                <tr>
-                  <th className="px-4 py-3">Segment</th>
-                  <th className="px-4 py-3 text-right">Offers</th>
-                  <th className="px-4 py-3">Origin</th>
-                  {hasAnchorDrift && <th className="px-4 py-3 text-right">Anchor drift</th>}
-                  <th className="px-4 py-3 text-right">19 features</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/60">
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="px-4 py-3">Segment</TableHead>
+                  <TableHead className="px-4 py-3 text-right">Offers</TableHead>
+                  <TableHead className="px-4 py-3">Origin</TableHead>
+                  {hasAnchorDrift && <TableHead className="px-4 py-3 text-right">Anchor drift</TableHead>}
+                  <TableHead className="px-4 py-3 text-right">19 features</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {selectedCentroids.map((c, idx) => {
                   const drift = centroidDrifts[idx] ?? 0
                   return (
-                    <tr key={c.id} onClick={() => onInspectCentroid(c)} className="hover:bg-muted/50 transition-colors cursor-pointer align-middle">
-                      <td className="px-4 py-3">
+                    <TableRow key={c.id} onClick={() => onInspectCentroid(c)} className="cursor-pointer align-middle">
+                      <TableCell className="px-4 py-3">
                         <div className="flex items-center gap-2">
                           <span className="size-2 rounded-full shrink-0" style={{ backgroundColor: segmentColor(c.segment.id, selectedSegments) }} />
                           {selected.marking === 'Promoted' ? (
@@ -1106,17 +1107,17 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                           )}
                           <span className="text-[11px] font-mono text-muted-foreground">#{c.segment?.id}</span>
                         </div>
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono tabular-nums text-foreground">{c.size.toLocaleString('en-US')}</td>
-                      <td className="px-4 py-3">
+                      </TableCell>
+                      <TableCell className="px-4 py-3 text-right font-mono tabular-nums text-foreground">{c.size.toLocaleString('en-US')}</TableCell>
+                      <TableCell className="px-4 py-3">
                         <Badge variant="neutral">{c.inherited === true ? 'Inherited' : c.inherited === false ? 'New' : '—'}</Badge>
-                      </td>
+                      </TableCell>
                       {hasAnchorDrift && (
-                        <td className={`px-4 py-3 text-right font-mono tabular-nums ${drift > 0.5 ? 'text-warning font-semibold' : 'text-muted-foreground'}`}>
+                        <TableCell className={`px-4 py-3 text-right font-mono tabular-nums ${drift > 0.5 ? 'text-warning font-semibold' : 'text-muted-foreground'}`}>
                           {drift.toFixed(4)}
-                        </td>
+                        </TableCell>
                       )}
-                      <td className="px-4 py-3 text-right">
+                      <TableCell className="px-4 py-3 text-right">
                         <Button
                           variant="ghost"
                           onClick={() => onInspectCentroid(c)}
@@ -1125,12 +1126,12 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                           <span>Inspect</span>
                           <ChevronRight className="size-3.5" />
                         </Button>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   )
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </div>
       )}

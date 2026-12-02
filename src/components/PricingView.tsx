@@ -8,6 +8,7 @@ import { segmentColor, segmentName } from '../utils/drift'
 import { programErrorText, publishCallable } from '../utils/pricing'
 import { PricingBanner } from './pricingShared'
 import { Badge, Button, PageHeader, SelectField, Toolbar } from './ui'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table'
 
 /** Pricing programs index: Stripe-style 4-column table, segment usage links, Needs fix filter, and version switch. */
 export const PricingView: React.FC = () => {
@@ -233,28 +234,28 @@ export const PricingView: React.FC = () => {
               )
             })}
           </div>
-          <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="border-b border-border bg-background/60 text-muted-foreground">
-                <tr>
-                  <th className="py-3 pl-4 pr-3 font-medium">Program</th>
-                  <th className="px-3 py-3 font-medium whitespace-nowrap">Status</th>
-                  <th className="py-3 pl-3 pr-4 font-medium">Used by</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/60">
+          <div className="hidden md:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="py-3 pl-4 pr-3">Program</TableHead>
+                  <TableHead className="px-3 py-3">Status</TableHead>
+                  <TableHead className="py-3 pl-3 pr-4">Used by</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {shown.map((program) => {
                   const destination = href(['pricing', program.id])
                   return (
-                    <tr
+                    <TableRow
                       key={program.id}
                       onClick={(e) => {
                         if ((e.target as HTMLElement).closest('a')) return
                         navigate(destination)
                       }}
-                      className="group hover:bg-muted/50 transition-colors cursor-pointer align-middle"
+                      className="group cursor-pointer align-middle"
                     >
-                      <td className="py-3 pl-4 pr-3 max-w-[26rem]">
+                      <TableCell className="py-3 pl-4 pr-3 max-w-[26rem]">
                         <a href={destination} className="font-semibold text-foreground inline-flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
                           <span>{program.name}</span>
                           <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono font-normal text-[11px] text-muted-foreground">
@@ -267,8 +268,8 @@ export const PricingView: React.FC = () => {
                             {program.description}
                           </div>
                         )}
-                      </td>
-                      <td className="px-3 py-3 whitespace-nowrap">
+                      </TableCell>
+                      <TableCell className="px-3 py-3 whitespace-nowrap">
                         {program.needsFix ? (
                           <Badge variant="warning">Needs fix</Badge>
                         ) : program.segments.length > 0 ? (
@@ -276,8 +277,8 @@ export const PricingView: React.FC = () => {
                         ) : (
                           <span className="text-muted-foreground">Unassigned</span>
                         )}
-                      </td>
-                      <td className="py-3 pl-3 pr-4 max-w-[24rem]">
+                      </TableCell>
+                      <TableCell className="py-3 pl-3 pr-4 max-w-[24rem]">
                         {program.segments.length > 0 ? (
                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                             {program.segments.map((s) => (
@@ -297,12 +298,12 @@ export const PricingView: React.FC = () => {
                         ) : (
                           <span className="text-muted-foreground">Unassigned</span>
                         )}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   )
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         </div>
       )}

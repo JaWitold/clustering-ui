@@ -8,6 +8,7 @@ import { shortUuid } from '../utils/featureFormat'
 import { Badge as ShadcnBadge } from './ui/badge'
 import { Button as ShadcnButton } from './ui/button'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from './ui/select'
+import { Table, TableCell, TableRow } from './ui/table'
 import { Tabs, TabsList, TabsTrigger } from './ui/tabs'
 
 export const INPUT =
@@ -363,12 +364,12 @@ export const IsoDateInput: React.FC<{
 }
 
 export const OfferCell: React.FC<{ productName: string | null; offerId: string }> = ({ productName, offerId }) => (
-  <td className="px-4 py-3 max-w-xs">
+  <TableCell className="px-4 py-3 max-w-xs">
     <div className="text-foreground font-medium truncate" title={productName ?? undefined}>
       {productName ?? <span className="text-muted-foreground">Unnamed product</span>}
     </div>
     <CopyUuid id={offerId} className="mt-0.5" />
-  </td>
+  </TableCell>
 )
 
 const EMPTY_SELECT_VALUE = '__all__'
@@ -501,8 +502,8 @@ export const TableCard: React.FC<{
   return (
     <div className="bg-card/60 border border-border rounded-xl overflow-hidden">
       {cards && <div className={`${hideCards} divide-y divide-border/60 transition-opacity ${loading ? 'opacity-60' : ''}`}>{cards}</div>}
-      <div className={`${cards ? showTable : ''} overflow-x-auto transition-opacity ${loading ? 'opacity-60' : ''}`}>
-        <table className="min-w-full divide-y divide-border/70 text-left text-xs">{children}</table>
+      <div className={`${cards ? showTable : ''} transition-opacity ${loading ? 'opacity-60' : ''}`}>
+        <Table className="min-w-full divide-y divide-border/70 text-left text-xs">{children}</Table>
       </div>
       <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-t border-border bg-background/50 text-xs">
         <div className="text-muted-foreground">
@@ -551,11 +552,11 @@ export const TableCard: React.FC<{
 }
 
 export const EmptyRow: React.FC<{ columns: number; children: React.ReactNode }> = ({ columns, children }) => (
-  <tr>
-    <td colSpan={columns} className="px-4 py-10 text-center text-muted-foreground">
+  <TableRow className="hover:bg-transparent">
+    <TableCell colSpan={columns} className="px-4 py-10 text-center text-muted-foreground">
       {children}
-    </td>
-  </tr>
+    </TableCell>
+  </TableRow>
 )
 
 export const ErrorBox: React.FC<{ message: string }> = ({ message }) => (

@@ -18,6 +18,7 @@ import { Button as ShadcnButton } from './ui/button'
 import { Checkbox } from './ui/checkbox'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table'
 
 type ReviewTab = 'compare' | 'map'
 type VizMode = 'pca' | 'tsne' | 'scatter'
@@ -1088,17 +1089,17 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
                 </div>
               </div>
 
-              <div className="overflow-x-auto rounded-xl border border-border">
-                <table className="w-full divide-y divide-border/70 text-left text-xs">
-                  <thead className="bg-background/60 text-muted-foreground font-semibold">
-                    <tr>
-                      <th className="sm:w-[205px] md:w-[215px] px-2.5 sm:px-3.5 py-2 sm:py-2.5">Feature</th>
-                      <th className="hidden sm:table-cell sm:w-[120px] md:w-[130px] px-3.5 py-2.5">Group</th>
-                      <th className="md:w-[115px] px-2.5 sm:px-3.5 py-2 sm:py-2.5 text-right whitespace-nowrap">Segment avg</th>
-                      <th className="md:w-[135px] px-2.5 sm:px-3.5 py-2 sm:py-2.5 text-right whitespace-nowrap">vs Typical</th>
-                      {!inspectorShowMlScaled && <th aria-hidden="true" className="hidden md:table-cell p-0" />}
+              <div className="rounded-xl border border-border overflow-hidden">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="sm:w-[205px] md:w-[215px] px-2.5 sm:px-3.5 py-2 sm:py-2.5">Feature</TableHead>
+                      <TableHead className="hidden sm:table-cell sm:w-[120px] md:w-[130px] px-3.5 py-2.5">Group</TableHead>
+                      <TableHead className="md:w-[115px] px-2.5 sm:px-3.5 py-2 sm:py-2.5 text-right whitespace-nowrap">Segment avg</TableHead>
+                      <TableHead className="md:w-[135px] px-2.5 sm:px-3.5 py-2 sm:py-2.5 text-right whitespace-nowrap">vs Typical</TableHead>
+                      {!inspectorShowMlScaled && <TableHead aria-hidden="true" className="hidden md:table-cell p-0" />}
                       {inspectorShowMlScaled && (
-                        <th
+                        <TableHead
                           className="hidden sm:table-cell md:w-[88px] px-3.5 py-2.5 text-right whitespace-nowrap"
                           title="IQR scaled: (value − median) / IQR, clipped to ±3"
                         >
@@ -1106,17 +1107,17 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
                             <span>Scaled</span>
                             <HelpCircle className="size-3 text-muted-foreground shrink-0" aria-hidden="true" />
                           </span>
-                        </th>
+                        </TableHead>
                       )}
                       {inspectorShowMlScaled && hasAnchorDrift && (
-                        <th className="hidden md:table-cell md:w-[76px] px-3.5 py-2.5 text-right whitespace-nowrap">Anchor</th>
+                        <TableHead className="hidden md:table-cell md:w-[76px] px-3.5 py-2.5 text-right whitespace-nowrap">Anchor</TableHead>
                       )}
                       {inspectorShowMlScaled && hasAnchorDrift && (
-                        <th className="hidden md:table-cell md:w-[96px] px-3.5 py-2.5 text-right whitespace-nowrap">Weekly shift</th>
+                        <TableHead className="hidden md:table-cell md:w-[96px] px-3.5 py-2.5 text-right whitespace-nowrap">Weekly shift</TableHead>
                       )}
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/60 bg-card/40">
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody className="bg-card/40">
                     {sortedFeatureIndexes.map(({ fn, idx }) => {
                       const scaledVal = inspectedCentroid.scaled[idx]
                       const anchorVal = inspectedCentroid.anchor[idx]
@@ -1141,19 +1142,19 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
                         .filter(Boolean)
                         .join(' · ')
                       return (
-                        <tr key={fn} className={`hover:bg-muted/35 ${isNotable ? 'bg-muted/15' : ''}`}>
-                          <td className="px-2.5 sm:px-3.5 py-2 font-medium text-foreground" title={trait?.hint || meta?.description}>
+                        <TableRow key={fn} className={isNotable ? 'bg-muted/15' : undefined}>
+                          <TableCell className="px-2.5 sm:px-3.5 py-2 font-medium text-foreground" title={trait?.hint || meta?.description}>
                             <div>{meta?.label || fn}</div>
                             {meta?.group && <div className="sm:hidden text-[10px] font-normal text-muted-foreground">{meta.group}</div>}
-                          </td>
-                          <td className="hidden sm:table-cell px-3.5 py-2 text-muted-foreground">{meta?.group || '—'}</td>
-                          <td
+                          </TableCell>
+                          <TableCell className="hidden sm:table-cell px-3.5 py-2 text-muted-foreground">{meta?.group || '—'}</TableCell>
+                          <TableCell
                             className="px-2.5 sm:px-3.5 py-2 text-right font-mono tabular-nums text-foreground whitespace-nowrap"
                             title={Number.isFinite(sourceVal) ? `Raw vector value: ${sourceVal.toFixed(4)}` : undefined}
                           >
                             {formattedSource}
-                          </td>
-                          <td
+                          </TableCell>
+                          <TableCell
                             className={`px-2.5 sm:px-3.5 py-2 text-right whitespace-nowrap ${vsTypicalClass(deltaInfo)}`}
                             title={typicalTooltip || undefined}
                           >
@@ -1163,28 +1164,28 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
                                 {Number.isFinite(scaledVal) ? `${scaledVal > 0 ? '+' : ''}${scaledVal.toFixed(2)} IQR` : '—'}
                               </div>
                             )}
-                          </td>
-                          {!inspectorShowMlScaled && <td aria-hidden="true" className="hidden md:table-cell p-0" />}
+                          </TableCell>
+                          {!inspectorShowMlScaled && <TableCell aria-hidden="true" className="hidden md:table-cell p-0" />}
                           {inspectorShowMlScaled && (
-                            <td className={`hidden sm:table-cell px-3.5 py-2 text-right font-mono tabular-nums whitespace-nowrap ${signedIqrClass(scaledVal, 0.5)}`}>
+                            <TableCell className={`hidden sm:table-cell px-3.5 py-2 text-right font-mono tabular-nums whitespace-nowrap ${signedIqrClass(scaledVal, 0.5)}`}>
                               {scaledText}
-                            </td>
+                            </TableCell>
                           )}
                           {inspectorShowMlScaled && hasAnchorDrift && (
-                            <td className="hidden md:table-cell px-3.5 py-2 text-right font-mono tabular-nums text-muted-foreground whitespace-nowrap">
+                            <TableCell className="hidden md:table-cell px-3.5 py-2 text-right font-mono tabular-nums text-muted-foreground whitespace-nowrap">
                               {Number.isFinite(anchorVal) ? anchorVal.toFixed(4) : '—'}
-                            </td>
+                            </TableCell>
                           )}
                           {inspectorShowMlScaled && hasAnchorDrift && (
-                            <td className={`hidden md:table-cell px-3.5 py-2 text-right font-mono tabular-nums whitespace-nowrap ${signedIqrClass(shift, 0.05)}`}>
+                            <TableCell className={`hidden md:table-cell px-3.5 py-2 text-right font-mono tabular-nums whitespace-nowrap ${signedIqrClass(shift, 0.05)}`}>
                               {Number.isFinite(shift) ? `${shift > 0 ? '+' : ''}${shift.toFixed(4)}` : '—'}
-                            </td>
+                            </TableCell>
                           )}
-                        </tr>
+                        </TableRow>
                       )
                     })}
-                  </tbody>
-                </table>
+                  </TableBody>
+                </Table>
               </div>
             </div>
 
