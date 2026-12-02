@@ -157,15 +157,15 @@ export const OfferSearch: React.FC<{ segments: AuctionSegment[] }> = ({ segments
                   ))}
                 </CommandGroup>
               )}
-              {shown.length > 0 && (
-                <div className="px-3 py-1.5 bg-background/60 text-[10px] text-muted-foreground flex items-center justify-between">
-                  <span>↑↓ navigate · Enter open · Esc close</span>
-                  <span>
-                    {shown.length} match{shown.length === 1 ? '' : 'es'}
-                  </span>
-                </div>
-              )}
             </CommandList>
+            {shown.length > 0 && (
+              <div className="px-3 py-1.5 border-t border-border/50 bg-background/60 text-[10px] text-muted-foreground flex items-center justify-between">
+                <span>↑↓ navigate · Enter open · Esc close</span>
+                <span>
+                  {shown.length} match{shown.length === 1 ? '' : 'es'}
+                </span>
+              </div>
+            )}
           </PopoverContent>
         )}
       </Popover>
