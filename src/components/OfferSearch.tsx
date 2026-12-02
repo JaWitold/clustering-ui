@@ -133,7 +133,7 @@ export const OfferSearch: React.FC<{ segments: AuctionSegment[] }> = ({ segments
         <ul
           id="offer-search-results"
           role="listbox"
-          className="absolute left-0 right-0 md:left-0 md:right-auto z-50 mt-1.5 w-full md:w-[28rem] bg-slate-900 border border-slate-700/90 rounded-xl shadow-2xl ring-1 ring-white/15 overflow-hidden divide-y divide-border/40"
+          className="absolute left-0 right-0 md:left-0 md:right-auto z-50 mt-1.5 w-full md:w-[28rem] bg-popover text-popover-foreground border border-border rounded-xl shadow-2xl ring-1 ring-foreground/10 overflow-hidden divide-y divide-border/40"
         >
           {shown.length === 0 && <li className="px-3 py-3 text-xs text-muted-foreground">No offer matches “{query}”.</li>}
           {shown.map((row, index) => (

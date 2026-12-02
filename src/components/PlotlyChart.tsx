@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react'
 import Plotly from 'plotly.js-dist-min'
+import { useTheme } from './theme-provider'
 
 interface PlotlyChartProps {
   data: any[]
@@ -19,6 +20,7 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement>(null)
   const clickHandlerRef = useRef(onPointClick)
+  const { resolvedTheme } = useTheme()
 
   useEffect(() => {
     clickHandlerRef.current = onPointClick
@@ -27,33 +29,34 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({
   useEffect(() => {
     if (!containerRef.current) return
     const el = containerRef.current
+    const isDark = resolvedTheme === 'dark'
 
     const mergedLayout = {
       autosize: true,
-      paper_bgcolor: '#0b1120',
-      plot_bgcolor: '#020617',
+      paper_bgcolor: isDark ? '#0b1120' : '#ffffff',
+      plot_bgcolor: isDark ? '#020617' : '#f8fafc',
       font: {
-        color: '#94a3b8',
+        color: isDark ? '#94a3b8' : '#475569',
         family: 'system-ui, -apple-system, sans-serif',
       },
       margin: { l: 44, r: 16, t: 20, b: 36 },
       hoverlabel: {
-        bgcolor: '#1e293b',
-        bordercolor: '#64748b',
-        font: { color: '#f8fafc', size: 12 },
+        bgcolor: isDark ? '#1e293b' : '#ffffff',
+        bordercolor: isDark ? '#64748b' : '#cbd5e1',
+        font: { color: isDark ? '#f8fafc' : '#0f172a', size: 12 },
       },
       ...layout,
       xaxis: {
-        gridcolor: '#1e293b',
-        zerolinecolor: '#334155',
-        tickcolor: '#334155',
+        gridcolor: isDark ? '#1e293b' : '#e2e8f0',
+        zerolinecolor: isDark ? '#334155' : '#cbd5e1',
+        tickcolor: isDark ? '#334155' : '#cbd5e1',
         automargin: true,
         ...(layout.xaxis || {}),
       },
       yaxis: {
-        gridcolor: '#1e293b',
-        zerolinecolor: '#334155',
-        tickcolor: '#334155',
+        gridcolor: isDark ? '#1e293b' : '#e2e8f0',
+        zerolinecolor: isDark ? '#334155' : '#cbd5e1',
+        tickcolor: isDark ? '#334155' : '#cbd5e1',
         automargin: true,
         ...(layout.yaxis || {}),
       },
@@ -93,7 +96,7 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({
       resizeObserver.disconnect()
       Plotly.purge(el)
     }
-  }, [data, layout, config])
+  }, [data, layout, config, resolvedTheme])
 
   return <div ref={containerRef} className={className} />
 }

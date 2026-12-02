@@ -104,7 +104,7 @@ export const PricingView: React.FC = () => {
       {error && <PricingBanner text={error} />}
 
       {activeVersion !== null && currentVersion !== null && activeVersion !== currentVersion && (
-        <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
+        <div className="rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-800 dark:text-amber-200">
           Not running: the engine currently runs v{currentVersion}. Programs in v{activeVersion} start deciding prices when v{activeVersion} becomes the current version.
         </div>
       )}
@@ -119,7 +119,7 @@ export const PricingView: React.FC = () => {
           aria-pressed={needsFix}
           onClick={() => setNeedsFix((v) => !v)}
           className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors inline-flex items-center gap-1.5 ${
-            needsFix ? 'border-amber-500/50 bg-amber-500/15 text-amber-200' : 'border-border bg-card/60 text-muted-foreground hover:text-foreground'
+            needsFix ? 'border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-200' : 'border-border bg-card/60 text-muted-foreground hover:text-foreground'
           }`}
         >
           <span>Needs fix</span>
@@ -193,7 +193,7 @@ export const PricingView: React.FC = () => {
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 flex-1">
-                      <a href={destination} className="font-semibold text-foreground hover:text-purple-200 hover:underline leading-snug">
+                      <a href={destination} className="font-semibold text-foreground hover:text-primary hover:underline leading-snug">
                         <span>{program.name}</span>{' '}
                         <span className="font-mono font-normal text-[11px] text-muted-foreground">({program.slug})</span>
                         <ArrowRight className="inline-block size-3.5 ml-1 text-muted-foreground align-middle" />
@@ -217,7 +217,7 @@ export const PricingView: React.FC = () => {
                             <a
                               key={s.id}
                               href={href(['segments', s.id])}
-                              className="inline-flex items-center gap-1.5 text-foreground/90 hover:text-purple-200 hover:underline max-w-full"
+                              className="inline-flex items-center gap-1.5 text-foreground/90 hover:text-primary hover:underline max-w-full"
                             >
                               <span
                                 className="size-2 rounded-full shrink-0"
@@ -258,7 +258,7 @@ export const PricingView: React.FC = () => {
                       className="hover:bg-muted/35 transition-colors cursor-pointer align-middle"
                     >
                       <td className="py-3 pl-4 pr-3 max-w-[26rem]">
-                        <a href={destination} className="font-semibold text-foreground hover:text-purple-200 hover:underline inline-flex items-center gap-1.5">
+                        <a href={destination} className="font-semibold text-foreground hover:text-primary hover:underline inline-flex items-center gap-1.5">
                           <span>{program.name}</span>
                           <span className="font-mono font-normal text-[11px] text-muted-foreground">({program.slug})</span>
                           <ArrowRight className="size-3.5 text-muted-foreground shrink-0" />
@@ -285,7 +285,7 @@ export const PricingView: React.FC = () => {
                               <a
                                 key={s.id}
                                 href={href(['segments', s.id])}
-                                className="inline-flex items-center gap-1.5 text-foreground/90 hover:text-purple-200 hover:underline max-w-[14rem]"
+                                className="inline-flex items-center gap-1.5 text-foreground/90 hover:text-primary hover:underline max-w-[14rem]"
                               >
                                 <span
                                   className="size-2 rounded-full shrink-0"

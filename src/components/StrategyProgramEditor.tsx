@@ -5,6 +5,7 @@ import { fixtureCatalog, type SystemFunction } from '../strategyLanguage/catalog
 import { BLOCK_THEME, CONNECTION_CHECKER, WORKSPACE_THEME, defineBlocks, defineFunctionBlocks, defineMissingFunctionBlocks, foldNegations, toolbox } from '../strategyLanguage/blocks'
 import { astToState, blockAt, functionNames, stateToAst, type BlockMap, type Hole, type WorkspaceState } from '../strategyLanguage/mapping'
 import type { Program } from '../strategyLanguage/ast'
+import { useTheme } from './theme-provider'
 
 export type EditorChange = { ast: Program | null; holes: Hole[]; blocks: BlockMap }
 /** A message shown on a block: by block id (empty socket) or by AST path (backend diagnostic). */
@@ -15,25 +16,31 @@ export type EditorHandle = {
 }
 
 const DEFAULT_SCALE = 0.75
-const blockStyle = (fill: string, stroke: string) => ({
+const darkBlockStyle = (fill: string, stroke: string) => ({
   colourPrimary: fill,
   colourSecondary: WORKSPACE_THEME.blockInputBorder,
   colourTertiary: stroke,
 })
 
+const lightBlockStyle = (fill: string, stroke: string) => ({
+  colourPrimary: fill,
+  colourSecondary: '#cbd5e1',
+  colourTertiary: stroke,
+})
+
 // App-aligned navy-slate surfaces on #0b101d dot-grid canvas with muted structural borders
-const theme = Blockly.Theme.defineTheme('strategy_programs', {
-  name: 'strategy_programs',
+const darkTheme = Blockly.Theme.defineTheme('strategy_programs_dark', {
+  name: 'strategy_programs_dark',
   base: Blockly.Themes.Zelos,
   blockStyles: {
-    sl_program: blockStyle(WORKSPACE_THEME.programSurface, WORKSPACE_THEME.containerBorderHex),
-    sl_statement: blockStyle(WORKSPACE_THEME.blockSurface, WORKSPACE_THEME.containerBorderHex),
-    sl_action: blockStyle(WORKSPACE_THEME.blockSurface, BLOCK_THEME.accent.action),
-    sl_logic: blockStyle(WORKSPACE_THEME.blockSurface, BLOCK_THEME.accent.logic),
-    sl_number: blockStyle(WORKSPACE_THEME.blockSurface, BLOCK_THEME.accent.number),
-    sl_constant: blockStyle(WORKSPACE_THEME.blockSurface, BLOCK_THEME.accent.constant),
-    sl_function: blockStyle(WORKSPACE_THEME.blockSurface, BLOCK_THEME.accent.function),
-    sl_missing: blockStyle('#1f1215', BLOCK_THEME.accent.missing),
+    sl_program: darkBlockStyle(WORKSPACE_THEME.programSurface, WORKSPACE_THEME.containerBorderHex),
+    sl_statement: darkBlockStyle(WORKSPACE_THEME.blockSurface, WORKSPACE_THEME.containerBorderHex),
+    sl_action: darkBlockStyle(WORKSPACE_THEME.blockSurface, BLOCK_THEME.accent.action),
+    sl_logic: darkBlockStyle(WORKSPACE_THEME.blockSurface, BLOCK_THEME.accent.logic),
+    sl_number: darkBlockStyle(WORKSPACE_THEME.blockSurface, BLOCK_THEME.accent.number),
+    sl_constant: darkBlockStyle(WORKSPACE_THEME.blockSurface, BLOCK_THEME.accent.constant),
+    sl_function: darkBlockStyle(WORKSPACE_THEME.blockSurface, BLOCK_THEME.accent.function),
+    sl_missing: darkBlockStyle('#1f1215', BLOCK_THEME.accent.missing),
   },
   categoryStyles: {
     sl_statement: { colour: BLOCK_THEME.accent.statement },
@@ -63,6 +70,47 @@ const theme = Blockly.Theme.defineTheme('strategy_programs', {
   fontStyle: { family: "'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif", weight: '500', size: 11 },
 })
 
+const lightTheme = Blockly.Theme.defineTheme('strategy_programs_light', {
+  name: 'strategy_programs_light',
+  base: Blockly.Themes.Zelos,
+  blockStyles: {
+    sl_program: lightBlockStyle('#f1f5f9', '#cbd5e1'),
+    sl_statement: lightBlockStyle('#ffffff', '#cbd5e1'),
+    sl_action: lightBlockStyle('#ffffff', '#7c3aed'),
+    sl_logic: lightBlockStyle('#ffffff', '#059669'),
+    sl_number: lightBlockStyle('#ffffff', '#2563eb'),
+    sl_constant: lightBlockStyle('#ffffff', '#d97706'),
+    sl_function: lightBlockStyle('#ffffff', '#0d9488'),
+    sl_missing: lightBlockStyle('#fff1f2', '#e11d48'),
+  },
+  categoryStyles: {
+    sl_statement: { colour: BLOCK_THEME.accent.statement },
+    sl_action: { colour: '#7c3aed' },
+    sl_logic: { colour: '#059669' },
+    sl_number: { colour: '#2563eb' },
+    sl_constant: { colour: '#d97706' },
+    sl_function: { colour: '#0d9488' },
+    sl_fn_price: { colour: '#0d9488' },
+    sl_fn_competitors: { colour: '#0284c7' },
+    sl_fn_price_changes: { colour: '#d97706' },
+    sl_fn_margin: { colour: '#059669' },
+    sl_fn_time: { colour: '#db2777' },
+  },
+  componentStyles: {
+    workspaceBackgroundColour: '#f8fafc',
+    toolboxBackgroundColour: '#f1f5f9',
+    toolboxForegroundColour: '#0f172a',
+    flyoutBackgroundColour: '#ffffff',
+    flyoutForegroundColour: '#0f172a',
+    flyoutOpacity: 0.98,
+    scrollbarColour: '#64748b',
+    insertionMarkerColour: '#0f172a',
+    insertionMarkerOpacity: 0.2,
+    selectedGlowColour: '#7c3aed',
+  },
+  fontStyle: { family: "'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif", weight: '500', size: 11 },
+})
+
 type Props = {
   /** Loaded into the canvas whenever a new object is passed. */
   program: Program
@@ -88,6 +136,8 @@ const resetViewportToProgram = (target: Blockly.WorkspaceSvg) => {
 }
 
 export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onChange, marks, highlight, toolboxVisible = true, ref }) => {
+  const { resolvedTheme } = useTheme()
+  const initialThemeRef = useRef(resolvedTheme)
   const container = useRef<HTMLDivElement>(null)
   const trashButtonRef = useRef<HTMLButtonElement>(null)
   const workspace = useRef<Blockly.WorkspaceSvg | null>(null)
@@ -105,7 +155,7 @@ export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onC
     const injected = Blockly.inject(container.current, {
       toolbox: { kind: 'categoryToolbox', contents: [] },
       renderer: 'zelos',
-      theme,
+      theme: initialThemeRef.current === 'dark' ? darkTheme : lightTheme,
       plugins: { connectionChecker: CONNECTION_CHECKER },
       grid: { spacing: 20, length: 2, colour: WORKSPACE_THEME.dotGrid, snap: true },
       zoom: { controls: false, wheel: true, startScale: DEFAULT_SCALE },
@@ -171,6 +221,12 @@ export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onC
       workspace.current = null
     }
   }, [])
+
+  useEffect(() => {
+    const target = workspace.current
+    if (!target) return
+    target.setTheme(resolvedTheme === 'dark' ? darkTheme : lightTheme)
+  }, [resolvedTheme])
 
   useEffect(() => {
     defineFunctionBlocks(functions)
@@ -260,7 +316,7 @@ export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onC
   }
 
   const iconBtn =
-    'inline-flex size-7 items-center justify-center rounded-md text-slate-300 transition-colors hover:bg-slate-800 hover:text-slate-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary disabled:opacity-40 disabled:pointer-events-none'
+    'inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary disabled:opacity-40 disabled:pointer-events-none'
 
   return (
     <div className="relative h-full w-full">
@@ -268,7 +324,7 @@ export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onC
       <div
         role="toolbar"
         aria-label="Workspace controls"
-        className="absolute bottom-3 right-3 z-20 flex items-center gap-0.5 rounded-lg border border-slate-800 bg-slate-900/90 p-1 shadow-lg backdrop-blur-sm"
+        className="absolute bottom-3 right-3 z-20 flex items-center gap-0.5 rounded-lg border border-border bg-card/90 p-1 shadow-lg backdrop-blur-sm"
       >
         <button type="button" onClick={() => zoomBy(1)} title="Zoom in" aria-label="Zoom in" className={iconBtn}>
           <ZoomIn className="size-3.5" />
@@ -279,7 +335,7 @@ export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onC
         <button type="button" onClick={resetView} title="Reset view" aria-label="Reset view" className={iconBtn}>
           <Crosshair className="size-3.5" />
         </button>
-        <span className="mx-0.5 h-4 w-px bg-slate-800" aria-hidden="true" />
+        <span className="mx-0.5 h-4 w-px bg-border" aria-hidden="true" />
         <button
           ref={trashButtonRef}
           type="button"
@@ -287,12 +343,12 @@ export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onC
           disabled={!canDeleteSelected && !dragOverTrash}
           title={dragOverTrash ? 'Drop to delete block' : 'Delete selected block (Del)'}
           aria-label="Delete selected block"
-          className={`inline-flex size-7 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-rose-400 ${
+          className={`inline-flex size-7 items-center justify-center rounded-md transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-destructive ${
             dragOverTrash
-              ? 'bg-rose-500/20 text-rose-300'
+              ? 'bg-rose-500/20 text-rose-700 dark:text-rose-300'
               : canDeleteSelected
-                ? 'text-slate-300 hover:bg-rose-950/60 hover:text-rose-300'
-                : 'text-slate-600 cursor-not-allowed'
+                ? 'text-muted-foreground hover:bg-rose-500/10 hover:text-destructive dark:hover:bg-rose-950/60'
+                : 'text-muted-foreground/40 cursor-not-allowed'
           }`}
         >
           <Trash2 className="size-3.5" />

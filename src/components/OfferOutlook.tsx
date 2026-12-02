@@ -203,13 +203,13 @@ export const OfferOutlook: React.FC<{
                         <span className="text-foreground/90 truncate" title={TRAITS[mover.feature]?.hint}>
                           {featureLabel(mover.feature)}
                         </span>
-                        <span className={`font-mono flex items-center gap-1 tabular-nums ${neg ? 'text-sky-300' : 'text-emerald-300'}`}>
+                        <span className={`font-mono flex items-center gap-1 tabular-nums ${neg ? 'text-sky-700 dark:text-sky-300' : 'text-emerald-700 dark:text-emerald-300'}`}>
                           {neg ? <TrendingDown className="w-3 h-3" /> : <TrendingUp className="w-3 h-3" />}
                           <span>{signed(mover.value)}</span>
                         </span>
                       </div>
-                      <div className="relative h-1.5 mt-1.5 rounded-full bg-slate-800/80 overflow-hidden">
-                        <div className="absolute inset-y-0 left-1/2 w-px bg-slate-600/80" />
+                      <div className="relative h-1.5 mt-1.5 rounded-full bg-muted overflow-hidden">
+                        <div className="absolute inset-y-0 left-1/2 w-px bg-border" />
                         <div
                           className={`absolute inset-y-0 rounded-full ${neg ? 'bg-sky-400/80' : 'bg-emerald-400/80'}`}
                           style={neg ? { right: '50%', width: halfWidth } : { left: '50%', width: halfWidth }}
@@ -250,7 +250,7 @@ export const OfferOutlook: React.FC<{
               </div>
 
               <div
-                className="relative h-4 rounded bg-slate-800/70 overflow-hidden"
+                className="relative h-4 rounded bg-muted overflow-hidden"
                 role="img"
                 aria-label={`Segment path: ${cycleSummary.spans.map((span) => segmentName(span.segment, segments)).join(' then ')}`}
               >
@@ -259,11 +259,11 @@ export const OfferOutlook: React.FC<{
                   return (
                     <div
                       key={index}
-                      className="absolute inset-y-0 border-r border-slate-950/80"
+                      className="absolute inset-y-0 border-r border-background/80"
                       style={{
                         left: `${span.left}%`,
                         width: `${span.width}%`,
-                        backgroundColor: isHeld ? '#334155' : 'rgba(168, 85, 247, 0.5)',
+                        backgroundColor: isHeld ? 'var(--input)' : 'rgba(168, 85, 247, 0.45)',
                       }}
                       title={`${segmentName(span.segment, segments)} · ${span.from} to ${span.to}`}
                     />
@@ -272,7 +272,7 @@ export const OfferOutlook: React.FC<{
                 {cycleSummary.ticks.map((tick, index) => (
                   <div
                     key={`tick-${index}`}
-                    className={`absolute inset-y-0 w-px ${tick.type === 'Cancelled' ? 'bg-slate-300/70' : 'bg-amber-300/80'}`}
+                    className={`absolute inset-y-0 w-px ${tick.type === 'Cancelled' ? 'bg-muted-foreground/70' : 'bg-amber-500 dark:bg-amber-300/80'}`}
                     style={{ left: `${tick.left}%` }}
                     title={`${CHANGE_TYPES[tick.type].label} · ${tick.day}`}
                   />
@@ -304,7 +304,7 @@ export const OfferOutlook: React.FC<{
                       {change.fromSegment ? (
                         <>
                           {segmentName(change.fromSegment.id, segments)}
-                          <ArrowRight className="w-3 h-3 inline mx-1 text-slate-500" />
+                          <ArrowRight className="w-3 h-3 inline mx-1 text-muted-foreground" />
                         </>
                       ) : null}
                       <span className="text-foreground">{segmentName(change.toSegment.id, segments)}</span>

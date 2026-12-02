@@ -12,6 +12,7 @@ import { detectCentroidCollisions, extractScalerScales, hexToRgba, nearestCentro
 import { computeVoronoiCells } from '../utils/voronoi'
 import { ClusterComparison } from './ClusterComparison'
 import { PlotlyChart } from './PlotlyChart'
+import { useTheme } from './theme-provider'
 import { Badge, Button, ErrorBox, INPUT, PageHeader, SegmentedControl, UnderlineTabs } from './ui'
 
 type ReviewTab = 'compare' | 'map'
@@ -38,16 +39,16 @@ interface SampledOfferVector {
 const shortLabel = (text: string, max = 20) => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
 const vsTypicalClass = (info: TypicalDeltaInfo): string => {
   if (info.direction === 'up') {
-    return info.emphasis === 'strong' ? 'text-amber-300 font-semibold' : 'text-amber-300/85 font-medium'
+    return info.emphasis === 'strong' ? 'text-amber-700 dark:text-amber-300 font-semibold' : 'text-amber-700/85 dark:text-amber-300/85 font-medium'
   }
   if (info.direction === 'down') {
-    return info.emphasis === 'strong' ? 'text-sky-300 font-semibold' : 'text-sky-300/85 font-medium'
+    return info.emphasis === 'strong' ? 'text-sky-700 dark:text-sky-300 font-semibold' : 'text-sky-700/85 dark:text-sky-300/85 font-medium'
   }
   return 'text-muted-foreground font-normal'
 }
 const signedIqrClass = (val: number, strongThreshold: number): string => {
   if (!Number.isFinite(val) || Math.abs(val) < strongThreshold) return 'text-muted-foreground'
-  return val > 0 ? 'text-amber-300 font-semibold' : 'text-sky-300 font-semibold'
+  return val > 0 ? 'text-amber-700 dark:text-amber-300 font-semibold' : 'text-sky-700 dark:text-sky-300 font-semibold'
 }
 const subscribeCompact = (cb: () => void) => {
   const mql = window.matchMedia('(max-width: 639px)')
@@ -59,6 +60,7 @@ const getCompactSnapshot = () => window.matchMedia('(max-width: 639px)').matches
 /** Review one grouping: unified comparison & segment inspection, 2D centroid map, and Promote to live / Retire lifecycle actions. */
 export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId }) => {
   const isCompact = useSyncExternalStore(subscribeCompact, getCompactSnapshot, () => false)
+  const { resolvedTheme } = useTheme()
   const { query } = useRoute()
   const activeTab: ReviewTab = query.tab === 'map' ? 'map' : 'compare'
 
@@ -610,19 +612,21 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
       }
     }
 
+    const axisFontColor = resolvedTheme === 'dark' ? '#94a3b8' : '#475569'
     return {
       plotData: traces,
       plotLayout: {
         showlegend: false,
         margin: { l: 48, r: 16, t: 16, b: 42 },
-        xaxis: { title: { text: xTitle, font: { color: '#94a3b8', size: 11 } }, range: [plotBounds.xMin, plotBounds.xMax] },
-        yaxis: { title: { text: yTitle, font: { color: '#94a3b8', size: 11 } }, range: [plotBounds.yMin, plotBounds.yMax] },
+        xaxis: { title: { text: xTitle, font: { color: axisFontColor, size: 11 } }, range: [plotBounds.xMin, plotBounds.xMax] },
+        yaxis: { title: { text: yTitle, font: { color: axisFontColor, size: 11 } }, range: [plotBounds.yMin, plotBounds.yMax] },
         annotations,
       },
       showLegendBelow: !showInlineLabels && centroids.length > 0,
     }
   }, [
     activeTab,
+    resolvedTheme,
     centroids,
     segmentList,
     vizMode,
@@ -718,7 +722,7 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
                       type="button"
                       role="menuitem"
                       onClick={retire}
-                      className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-destructive hover:bg-rose-950/40 text-left"
+                      className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-destructive hover:bg-rose-500/10 dark:hover:bg-rose-950/40 text-left"
                     >
                       <Archive className="size-3.5" />
                       <span>Retire grouping</span>
@@ -913,7 +917,7 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
             </div>
 
             {vectorsState.error && !tsneBlockedByError && needOfferVectors && (
-              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border border-rose-800/70 bg-rose-950/40 text-xs text-rose-200">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg border border-rose-500/35 bg-rose-500/10 dark:bg-rose-950/40 text-xs text-rose-700 dark:text-rose-200">
                 <span className="flex items-center gap-2">
                   <AlertCircle className="size-4 shrink-0" />
                   <span>Could not load offer vectors: {vectorsState.error}</span>
@@ -1090,7 +1094,7 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
                     />
                     <span
                       aria-hidden="true"
-                      className="size-3.5 rounded border border-slate-600 bg-slate-900 flex items-center justify-center transition-colors peer-checked:border-purple-500 peer-checked:bg-purple-600 peer-focus-visible:ring-2 peer-focus-visible:ring-purple-500/50 text-white"
+                      className="size-3.5 rounded border border-input bg-background flex items-center justify-center transition-colors peer-checked:border-primary peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring/50 text-primary-foreground"
                     >
                       {inspectorShowMlScaled && <Check className="size-2.5 stroke-[3]" />}
                     </span>

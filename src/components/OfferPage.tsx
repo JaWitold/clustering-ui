@@ -88,7 +88,7 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
       <div className="py-24 text-center flex flex-col items-center gap-2">
         <h1 className="text-lg font-semibold text-foreground">No offer “{offerId}” in the live grouping</h1>
         <p className="text-sm text-muted-foreground">Check the id, or search by product name in the box above (press /).</p>
-        <a href={href(['segments'])} className="mt-2 text-xs text-purple-300 hover:underline inline-flex items-center gap-1">
+        <a href={href(['segments'])} className="mt-2 text-xs text-primary hover:underline inline-flex items-center gap-1">
           <ArrowLeft className="w-3.5 h-3.5" /> Back to Segments
         </a>
       </div>
@@ -116,7 +116,7 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Primary focal element: current price decision & single primary CTA */}
-        <section className="lg:col-span-7 bg-card border border-slate-700/80 rounded-xl p-5 flex flex-col justify-between gap-4 shadow-sm" aria-label="Price decision">
+        <section className="lg:col-span-7 bg-card border border-border rounded-xl p-5 flex flex-col justify-between gap-4 shadow-sm" aria-label="Price decision">
           <div>
             <div className={`${LABEL} mb-2`}>Price decision now</div>
             {decision === null ? (
@@ -211,7 +211,7 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
                         {latest.switchMargin !== null ? latest.switchMargin.toFixed(3) : '—'}
                       </span>
                       {latest.switchMarginVelocity !== null && (
-                        <span className={latest.switchMarginVelocity < 0 ? 'text-amber-300/90 text-xs' : 'text-muted-foreground text-xs'}>
+                        <span className={latest.switchMarginVelocity < 0 ? 'text-amber-700 dark:text-amber-300/90 text-xs' : 'text-muted-foreground text-xs'}>
                           ({signed(latest.switchMarginVelocity)}/day)
                         </span>
                       )}

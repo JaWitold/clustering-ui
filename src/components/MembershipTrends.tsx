@@ -201,7 +201,7 @@ export const MembershipTrends: React.FC<MembershipTrendsProps> = ({ clusterId, s
                       setTo(latest)
                     }}
                     className={`px-2.5 py-1 rounded-md font-medium transition-colors ${
-                      active ? 'bg-primary/20 text-purple-200 border border-purple-500/50 shadow-sm' : 'border border-transparent text-muted-foreground hover:text-foreground'
+                      active ? 'bg-primary/15 text-purple-700 dark:text-purple-200 border border-purple-500/50 shadow-sm' : 'border border-transparent text-muted-foreground hover:text-foreground'
                     }`}
                   >
                     {n}d
@@ -225,7 +225,7 @@ export const MembershipTrends: React.FC<MembershipTrendsProps> = ({ clusterId, s
         </div>
       </div>
 
-      {waitingForStart && <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/35 text-amber-200 text-xs">Pick a start day too.</div>}
+      {waitingForStart && <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/35 text-amber-800 dark:text-amber-200 text-xs">Pick a start day too.</div>}
       {error && <ErrorBox message={error} />}
 
       {!loading && !error && daily.length === 0 && (

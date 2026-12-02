@@ -158,21 +158,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, isConnecte
                   <button
                     type="button"
                     onClick={() => setConfig({ ...config, baseUrl: 'http://localhost:2080/v2.0' })}
-                    className="text-purple-300 hover:underline"
+                    className="text-primary hover:underline"
                   >
                     Local API
                   </button>
                   <button
                     type="button"
                     onClick={() => setConfig({ ...config, baseUrl: '/v2.0' })}
-                    className="text-purple-300 hover:underline"
+                    className="text-primary hover:underline"
                   >
                     Vite Proxy
                   </button>
                   <button
                     type="button"
                     onClick={handleResetToken}
-                    className="text-purple-300 hover:underline inline-flex items-center gap-1"
+                    className="text-primary hover:underline inline-flex items-center gap-1"
                   >
                     <Key className="w-3 h-3" />
                     <span>Fill dev token</span>
@@ -188,7 +188,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, isConnecte
               className={`p-3 rounded-lg border text-xs flex items-start gap-2 ${
                 testStatus.success
                   ? 'bg-muted/50 border-border text-foreground'
-                  : 'bg-rose-950/35 border-rose-500/35 text-rose-200'
+                  : 'bg-rose-500/10 dark:bg-rose-950/35 border-rose-500/35 text-rose-700 dark:text-rose-200'
               }`}
             >
               {testStatus.success ? (

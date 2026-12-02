@@ -26,23 +26,23 @@ const Functions = createContext<SystemFunction[]>([])
 // ---------------------------------------------------------------------------- expressions
 
 const TONES = {
-  fact: 'bg-slate-800 text-slate-100',
-  setting: 'bg-slate-800/60 text-slate-300 italic',
-  deprecated: 'bg-amber-500/10 text-amber-200 ring-1 ring-amber-500/40',
-  missing: 'bg-rose-500/10 text-rose-200 ring-1 ring-rose-500/40',
+  fact: 'bg-muted text-foreground',
+  setting: 'bg-muted/70 text-muted-foreground italic',
+  deprecated: 'bg-amber-500/10 text-amber-800 dark:text-amber-200 ring-1 ring-amber-500/40',
+  missing: 'bg-rose-500/10 text-rose-700 dark:text-rose-200 ring-1 ring-rose-500/40',
 }
 
 const Chip: React.FC<{ label: string; value?: string; title?: string; tone: keyof typeof TONES }> = ({ label, value, title, tone }) => (
   <span title={title} className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[13px] leading-5 ${TONES[tone]}`}>
     {label}
-    {value !== undefined && <span className="rounded bg-slate-950/70 px-1 font-mono text-xs not-italic text-slate-200">{value}</span>}
+    {value !== undefined && <span className="rounded bg-background/80 px-1 font-mono text-xs not-italic text-foreground">{value}</span>}
   </span>
 )
 
 const Expression: React.FC<{ expr: Expr; run: Run | null; constants: Program['constants']; unit?: Unit; parent?: number }> = ({ expr, run, constants, unit = null, parent = 0 }) => {
   switch (expr.type) {
     case 'literal':
-      return <span className="font-mono text-[13px] text-slate-200">{formatValue(expr.value, unit)}</span>
+      return <span className="font-mono text-[13px] text-foreground">{formatValue(expr.value, unit)}</span>
     case 'sys_call':
       return <FunctionChip name={expr.name} run={run} />
     case 'const_ref': {
@@ -54,7 +54,7 @@ const Expression: React.FC<{ expr: Expr; run: Run | null; constants: Program['co
     case 'unary':
       return (
         <span>
-          <span className="text-slate-400">{expr.op === 'not' ? 'not ' : '−'}</span>
+          <span className="text-muted-foreground">{expr.op === 'not' ? 'not ' : '−'}</span>
           <Expression expr={expr.operand} run={run} constants={constants} unit={unit} parent={6} />
         </span>
       )
@@ -66,11 +66,11 @@ const Expression: React.FC<{ expr: Expr; run: Run | null; constants: Program['co
       const body = (
         <>
           <Expression expr={expr.left} run={run} constants={constants} unit={hint} parent={own === 1 ? 2.5 : own} />
-          <span className={`mx-1.5 ${own <= 2 ? 'font-semibold uppercase text-[11px] tracking-wide text-slate-400' : 'text-slate-300'}`}>{operatorText(expr.op)}</span>
+          <span className={`mx-1.5 ${own <= 2 ? 'font-semibold uppercase text-[11px] tracking-wide text-muted-foreground' : 'text-foreground/80'}`}>{operatorText(expr.op)}</span>
           <Expression expr={expr.right} run={run} constants={constants} unit={hint} parent={own === 1 ? 2.5 : own + (own >= 4 ? 1 : 0)} />
         </>
       )
-      return own < parent ? <span className="text-slate-500">({body}<span className="text-slate-500">)</span></span> : body
+      return own < parent ? <span className="text-muted-foreground">({body}<span className="text-muted-foreground">)</span></span> : body
     }
   }
 }
@@ -92,17 +92,17 @@ const FunctionChip: React.FC<{ name: string; run: Run | null }> = ({ name, run }
 const Status: React.FC<{ result: boolean | undefined }> = ({ result }) => {
   if (result === undefined) return null
   return result ? (
-    <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-300">
+    <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-700 dark:text-emerald-300">
       <Check className="h-3.5 w-3.5" /> true
     </span>
   ) : (
-    <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-slate-800 px-2 py-0.5 text-xs text-slate-400">
+    <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
       <X className="h-3.5 w-3.5" /> false
     </span>
   )
 }
 
-const Comment: React.FC<{ text: string | null }> = ({ text }) => (text ? <p className="mb-1 text-xs italic text-slate-500"># {text}</p> : null)
+const Comment: React.FC<{ text: string | null }> = ({ text }) => (text ? <p className="mb-1 text-xs italic text-muted-foreground"># {text}</p> : null)
 
 const Result: React.FC<{ value: Action | ProgramCall; path: string; run: Run | null; constants: Program['constants']; comment: string | null; label?: string }> = ({ value, path, run, constants, comment, label }) => {
   const taken = run?.exit === path
@@ -111,17 +111,17 @@ const Result: React.FC<{ value: Action | ProgramCall; path: string; run: Run | n
   return (
     <div id={decided ? 'decision' : undefined} className={dim ? 'opacity-40' : ''}>
       <Comment text={comment} />
-      <div className={`flex flex-wrap items-start gap-2 rounded-lg px-3 py-2 ${taken ? 'bg-purple-500/10 ring-1 ring-purple-500/60' : 'bg-slate-950/60'}`}>
+      <div className={`flex flex-wrap items-start gap-2 rounded-lg px-3 py-2 ${taken ? 'bg-purple-500/10 ring-1 ring-purple-500/60' : 'bg-muted/50'}`}>
         <div className="flex items-start gap-2 min-w-0 flex-1">
-          {label && <span className="text-xs font-semibold uppercase tracking-wide text-slate-400 shrink-0 mt-0.5">{label}</span>}
-          <ArrowRight className={`h-4 w-4 shrink-0 mt-0.5 ${taken ? 'text-purple-300' : 'text-slate-500'}`} />
+          {label && <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground shrink-0 mt-0.5">{label}</span>}
+          <ArrowRight className={`h-4 w-4 shrink-0 mt-0.5 ${taken ? 'text-primary' : 'text-muted-foreground'}`} />
           {value.type === 'action' ? (
-            <span className="text-sm text-slate-100 leading-snug">{actionText(value)}</span>
+            <span className="text-sm text-foreground leading-snug">{actionText(value)}</span>
           ) : (
-            <span className="text-sm text-slate-100 leading-snug">
-              run program <span className="font-mono text-purple-200">{value.slug}</span>
+            <span className="text-sm text-foreground leading-snug">
+              run program <span className="font-mono text-purple-700 dark:text-purple-200">{value.slug}</span>
               {value.overrides.map((override) => (
-                <span key={override.name} className="ml-2 text-slate-300">
+                <span key={override.name} className="ml-2 text-muted-foreground">
                   with {humanize(override.name).toLowerCase()} ={' '}
                   <Expression expr={override.value} run={run} constants={constants} unit={unitOf(override.name)} />
                 </span>
@@ -130,11 +130,11 @@ const Result: React.FC<{ value: Action | ProgramCall; path: string; run: Run | n
           )}
         </div>
         {decided && (
-          <span className="ml-auto shrink-0 rounded-full border border-purple-500/40 bg-purple-500/15 px-2.5 py-0.5 text-xs font-medium text-purple-200">
+          <span className="ml-auto shrink-0 rounded-full border border-purple-500/40 bg-purple-500/15 px-2.5 py-0.5 text-xs font-medium text-purple-700 dark:text-purple-200">
             Decision
           </span>
         )}
-        {taken && !decided && <span className="ml-auto shrink-0 rounded-full border border-purple-500/60 px-2 py-0.5 text-xs text-purple-200">Handed over ↓</span>}
+        {taken && !decided && <span className="ml-auto shrink-0 rounded-full border border-purple-500/60 px-2 py-0.5 text-xs text-purple-700 dark:text-purple-200">Handed over ↓</span>}
       </div>
     </div>
   )
@@ -143,7 +143,7 @@ const Result: React.FC<{ value: Action | ProgramCall; path: string; run: Run | n
 const Rule: React.FC<{ node: If; path: string; run: Run | null; constants: Program['constants'] }> = ({ node, path, run, constants }) => {
   const last = run?.conditions.get(`${path}/branches/${node.branches.length - 1}/condition`)
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900 p-3">
+    <div className="rounded-xl border border-border bg-card p-3">
       <Comment text={node.comment} />
       {node.branches.map((branch, index) => {
         const conditionPath = `${path}/branches/${index}/condition`
@@ -152,11 +152,11 @@ const Rule: React.FC<{ node: If; path: string; run: Run | null; constants: Progr
         return (
           <div key={index} className={index ? 'mt-3' : ''}>
             <div className={`flex flex-wrap items-center gap-x-1 gap-y-1.5 ${run && result === undefined && !stopped ? 'opacity-40' : ''}`}>
-              <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-slate-400">{index ? 'Else if' : 'If'}</span>
+              <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{index ? 'Else if' : 'If'}</span>
               <Expression expr={branch.condition} run={run} constants={constants} />
               <Status result={result} />
               {stopped && (
-                <span id="decision" className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-xs text-amber-300">
+                <span id="decision" className="ml-auto inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-xs text-amber-800 dark:text-amber-300">
                   <CircleStop className="h-3.5 w-3.5" /> stopped here
                 </span>
               )}
@@ -167,7 +167,7 @@ const Rule: React.FC<{ node: If; path: string; run: Run | null; constants: Progr
       })}
       {node.else && (
         <div className="mt-3">
-          <div className={`text-xs font-semibold uppercase tracking-wide text-slate-400 ${run && last !== false ? 'opacity-40' : ''}`}>Otherwise</div>
+          <div className={`text-xs font-semibold uppercase tracking-wide text-muted-foreground ${run && last !== false ? 'opacity-40' : ''}`}>Otherwise</div>
           <Statements node={node.else} path={`${path}/else`} run={run} constants={constants} />
         </div>
       )}
@@ -176,7 +176,7 @@ const Rule: React.FC<{ node: If; path: string; run: Run | null; constants: Progr
 }
 
 const Statements: React.FC<{ node: Block; path: string; run: Run | null; constants: Program['constants'] }> = ({ node, path, run, constants }) => (
-  <div className="mt-2 space-y-2 border-l border-slate-800 pl-3">
+  <div className="mt-2 space-y-2 border-l border-border pl-3">
     {node.statements.map((statement, index) => (
       <Rule key={index} node={statement} path={`${path}/statements/${index}`} run={run} constants={constants} />
     ))}
@@ -189,21 +189,21 @@ export const ProgramOutline: React.FC<{ ast: Program; run: Run | null; functions
   <div className="space-y-4">
     {ast.constants.length > 0 && (
       <section>
-        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Settings</h4>
+        <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Settings</h4>
         <div className={`grid gap-2 ${ast.constants.length > 1 ? 'sm:grid-cols-2' : 'grid-cols-1'}`}>
           {ast.constants.map((constant) => {
             const overridden = run?.overridden.includes(constant.name)
             const value = run?.constants?.[constant.name]
             return (
-              <div key={constant.name} className="rounded-lg border border-slate-800 bg-slate-900 px-3 py-2" title={`const ${constant.name}`}>
+              <div key={constant.name} className="rounded-lg border border-border bg-card px-3 py-2" title={`const ${constant.name}`}>
                 <Comment text={constant.comment} />
                 <div className="flex items-center gap-2">
-                  <span className="text-sm text-slate-300">{humanize(constant.name)}</span>
-                  <span className="ml-auto font-mono text-sm text-slate-100">
+                  <span className="text-sm text-muted-foreground">{humanize(constant.name)}</span>
+                  <span className="ml-auto font-mono text-sm text-foreground">
                     {value !== undefined ? formatValue(value, unitOf(constant.name)) : <Expression expr={constant.value} run={null} constants={ast.constants} unit={unitOf(constant.name)} />}
                   </span>
                 </div>
-                {overridden && <p className="mt-1 text-xs text-purple-300">set by the calling program</p>}
+                {overridden && <p className="mt-1 text-xs text-primary">set by the calling program</p>}
               </div>
             )
           })}
@@ -211,13 +211,13 @@ export const ProgramOutline: React.FC<{ ast: Program; run: Run | null; functions
       </section>
     )}
     <section>
-      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-400">Rules · checked top to bottom, the first result wins</h4>
+      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Rules · checked top to bottom, the first result wins</h4>
       <div className="space-y-2">
         {ast.statements.map((statement, index) => (
           <Rule key={index} node={statement} path={`/statements/${index}`} run={run} constants={ast.constants} />
         ))}
-        {ast.statements.length === 0 && <p className="text-sm text-slate-500">No rules: every offer gets the result below.</p>}
-        <div className="rounded-xl border border-slate-800 bg-slate-900 p-3">
+        {ast.statements.length === 0 && <p className="text-sm text-muted-foreground">No rules: every offer gets the result below.</p>}
+        <div className="rounded-xl border border-border bg-card p-3">
           <Result value={ast.result.value} path="/result" run={run} constants={ast.constants} comment={ast.result.comment} label="When no rule decided" />
         </div>
       </div>
@@ -255,7 +255,7 @@ export const Verdict: React.FC<{ trace: Trace; compact?: boolean; embedded?: boo
           <span className="font-mono text-sm text-muted-foreground">
             {money(offer.priceInCents)} → <span className="text-foreground font-semibold">{money(outcome.targetPriceInCents)}</span>
           </span>
-          {outcome.paid && <span className="rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-200">paid change</span>}
+          {outcome.paid && <span className="rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-200">paid change</span>}
         </div>
       ) : (
         <div>

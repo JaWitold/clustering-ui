@@ -140,7 +140,7 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
 
   if (program === undefined) {
     return (
-      <div className="flex items-center justify-center gap-2 py-24 text-sm text-slate-400">
+      <div className="flex items-center justify-center gap-2 py-24 text-sm text-muted-foreground">
         <RefreshCw className="size-4 animate-spin" />
         <span>Loading program…</span>
       </div>
@@ -150,9 +150,9 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
   if (program === null) {
     return (
       <div className="py-24 text-center flex flex-col items-center gap-3">
-        <h1 className="text-lg font-semibold text-slate-100">Program #{programId} not found</h1>
+        <h1 className="text-lg font-semibold text-foreground">Program #{programId} not found</h1>
         {error && <div className="max-w-md"><PricingBanner text={error} /></div>}
-        <a href={href(['pricing'])} className="text-sm text-purple-300 hover:underline inline-flex items-center gap-1">
+        <a href={href(['pricing'])} className="text-sm text-primary hover:underline inline-flex items-center gap-1">
           <ArrowLeft className="size-3.5" /> Back to Pricing
         </a>
       </div>
@@ -209,7 +209,7 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
                       <a
                         key={slug}
                         href={href(['pricing', target.id])}
-                        className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-foreground hover:border-purple-400/60 hover:text-purple-200 transition-colors"
+                        className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-foreground hover:border-primary/60 hover:text-primary transition-colors"
                       >
                         {slug}
                       </a>
@@ -233,7 +233,7 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
                       <a
                         key={slug}
                         href={href(['pricing', caller.id])}
-                        className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-foreground hover:border-purple-400/60 hover:text-purple-200 transition-colors"
+                        className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-foreground hover:border-primary/60 hover:text-primary transition-colors"
                       >
                         {slug}
                       </a>
@@ -280,7 +280,7 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
                     type="button"
                     role="menuitem"
                     onClick={remove}
-                    className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-destructive hover:bg-rose-950/40 text-left"
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg text-xs text-destructive hover:bg-rose-500/10 dark:hover:bg-rose-950/40 text-left"
                   >
                     <Trash2 className="size-3.5" />
                     <span>Delete</span>
@@ -326,7 +326,7 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
         <section key={callee.id} className="flex flex-col gap-3 border-t border-border pt-4">
           <h2 className="text-sm text-muted-foreground">
             Then program{' '}
-            <a href={href(['pricing', callee.id], { offer: offerQuery || undefined })} className="font-mono text-purple-300 hover:underline">
+            <a href={href(['pricing', callee.id], { offer: offerQuery || undefined })} className="font-mono text-primary hover:underline">
               {callee.slug}
             </a>{' '}
             ran <span>({callee.name})</span>

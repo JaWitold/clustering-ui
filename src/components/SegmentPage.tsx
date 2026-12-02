@@ -151,7 +151,7 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
       <div className="py-24 text-center flex flex-col items-center gap-3">
         <h1 className="text-lg font-semibold text-foreground">Segment #{segmentId} is not in the live grouping</h1>
         <p className="text-sm text-muted-foreground">It may belong to a draft or retired grouping.</p>
-        <a href={href(['segments'])} className="text-sm text-purple-300 hover:underline inline-flex items-center gap-1">
+        <a href={href(['segments'])} className="text-sm text-primary hover:underline inline-flex items-center gap-1">
           <ArrowLeft className="size-3.5" /> Back to Segments
         </a>
       </div>
@@ -211,8 +211,8 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
               <SegmentChip id={row.segmentId} segments={segments} full />
               <span className="font-mono tabular-nums text-foreground shrink-0">{row.moves}</span>
             </div>
-            <div className="h-1 mt-1 rounded-full bg-slate-800/80 overflow-hidden">
-              <div className="h-full rounded-full bg-slate-500/75" style={{ width: `${(row.moves / max) * 100}%` }} />
+            <div className="h-1 mt-1 rounded-full bg-muted overflow-hidden">
+              <div className="h-full rounded-full bg-muted-foreground/60" style={{ width: `${(row.moves / max) * 100}%` }} />
             </div>
           </li>
         ))}
@@ -264,7 +264,7 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
                   setRenameError(null)
                   setRenaming(suggestion)
                 }}
-                className="self-start text-xs text-muted-foreground hover:text-purple-300"
+                className="self-start text-xs text-muted-foreground hover:text-primary"
               >
                 Use suggested: <span className="underline">{suggestion}</span>
               </button>
@@ -339,7 +339,7 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
               <button
                 type="button"
                 onClick={() => toggleMemberSort(field, defaultDesc)}
-                className={`inline-flex items-center gap-1 transition-colors ${active ? 'text-purple-300' : 'hover:text-foreground'}`}
+                className={`inline-flex items-center gap-1 transition-colors ${active ? 'text-primary' : 'hover:text-foreground'}`}
               >
                 <span>{label}</span>
                 {active && <span className="text-[10px]">{desc ? '▼' : '▲'}</span>}
@@ -510,7 +510,7 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
                     <strong className="font-mono text-foreground">{segMovement.movedIn}</strong> joined
                   </span>
                 </div>
-                <a href={href(['movement'])} className="text-purple-300 hover:underline font-medium inline-flex items-center gap-1">
+                <a href={href(['movement'])} className="text-primary hover:underline font-medium inline-flex items-center gap-1">
                   <span>Open Movement</span>
                   <ArrowRight className="size-3.5" />
                 </a>
@@ -778,7 +778,7 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
               <h2 className="text-sm font-semibold text-foreground">Market traits</h2>
               <p className="text-xs text-muted-foreground">Average market conditions compared with a typical offer (median).</p>
             </div>
-            <button onClick={() => setAllTraits((v) => !v)} className="text-xs text-purple-300 hover:underline font-medium">
+            <button onClick={() => setAllTraits((v) => !v)} className="text-xs text-primary hover:underline font-medium">
               {allTraits ? 'Key traits only' : `Show all ${featureNames.length} traits`}
             </button>
           </div>

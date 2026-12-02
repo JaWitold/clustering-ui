@@ -13,6 +13,7 @@ import {
 } from '../utils/clusterComparison'
 import { segmentColor } from '../utils/drift'
 import { PlotlyChart } from './PlotlyChart'
+import { useTheme } from './theme-provider'
 import { Badge, Button, ErrorBox, INPUT, SegmentedControl, SummaryStrip } from './ui'
 
 interface ClusterComparisonProps {
@@ -99,6 +100,8 @@ const getCompactSnapshot = () => window.matchMedia('(max-width: 639px)').matches
 /** Unified counterpart selector, calm comparison summary, merged segment table, and feature-delta heatmap. */
 export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, selected, onInspectCentroid, centroidDrifts }) => {
   const isCompact = useSyncExternalStore(subscribeCompact, getCompactSnapshot, () => false)
+  const { resolvedTheme } = useTheme()
+  const isDark = resolvedTheme === 'dark'
   const auto = useMemo(() => findCounterpart(selected, clusters), [selected, clusters])
   const [override, setOverride] = useState<{ forId: number; baseId: number } | null>(null)
   const baseId = override && override.forId === selected.id ? override.baseId : (auto?.cluster.id ?? null)
@@ -286,12 +289,12 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
           y: yLabels,
           width: activeMoves.length <= 2 ? 0.38 : 0.58,
           marker: {
-            color: xVals.map((v) => (v >= 0 ? '#f59e0b' : '#38bdf8')),
+            color: xVals.map((v) => (v >= 0 ? (isDark ? '#f59e0b' : '#d97706') : isDark ? '#38bdf8' : '#0284c7')),
             opacity: 0.9,
           },
           text: barTexts,
           textposition: 'outside',
-          textfont: { color: '#e2e8f0', size: isCompact ? 10 : 11 },
+          textfont: { color: isDark ? '#e2e8f0' : '#0f172a', size: isCompact ? 10 : 11 },
           cliponaxis: false,
           hovertext: hoverTexts,
           hovertemplate: '%{hovertext}<extra></extra>',
@@ -303,10 +306,10 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
         xaxis: {
           range: [-bound, bound],
           zeroline: true,
-          zerolinecolor: '#64748b',
+          zerolinecolor: isDark ? '#64748b' : '#94a3b8',
           zerolinewidth: 1.5,
           showgrid: true,
-          gridcolor: '#1e293b',
+          gridcolor: isDark ? '#1e293b' : '#e2e8f0',
           title: {
             text:
               space === 'source'
@@ -316,16 +319,16 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                 : isCompact
                   ? 'Shift (IQR)'
                   : `Relative shift vs #${fromCluster.id} (IQR)`,
-            font: { color: '#94a3b8', size: 10 },
+            font: { color: isDark ? '#94a3b8' : '#475569', size: 10 },
           },
         },
         yaxis: {
           automargin: true,
-          tickfont: { size: isCompact ? 10 : 11, color: '#e2e8f0' },
+          tickfont: { size: isCompact ? 10 : 11, color: isDark ? '#e2e8f0' : '#0f172a' },
         },
       },
     }
-  }, [fromCluster, toCluster, activeShiftedPair, activeMoves, space, isCompact])
+  }, [fromCluster, toCluster, activeShiftedPair, activeMoves, space, isCompact, isDark])
 
   const heatmapChart = useMemo(() => {
     if (!diff || !fromCluster || !toCluster || diff.shared.length === 0) return { data: [], layout: {}, shownRows: 0, shownCols: 0 }
@@ -344,15 +347,26 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
     const featureLabels = colIndices.map((c) => featureDisplayName(diff.featureNames[c]))
     const segNamesConcise = rowIndices.map((r) => shortName(segmentLabel(diff.shared[r].b), isCompact ? 14 : 24))
 
-    const heatmapColorscale: [number, string][] = [
-      [0, '#0284c7'],
-      [0.35, '#0c4a6e'],
-      [0.47, '#1e293b'],
-      [0.5, '#0f172a'],
-      [0.53, '#292524'],
-      [0.65, '#92400e'],
-      [1, '#f59e0b'],
-    ]
+    const heatmapColorscale: [number, string][] = isDark
+      ? [
+          [0, '#0284c7'],
+          [0.35, '#0c4a6e'],
+          [0.47, '#1e293b'],
+          [0.5, '#0f172a'],
+          [0.53, '#292524'],
+          [0.65, '#92400e'],
+          [1, '#f59e0b'],
+        ]
+      : [
+          [0, '#0284c7'],
+          [0.35, '#7dd3fc'],
+          [0.47, '#e2e8f0'],
+          [0.5, '#f8fafc'],
+          [0.53, '#fef3c7'],
+          [0.65, '#fbbf24'],
+          [1, '#d97706'],
+        ]
+    const cbFontColor = isDark ? '#94a3b8' : '#475569'
 
     if (isCompact) {
       const xKeys = rowIndices.map((r) => `#${diff.shared[r].segmentId}`)
@@ -379,8 +393,8 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
               xanchor: 'center',
               len: 0.9,
               thickness: 10,
-              title: { text: 'Δ (IQR)', font: { color: '#94a3b8', size: 10 } },
-              tickfont: { color: '#94a3b8', size: 9 },
+              title: { text: 'Δ (IQR)', font: { color: cbFontColor, size: 10 } },
+              tickfont: { color: cbFontColor, size: 9 },
             },
             xgap: 2,
             ygap: 2,
@@ -423,8 +437,8 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
           zmid: 0,
           colorscale: heatmapColorscale,
           colorbar: {
-            title: { text: 'Δ (IQR)', font: { color: '#94a3b8', size: 11 } },
-            tickfont: { color: '#94a3b8', size: 10 },
+            title: { text: 'Δ (IQR)', font: { color: cbFontColor, size: 11 } },
+            tickfont: { color: cbFontColor, size: 10 },
             thickness: 12,
             len: 0.8,
           },
@@ -442,7 +456,7 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
         margin: { l: 180, r: 20, t: 16, b: 96 },
       },
     }
-  }, [diff, fromCluster, toCluster, hideUnchanged, isCompact])
+  }, [diff, fromCluster, toCluster, hideUnchanged, isCompact, isDark])
 
   const selectedSideCentroid = (a: Centroid, b: Centroid): Centroid => (toCluster?.id === selected.id ? b : a)
   const inertiaDeltaPct =
@@ -550,7 +564,7 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
             ) : info.tone === 'info' ? (
               <span
                 title={tip}
-                className="inline-flex items-center rounded-md border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-200"
+                className="inline-flex items-center rounded-md border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-800 dark:text-sky-200"
               >
                 {info.tier}
               </span>
@@ -593,7 +607,7 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                 return (
                   <span key={m.fn} className="inline-flex items-center gap-1 whitespace-nowrap text-muted-foreground">
                     <span>{m.label}</span>
-                    <span className={isUp ? 'text-amber-300 font-medium' : 'text-sky-300 font-medium'}>
+                    <span className={isUp ? 'text-amber-700 dark:text-amber-300 font-medium' : 'text-sky-700 dark:text-sky-300 font-medium'}>
                       {isUp ? '↑' : '↓'} {val}
                     </span>
                   </span>
@@ -687,7 +701,7 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                         <div className="text-muted-foreground">Offers</div>
                         <div className="font-mono tabular-nums text-foreground font-medium">
                           {b.size.toLocaleString('en-US')}{' '}
-                          <span className={sizeDelta > 0 ? 'text-emerald-300' : sizeDelta < 0 ? 'text-rose-300' : 'text-muted-foreground'}>
+                          <span className={sizeDelta > 0 ? 'text-emerald-700 dark:text-emerald-300' : sizeDelta < 0 ? 'text-rose-700 dark:text-rose-300' : 'text-muted-foreground'}>
                             ({sizeDelta > 0 ? `+${sizeDelta}` : sizeDelta})
                           </span>
                         </div>
@@ -797,7 +811,7 @@ export const ClusterComparison: React.FC<ClusterComparisonProps> = ({ clusters, 
                         </td>
                         <td className="px-4 py-3 text-right font-mono tabular-nums text-foreground whitespace-nowrap">
                           {b.size.toLocaleString('en-US')}
-                          <span className={`ml-1.5 ${sizeDelta > 0 ? 'text-emerald-300' : sizeDelta < 0 ? 'text-rose-300' : 'text-muted-foreground'}`}>
+                          <span className={`ml-1.5 ${sizeDelta > 0 ? 'text-emerald-700 dark:text-emerald-300' : sizeDelta < 0 ? 'text-rose-700 dark:text-rose-300' : 'text-muted-foreground'}`}>
                             ({sizeDelta > 0 ? `+${sizeDelta}` : sizeDelta})
                           </span>
                         </td>

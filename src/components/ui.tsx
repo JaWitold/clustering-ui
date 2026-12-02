@@ -11,9 +11,9 @@ export const INPUT =
 export const CARD = 'bg-card border border-border rounded-xl'
 
 export const TONES = {
-  rose: 'border-rose-500/35 bg-rose-950/20 text-rose-200',
-  amber: 'border-amber-500/35 bg-amber-950/20 text-amber-200',
-  sky: 'border-sky-500/35 bg-sky-950/20 text-sky-200',
+  rose: 'border-rose-500/35 bg-rose-500/10 text-rose-700 dark:bg-rose-950/20 dark:text-rose-200',
+  amber: 'border-amber-500/35 bg-amber-500/10 text-amber-800 dark:bg-amber-950/20 dark:text-amber-200',
+  sky: 'border-sky-500/35 bg-sky-500/10 text-sky-800 dark:bg-sky-950/20 dark:text-sky-200',
   slate: 'border-border bg-card text-foreground',
 }
 
@@ -195,7 +195,7 @@ export const CopyUuid: React.FC<{ id: string; prefix?: string; className?: strin
         aria-label={copied ? 'Copied ID' : `Copy ID ${id}`}
         className="p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
       >
-        {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
+        {copied ? <Check className="w-3 h-3 text-success" /> : <Copy className="w-3 h-3" />}
       </button>
     </span>
   )
@@ -516,7 +516,7 @@ export const EmptyRow: React.FC<{ columns: number; children: React.ReactNode }> 
 )
 
 export const ErrorBox: React.FC<{ message: string }> = ({ message }) => (
-  <div className="p-3.5 rounded-xl bg-rose-950/35 border border-rose-500/35 text-rose-200 flex items-start gap-2.5 text-xs">
+  <div className="p-3.5 rounded-xl bg-rose-500/10 dark:bg-rose-950/35 border border-rose-500/35 text-rose-700 dark:text-rose-200 flex items-start gap-2.5 text-xs">
     <AlertCircle className="w-4 h-4 text-destructive shrink-0 mt-0.5" />
     <span>{message}</span>
   </div>
@@ -525,11 +525,11 @@ export const ErrorBox: React.FC<{ message: string }> = ({ message }) => (
 type ButtonVariant = 'default' | 'secondary' | 'outline' | 'ghost' | 'destructive'
 
 const BUTTON_VARIANTS: Record<ButtonVariant, string> = {
-  default: 'bg-primary text-primary-foreground hover:bg-purple-500 shadow-sm focus-visible:ring-2 focus-visible:ring-purple-400/70',
-  secondary: 'bg-muted text-foreground hover:bg-slate-700/80',
+  default: 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm focus-visible:ring-2 focus-visible:ring-ring/70',
+  secondary: 'bg-muted text-foreground hover:bg-muted/80',
   outline: 'border border-border bg-transparent text-foreground hover:bg-muted/60',
   ghost: 'text-muted-foreground hover:text-foreground hover:bg-muted/50',
-  destructive: 'border border-rose-500/40 bg-rose-950/40 text-rose-200 hover:bg-rose-950/70',
+  destructive: 'border border-rose-500/40 bg-rose-500/10 text-rose-700 hover:bg-rose-500/20 dark:bg-rose-950/40 dark:text-rose-200 dark:hover:bg-rose-950/70',
 }
 
 /** Domain-free button/link primitive for primary and supporting actions. */
@@ -562,9 +562,9 @@ type BadgeVariant = 'neutral' | 'accent' | 'warning' | 'destructive'
 
 const BADGE_VARIANTS: Record<BadgeVariant, string> = {
   neutral: 'border-border bg-muted/60 text-muted-foreground',
-  accent: 'border-purple-500/35 bg-purple-500/10 text-purple-200',
-  warning: 'border-amber-500/35 bg-amber-500/10 text-amber-200',
-  destructive: 'border-rose-500/35 bg-rose-500/10 text-rose-200',
+  accent: 'border-purple-500/35 bg-purple-500/10 text-purple-700 dark:text-purple-200',
+  warning: 'border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-200',
+  destructive: 'border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-200',
 }
 
 /** Domain-free subtle status pill backed by semantic color roles. */

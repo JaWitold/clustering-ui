@@ -4,6 +4,7 @@ import type { AuctionSegment } from '../types/clustering'
 import { api } from '../api/client'
 import { href } from '../router'
 import { yesterday } from '../utils/drift'
+import { ModeToggle } from './mode-toggle'
 import { OfferSearch } from './OfferSearch'
 
 const PLACES = [
@@ -77,10 +78,10 @@ export const Header: React.FC<HeaderProps> = ({ place, onOpenSettings, isConnect
 
         <div className="flex items-center gap-1.5 sm:gap-2 ml-auto md:order-last shrink-0">
           {isConnected === false && (
-            <span className="flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border bg-rose-950/40 text-rose-200 border-rose-500/35">
+            <span className="flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-medium border bg-rose-500/10 text-rose-700 dark:bg-rose-950/40 dark:text-rose-200 border-rose-500/35">
               <XCircle className="w-3.5 h-3.5 shrink-0 text-destructive" />
               <span className="hidden sm:inline whitespace-nowrap">API offline</span>
-              <button type="button" onClick={onRefreshStatus} disabled={isChecking} title="Try again" aria-label="Try the connection again" className="hover:text-white p-0.5">
+              <button type="button" onClick={onRefreshStatus} disabled={isChecking} title="Try again" aria-label="Try the connection again" className="hover:text-foreground p-0.5">
                 <RefreshCw className={`w-3 h-3 ${isChecking ? 'animate-spin' : ''}`} />
               </button>
             </span>
@@ -90,12 +91,13 @@ export const Header: React.FC<HeaderProps> = ({ place, onOpenSettings, isConnect
               href={href(['system'])}
               title={`Latest completed daily assignment run: ${dataDay} (data is behind). Click to open System.`}
               aria-label={`Data as of ${dataDay} (stale). Open System to inspect runs.`}
-              className="flex items-center gap-1 px-2 py-1 rounded-md text-[11px] sm:text-xs font-medium border bg-amber-500/10 text-amber-200 border-amber-500/35 whitespace-nowrap hover:bg-amber-500/15"
+              className="flex items-center gap-1 px-2 py-1 rounded-md text-[11px] sm:text-xs font-medium border bg-amber-500/10 text-amber-800 dark:text-amber-200 border-amber-500/35 whitespace-nowrap hover:bg-amber-500/15"
             >
               <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 text-warning" />
               <span>Data: {dataDay} (stale)</span>
             </a>
           )}
+          <ModeToggle />
           <button
             type="button"
             onClick={onOpenSettings}
@@ -131,7 +133,7 @@ export const Header: React.FC<HeaderProps> = ({ place, onOpenSettings, isConnect
                 }`}
               >
                 <span>{item.label}</span>
-                {place === item.id && <span className="text-[11px] text-purple-300">Current</span>}
+                {place === item.id && <span className="text-[11px] text-primary">Current</span>}
               </a>
             ))}
           </nav>

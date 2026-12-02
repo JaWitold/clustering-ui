@@ -148,7 +148,7 @@ export const SegmentsView: React.FC = () => {
       <th key={key} title={hint} className={`px-3 py-3 font-medium whitespace-nowrap ${align === 'left' ? 'text-left' : 'text-right'} ${key === 'segment' ? 'pl-4' : ''}`}>
         <button
           onClick={() => toggleSort(key)}
-          className={`inline-flex items-center gap-1 transition-colors ${active ? 'text-purple-300' : 'hover:text-foreground'}`}
+          className={`inline-flex items-center gap-1 transition-colors ${active ? 'text-primary' : 'hover:text-foreground'}`}
         >
           <span>{label}</span>
           <span className="text-[10px]">{active ? (sort.dir === 'desc' ? '▼' : '▲') : ''}</span>
@@ -253,7 +253,7 @@ export const SegmentsView: React.FC = () => {
       )}
 
       {cluster && totals.length === 0 && !loading && (
-        <div className="p-4 rounded-xl border border-amber-500/35 bg-amber-500/10 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 rounded-xl border border-amber-500/35 bg-amber-500/10 text-xs text-amber-800 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <span>Sales figures and product lists are not recorded for this grouping yet.</span>
           <Button variant="outline" onClick={() => recordSales(cluster.id)} className="self-start sm:self-auto">
             Record now
@@ -270,7 +270,7 @@ export const SegmentsView: React.FC = () => {
             </span>{' '}
             switching within a week · <span className="font-mono font-medium text-foreground">{movement.cycling}</span> bouncing ({MOVEMENT_DAYS}d)
           </span>
-          <a href={href(['movement'])} className="text-purple-300 hover:text-purple-200 hover:underline font-medium inline-flex items-center gap-1">
+          <a href={href(['movement'])} className="text-primary hover:underline font-medium inline-flex items-center gap-1">
             <span>View Movement</span>
             <ArrowRight className="size-3.5" />
           </a>

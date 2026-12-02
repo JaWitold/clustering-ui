@@ -115,10 +115,10 @@ export const SegmentPricing: React.FC<SegmentPricingProps> = ({ segment, strateg
               <a
                 href={href(['pricing', assigned.id])}
                 title={fallbackTitle}
-                className="font-semibold text-foreground hover:text-purple-200 hover:underline inline-flex items-center gap-1"
+                className="font-semibold text-foreground hover:text-primary hover:underline inline-flex items-center gap-1"
               >
                 <span>{assigned.name}</span>
-                <ArrowRight className="size-3.5 text-purple-300" />
+                <ArrowRight className="size-3.5 text-primary" />
               </a>
               {assigned.needsFix && <Badge variant="warning">Needs fix</Badge>}
             </>

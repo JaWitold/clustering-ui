@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Copy,
   FileText,
   Play,
   RefreshCw,
@@ -42,6 +41,15 @@ function renderMessageWithIntactDay(message: string, day: string) {
   ))
 }
 import { Badge, Button, ErrorBox, INPUT, IsoDateInput, PageHeader, UnderlineTabs } from './ui'
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+  CodeBlockHeader,
+  CodeBlockTitle,
+  HighlightedCodeContent,
+} from './ui/code-block'
 
 type RetryState =
   | { status: 'idle' }
@@ -148,7 +156,6 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
   const [selectedRun, setSelectedRun] = useState<ClusteringRun | null>(null)
   const [detailLoading, setDetailLoading] = useState(false)
   const [modalRetry, setModalRetry] = useState<RetryState>({ status: 'idle' })
-  const [copiedError, setCopiedError] = useState(false)
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -383,7 +390,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                         <button
                           type="button"
                           onClick={() => inspectRun(run)}
-                          className="text-left text-[11px] text-rose-300/90 hover:text-rose-200 hover:underline line-clamp-1"
+                          className="text-left text-[11px] text-rose-700/90 hover:text-rose-900 dark:text-rose-300/90 dark:hover:text-rose-200 hover:underline line-clamp-1"
                           title={run.error ?? 'Inspect failure details'}
                         >
                           {run.error ? run.error : 'Click to inspect failure details'}
@@ -574,7 +581,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
           <section aria-label="Recent runs" className="rounded-xl border border-border bg-card/70 p-4 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Latest activity</h2>
-              <a href={href(['system', 'logs'])} className="inline-flex items-center gap-1 text-xs font-medium text-purple-300 hover:underline">
+              <a href={href(['system', 'logs'])} className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
                 <span>View all logs{totalCount !== undefined ? ` (${totalCount})` : ''}</span>
                 <ChevronRight className="size-3.5" />
               </a>
@@ -601,7 +608,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                         {r.cluster?.id && <span>grouping #{r.cluster.id}</span>}
                       </div>
                       {r.marking === 'Failed' && r.error && (
-                        <span className="text-[11px] text-rose-300/90 truncate max-w-xs" title={r.error}>
+                        <span className="text-[11px] text-rose-700/90 dark:text-rose-300/90 truncate max-w-xs" title={r.error}>
                           {r.error}
                         </span>
                       )}
@@ -704,7 +711,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                     </div>
                   </div>
                   {r.marking === 'Failed' && r.error && (
-                    <div className="text-[11px] text-rose-300/90 line-clamp-1">{r.error}</div>
+                    <div className="text-[11px] text-rose-700/90 dark:text-rose-300/90 line-clamp-1">{r.error}</div>
                   )}
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
                     <span>
@@ -750,7 +757,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                             <span>{r.marking}</span>
                           </Badge>
                           {r.marking === 'Failed' && r.error && (
-                            <span className="text-[11px] text-rose-300/90 truncate" title={r.error}>
+                            <span className="text-[11px] text-rose-700/90 dark:text-rose-300/90 truncate" title={r.error}>
                               {r.error}
                             </span>
                           )}
@@ -887,24 +894,21 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
               </div>
 
               {selectedRun.error && (
-                <div className="p-4 rounded-xl bg-rose-950/35 border border-rose-500/35 text-rose-200 flex flex-col gap-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-xs">Execution error</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard?.writeText(selectedRun.error!).catch(() => {})
-                        setCopiedError(true)
-                        window.setTimeout(() => setCopiedError(false), 1400)
-                      }}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-rose-400/30 bg-rose-950/50 hover:bg-rose-900/50 text-[11px] text-rose-100"
-                    >
-                      {copiedError ? <Check className="size-3 text-emerald-300" /> : <Copy className="size-3" />}
-                      <span>{copiedError ? 'Copied' : 'Copy error'}</span>
-                    </button>
-                  </div>
-                  <pre className="font-mono text-xs whitespace-pre-wrap break-words">{selectedRun.error}</pre>
-                </div>
+                <CodeBlock variant="destructive" size="sm" className="bg-rose-500/5 dark:bg-rose-950/25">
+                  <CodeBlockHeader className="min-h-9 border-b border-destructive/25 bg-rose-500/10 dark:bg-rose-950/40 px-3 py-1.5 pt-1.5">
+                    <CodeBlockTitle className="text-xs font-semibold text-rose-700 dark:text-rose-200">Execution error</CodeBlockTitle>
+                    <CodeBlockActions className="m-0 ms-auto">
+                      <CodeBlockCopyButton
+                        value={selectedRun.error}
+                        showLabel
+                        className="text-rose-700 hover:bg-rose-500/15 hover:text-rose-900 dark:text-rose-200 dark:hover:bg-rose-900/50 dark:hover:text-rose-100"
+                      />
+                    </CodeBlockActions>
+                  </CodeBlockHeader>
+                  <CodeBlockContent wrap className="max-h-40 overflow-y-auto text-xs text-rose-900 dark:text-rose-100">
+                    {selectedRun.error}
+                  </CodeBlockContent>
+                </CodeBlock>
               )}
 
               <details className="rounded-xl border border-border bg-background/40 p-3">
@@ -913,9 +917,20 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                   {detailLoading ? (
                     <div className="py-4 text-center text-muted-foreground">Loading details…</div>
                   ) : selectedRun.summary ? (
-                    <pre className="p-3 rounded-lg bg-background border border-border text-foreground font-mono text-xs overflow-x-auto max-h-72">
-                      {JSON.stringify(selectedRun.summary, null, 2)}
-                    </pre>
+                    <CodeBlock size="sm" className="bg-background">
+                      <CodeBlockHeader className="min-h-9 border-b border-border bg-muted/40 px-3 py-1.5 pt-1.5">
+                        <CodeBlockTitle className="text-xs font-medium text-muted-foreground">JSON</CodeBlockTitle>
+                        <CodeBlockActions className="m-0 ms-auto">
+                          <CodeBlockCopyButton value={JSON.stringify(selectedRun.summary, null, 2)} showLabel />
+                        </CodeBlockActions>
+                      </CodeBlockHeader>
+                      <HighlightedCodeContent
+                        value={JSON.stringify(selectedRun.summary, null, 2)}
+                        language="json"
+                        lineNumbers
+                        className="max-h-64 overflow-y-auto text-xs"
+                      />
+                    </CodeBlock>
                   ) : (
                     <div className="text-muted-foreground">No summary data recorded for this run.</div>
                   )}
@@ -1022,7 +1037,7 @@ const ElbowPlot: React.FC<{
         <span className="font-medium text-foreground">Inertia by k</span>
         <div className="flex items-center gap-2 font-mono">
           {liveY !== null && (
-            <span className="text-purple-300">
+            <span className="text-primary">
               --- Live #{liveId} ({liveInertia!.toFixed(0)})
             </span>
           )}
@@ -1036,8 +1051,8 @@ const ElbowPlot: React.FC<{
           const yy = yOf(val)
           return (
             <g key={t}>
-              <line x1={padL} x2={w - padR} y1={yy} y2={yy} stroke="#1e293b" strokeWidth={1} />
-              <text x={padL - 6} y={yy + 3} textAnchor="end" className="fill-slate-400 text-[10px] font-mono">
+              <line x1={padL} x2={w - padR} y1={yy} y2={yy} className="stroke-border" strokeWidth={1} />
+              <text x={padL - 6} y={yy + 3} textAnchor="end" className="fill-muted-foreground text-[10px] font-mono">
                 {val >= 1000 ? `${(val / 1000).toFixed(1)}k` : val.toFixed(0)}
               </text>
             </g>
@@ -1065,11 +1080,10 @@ const ElbowPlot: React.FC<{
                 cx={x}
                 cy={y}
                 r={isElbow || isLive || isHover ? 4.5 : 3.5}
-                fill={isElbow || isLive ? '#c084fc' : '#e2e8f0'}
-                stroke="#0f172a"
+                className={`${isElbow || isLive ? 'fill-purple-500 dark:fill-purple-400' : 'fill-foreground'} stroke-card`}
                 strokeWidth={1.5}
               />
-              <text x={x} y={h - 10} textAnchor="middle" className={`text-[10px] font-mono ${isElbow ? 'fill-purple-300 font-bold' : 'fill-slate-400'}`}>
+              <text x={x} y={h - 10} textAnchor="middle" className={`text-[10px] font-mono ${isElbow ? 'fill-primary font-bold' : 'fill-muted-foreground'}`}>
                 k={c.segmentCount}
               </text>
             </g>
@@ -1095,7 +1109,7 @@ const StageStatusPill: React.FC<{ badge: StageStatusBadge; title?: string }> = (
     return (
       <span
         title={title}
-        className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-300 shrink-0"
+        className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 shrink-0"
       >
         {icon}
         <span>{badge.label}</span>
@@ -1106,7 +1120,7 @@ const StageStatusPill: React.FC<{ badge: StageStatusBadge; title?: string }> = (
     return (
       <span
         title={title}
-        className="inline-flex items-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-200 shrink-0"
+        className="inline-flex items-center gap-1 rounded-md border border-sky-500/35 bg-sky-500/10 px-2 py-0.5 text-[11px] font-medium text-sky-800 dark:text-sky-200 shrink-0"
       >
         {icon}
         <span>{badge.label}</span>
@@ -1397,12 +1411,12 @@ const StageRunnerModal: React.FC<{ onClose: () => void; onTriggered: () => void 
               role="status"
               className={`p-3 rounded-lg border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
                 warning.tone === 'warning'
-                  ? 'border-amber-500/35 bg-amber-950/30 text-amber-200'
+                  ? 'border-amber-500/35 bg-amber-500/10 dark:bg-amber-950/30 text-amber-800 dark:text-amber-200'
                   : 'border-border bg-background/70 text-muted-foreground'
               }`}
             >
               <span className="flex items-start gap-2">
-                {warning.tone === 'warning' && <AlertTriangle className="size-4 text-amber-400 shrink-0 mt-0.5" />}
+                {warning.tone === 'warning' && <AlertTriangle className="size-4 text-warning shrink-0 mt-0.5" />}
                 <span>{renderMessageWithIntactDay(warning.message, day)}</span>
               </span>
               {warning.switchTo && warning.switchLabel && (
@@ -1412,7 +1426,7 @@ const StageRunnerModal: React.FC<{ onClose: () => void; onTriggered: () => void 
                     setStage(warning.switchTo!)
                     setResult(null)
                   }}
-                  className="shrink-0 font-medium text-amber-300 hover:text-amber-100 underline underline-offset-2 text-left sm:text-right"
+                  className="shrink-0 font-medium text-amber-800 hover:text-foreground dark:text-amber-300 dark:hover:text-amber-100 underline underline-offset-2 text-left sm:text-right"
                 >
                   {warning.switchLabel}
                 </button>
@@ -1423,7 +1437,7 @@ const StageRunnerModal: React.FC<{ onClose: () => void; onTriggered: () => void 
           {result && (
             <div
               className={`p-3 rounded-lg border flex items-start gap-2 ${
-                result.ok ? 'bg-background border-border text-foreground' : 'bg-rose-950/35 border-rose-500/35 text-rose-200'
+                result.ok ? 'bg-background border-border text-foreground' : 'bg-rose-500/10 dark:bg-rose-950/35 border-rose-500/35 text-rose-700 dark:text-rose-200'
               }`}
             >
               {result.ok ? <CheckCircle2 className="size-4 text-success shrink-0 mt-0.5" /> : <AlertCircle className="size-4 text-destructive shrink-0 mt-0.5" />}

@@ -3,7 +3,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   BookOpen,
-  Braces,
   Check,
   CheckCircle2,
   FileText,
@@ -23,7 +22,15 @@ import type { SystemFunction } from '../strategyLanguage/catalog'
 import { humanize } from '../strategyLanguage/describe'
 import type { Hole } from '../strategyLanguage/mapping'
 import { href, navigate, setLeaveGuard, useRoute } from '../router'
-import { SegmentedControl } from './ui'
+import { Badge, ErrorBox, SegmentedControl } from './ui'
+import { Button } from './ui/button'
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockCopyButton,
+  CodeBlockHeader,
+  HighlightedCodeContent,
+} from './ui/code-block'
 import { StrategyProgramEditor, type BlockMark, type EditorChange, type EditorHandle } from './StrategyProgramEditor'
 import { Verdict } from './ProgramOutline'
 import {
@@ -36,9 +43,10 @@ import {
   publishCallable,
   sameJson,
 } from '../utils/pricing'
-import { CopyButton, OfferTestForm, PricingBanner } from './pricingShared'
+import { OfferTestForm, PricingBanner } from './pricingShared'
 
-type Panel = 'problems' | 'test' | 'functions' | 'text' | 'ast'
+type Panel = 'problems' | 'test' | 'functions' | 'text'
+type TextMode = 'canonical' | 'ast'
 
 const subscribeNarrowEditor = (cb: () => void) => {
   const mql = window.matchMedia('(max-width: 1023px)')
@@ -73,7 +81,9 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
   const [fnSearch, setFnSearch] = useState('')
   const [testOffer, setTestOffer] = useState<string | null>(initialOffer)
   const [test, setTest] = useState<{ saved: Trace | null; draft: Trace | null; error: string | null } | null>(null)
+  const [textMode, setTextMode] = useState<TextMode>('canonical')
   const [paste, setPaste] = useState<string | null>(null)
+  const [pasteError, setPasteError] = useState<string | null>(null)
 
   const editor = useRef<EditorHandle>(null)
   const bypassGuard = useRef(false)
@@ -115,6 +125,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
         setValidation(null)
         setTest(null)
         setPaste(null)
+        setPasteError(null)
       })
       .catch((caught) => !stale && setBanner(programErrorText(caught)))
       .finally(() => !stale && setLoading(false))
@@ -219,6 +230,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
     setValidation(null)
     setTest(null)
     setPaste(null)
+    setPasteError(null)
   }
 
   const applyPaste = () => {
@@ -229,8 +241,9 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
       }
       setLoaded(parsed)
       setPaste(null)
+      setPasteError(null)
     } catch (caught) {
-      setBanner(`AST not loaded: ${programErrorText(caught)}`)
+      setPasteError(`AST not loaded: ${programErrorText(caught)}`)
     }
   }
 
@@ -256,23 +269,23 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
   }, [test])
 
   const status = holes.length
-    ? { tone: 'text-amber-300 bg-amber-500/10', icon: <AlertTriangle className="size-3.5" />, text: `${holes.length} empty socket${holes.length > 1 ? 's' : ''}` }
+    ? { tone: 'text-amber-800 dark:text-amber-300 bg-amber-500/10', icon: <AlertTriangle className="size-3.5" />, text: `${holes.length} empty socket${holes.length > 1 ? 's' : ''}` }
     : errors
-      ? { tone: 'text-rose-300 bg-rose-500/10', icon: <XCircle className="size-3.5" />, text: `${errors} error${errors > 1 ? 's' : ''}` }
+      ? { tone: 'text-rose-700 dark:text-rose-300 bg-rose-500/10', icon: <XCircle className="size-3.5" />, text: `${errors} error${errors > 1 ? 's' : ''}` }
       : validating || !fresh
-        ? { tone: 'text-slate-400 bg-slate-800', icon: <Loader2 className="size-3.5 animate-spin" />, text: 'Checking…' }
+        ? { tone: 'text-muted-foreground bg-muted', icon: <Loader2 className="size-3.5 animate-spin" />, text: 'Checking…' }
         : programId === null && (!name.trim() || !isValidName(slug))
-          ? { tone: 'text-slate-300 bg-slate-800', icon: <FileText className="size-3.5" />, text: 'Draft · needs name & slug' }
+          ? { tone: 'text-foreground bg-muted', icon: <FileText className="size-3.5" />, text: 'Draft · needs name & slug' }
           : programId === null
-            ? { tone: 'text-emerald-300 bg-emerald-500/10', icon: <CheckCircle2 className="size-3.5" />, text: 'Ready · unsaved' }
-            : { tone: 'text-emerald-300 bg-emerald-500/10', icon: <CheckCircle2 className="size-3.5" />, text: dirty ? 'Valid · unsaved' : 'Valid · saved' }
+            ? { tone: 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/10', icon: <CheckCircle2 className="size-3.5" />, text: 'Ready · unsaved' }
+            : { tone: 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/10', icon: <CheckCircle2 className="size-3.5" />, text: dirty ? 'Valid · unsaved' : 'Valid · saved' }
 
   const canSave = dirty && !busy && !holes.length && !errors && fresh && name.trim() !== '' && (programId !== null || isValidName(slug))
   const text = (fresh ? validation.text : null) ?? (!dirty ? (selected?.source ?? null) : null)
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center gap-2 py-24 text-sm text-slate-400">
+      <div className="flex items-center justify-center gap-2 py-24 text-sm text-muted-foreground">
         <RefreshCw className="size-4 animate-spin" />
         <span>Loading editor…</span>
       </div>
@@ -282,11 +295,11 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
-        <a href={programId !== null ? href(['pricing', programId]) : href(['pricing'])} className="inline-flex items-center gap-1.5 text-xs text-slate-400 hover:text-slate-200">
+        <a href={programId !== null ? href(['pricing', programId]) : href(['pricing'])} className="inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
           <ArrowLeft className="size-3.5" />
           <span>{programId !== null ? selected?.name || 'Program' : 'Pricing'}</span>
         </a>
-        <span className="text-xs text-slate-500">Language v{version}</span>
+        <span className="text-xs text-muted-foreground">Language v{version}</span>
       </div>
 
       {banner && <PricingBanner text={banner} onClose={() => setBanner(null)} />}
@@ -371,10 +384,10 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
               <button
                 key={id}
                 role="tab"
-                aria-selected={panel === id || (id === 'text' && panel === 'ast')}
+                aria-selected={panel === id}
                 onClick={() => setPanel(id)}
                 className={`flex items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-medium whitespace-nowrap ${
-                  panel === id || (id === 'text' && panel === 'ast')
+                  panel === id
                     ? 'border-primary text-foreground'
                     : 'border-transparent text-muted-foreground hover:text-foreground'
                 }`}
@@ -391,22 +404,22 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
               <ul className="flex flex-col gap-1.5">
                 {holes.map((hole, index) => (
                   <li key={`h${index}`}>
-                    <button onClick={() => editor.current?.select({ blockId: hole.blockId })} className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-slate-800">
-                      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-400" />
-                      <span className="text-sm text-slate-200">
-                        {holeText(hole)} <span className="text-slate-500">· fill it to check the program</span>
+                    <button onClick={() => editor.current?.select({ blockId: hole.blockId })} className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-muted">
+                      <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />
+                      <span className="text-sm text-foreground">
+                        {holeText(hole)} <span className="text-muted-foreground">· fill it to check the program</span>
                       </span>
                     </button>
                   </li>
                 ))}
                 {diagnostics.map((d, index) => (
                   <li key={`d${index}`}>
-                    <button onClick={() => editor.current?.select({ path: d.path })} className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-slate-800">
-                      {d.severity === 'error' ? <XCircle className="mt-0.5 size-4 shrink-0 text-rose-400" /> : <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-400" />}
+                    <button onClick={() => editor.current?.select({ path: d.path })} className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-muted">
+                      {d.severity === 'error' ? <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" /> : <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />}
                       <span className="min-w-0 text-sm">
-                        <span className="text-slate-100">{d.message}</span> <span className="font-mono text-xs text-slate-500">{d.code}</span>
+                        <span className="text-foreground">{d.message}</span> <span className="font-mono text-xs text-muted-foreground">{d.code}</span>
                         {d.help.map((help) => (
-                          <span key={help} className="block text-xs text-slate-400">
+                          <span key={help} className="block text-xs text-muted-foreground">
                             help: {help}
                           </span>
                         ))}
@@ -415,8 +428,8 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
                   </li>
                 ))}
                 {!holes.length && !diagnostics.length && (
-                  <li className="flex items-center gap-2 px-2 py-6 text-sm text-slate-400">
-                    {fresh ? <CheckCircle2 className="size-4 text-emerald-400" /> : <Loader2 className="size-4 animate-spin" />}
+                  <li className="flex items-center gap-2 px-2 py-6 text-sm text-muted-foreground">
+                    {fresh ? <CheckCircle2 className="size-4 text-success" /> : <Loader2 className="size-4 animate-spin" />}
                     {fresh ? 'No problems found.' : 'Checking…'}
                   </li>
                 )}
@@ -425,10 +438,10 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
 
             {panel === 'test' && (
               <div className="flex flex-col gap-3">
-                <p className="text-xs text-slate-400">Run this draft on an offer. It reruns after every change; nothing is saved or sent.</p>
+                <p className="text-xs text-muted-foreground">Run this draft on an offer. It reruns after every change; nothing is saved or sent.</p>
                 <OfferTestForm key={testOffer ?? ''} onSubmit={(offerId) => setTestOffer(offerId)} busy={validating} label="Run test" initial={testOffer ?? ''} />
-                {holes.length > 0 && testOffer && <p className="text-sm text-amber-300">Fill the empty sockets to run the test.</p>}
-                {test?.error && <p className="text-sm text-rose-300">{test.error}</p>}
+                {holes.length > 0 && testOffer && <p className="text-sm text-amber-800 dark:text-amber-300">Fill the empty sockets to run the test.</p>}
+                {test?.error && <p className="text-sm text-destructive">{test.error}</p>}
                 {test?.draft && (
                   <>
                     <Verdict trace={test.draft} compact title="Draft decides" />
@@ -437,7 +450,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
                         <Verdict trace={test.saved} compact title={sameJson(test.saved.outcome, test.draft.outcome) ? 'Saved program · same result' : 'Saved program decided'} />
                       </div>
                     )}
-                    <p className="text-xs text-slate-500">Glowing blocks: conditions that were true and the result this program returned.</p>
+                    <p className="text-xs text-muted-foreground">Glowing blocks: conditions that were true and the result this program returned.</p>
                   </>
                 )}
               </div>
@@ -446,7 +459,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
             {panel === 'functions' && (
               <div className="flex flex-col gap-3">
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-slate-500" />
+                  <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
                   <input value={fnSearch} onChange={(e) => setFnSearch(e.target.value)} placeholder="Search functions" aria-label="Search functions" className={`${pricingInput} w-full pl-8`} />
                 </div>
                 <div className="flex flex-col gap-3">
@@ -455,13 +468,13 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
                     if (!inCategory.length) return null
                     return (
                       <section key={category}>
-                        <h3 className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</h3>
+                        <h3 className="px-2 pb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</h3>
                         {inCategory.map((fn) => (
-                          <div key={fn.name} className="rounded-lg px-2 py-2 hover:bg-slate-800/60">
+                          <div key={fn.name} className="rounded-lg px-2 py-2 hover:bg-muted/60">
                             <div className="flex items-center gap-2">
-                              <span className="text-sm text-slate-200">{humanize(fn.name)}</span>
-                              {fn.deprecation && <span className="rounded bg-amber-500/15 px-1.5 text-[10px] text-amber-300">deprecated</span>}
-                              <span className="ml-auto shrink-0 text-[11px] text-slate-500">{kindOfFunction(fn)}</span>
+                              <span className="text-sm text-foreground">{humanize(fn.name)}</span>
+                              {fn.deprecation && <span className="rounded bg-amber-500/15 px-1.5 text-[10px] text-amber-800 dark:text-amber-300">deprecated</span>}
+                              <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{kindOfFunction(fn)}</span>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -469,16 +482,16 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
                                   if (isNarrowEditor) setMobilePane('blocks')
                                 }}
                                 title={`Insert ${fn.name}() block`}
-                                className="inline-flex items-center gap-0.5 rounded border border-border bg-background/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-200 hover:border-purple-400/60 hover:text-purple-200"
+                                className="inline-flex items-center gap-0.5 rounded border border-border bg-background/70 px-1.5 py-0.5 text-[10px] font-medium text-foreground hover:border-primary/60 hover:text-primary"
                               >
                                 <Plus className="size-3" />
                                 <span>Insert</span>
                               </button>
                             </div>
-                            <div className="font-mono text-xs text-slate-500">{fn.name}()</div>
-                            <p className="mt-0.5 text-xs text-slate-400">{fn.description}</p>
+                            <div className="font-mono text-xs text-muted-foreground">{fn.name}()</div>
+                            <p className="mt-0.5 text-xs text-muted-foreground">{fn.description}</p>
                             {fn.deprecation && (
-                              <p className="mt-0.5 text-xs text-amber-300">
+                              <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-300">
                                 {fn.deprecation.note}
                                 {fn.deprecation.replacement && (
                                   <>
@@ -493,64 +506,91 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
                       </section>
                     )
                   })}
-                  {shownFunctions.length === 0 && <p className="py-4 text-center text-xs text-slate-500">No functions match.</p>}
+                  {shownFunctions.length === 0 && <p className="py-4 text-center text-xs text-muted-foreground">No functions match.</p>}
                 </div>
               </div>
             )}
 
-            {panel === 'text' && (
-              <div className="flex min-h-0 flex-1 flex-col gap-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-                  <p className="text-xs text-slate-400">Canonical text</p>
-                  <div className="flex items-center gap-1">
-                    {text && <CopyButton text={text} />}
-                    <button className={pricingBtn.ghost} onClick={() => setPanel('ast')}>
-                      <Braces className="size-3.5" /> AST
-                    </button>
-                  </div>
-                </div>
-                {text ? (
-                  <pre className="min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-slate-950 p-3 font-mono text-xs leading-5 text-slate-200">{text}</pre>
-                ) : (
-                  <p className="rounded-lg bg-slate-950 p-3 text-sm text-slate-500">
-                    {holes.length ? 'Fill the empty sockets first.' : 'No text for this version yet: the fixture backend only prints known programs.'}
-                  </p>
-                )}
-              </div>
-            )}
-
-            {panel === 'ast' && (
-              <div className="flex min-h-0 flex-1 flex-col gap-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 shrink-0">
-                  <p className="text-xs text-slate-400">AST JSON</p>
-                  <div className="flex items-center gap-1">
-                    <button className={pricingBtn.ghost} onClick={() => setPanel('text')}>
-                      <FileText className="size-3.5" /> Text
-                    </button>
-                    {draft?.ast && <CopyButton text={JSON.stringify(draft.ast, null, 2)} />}
-                    <button className={pricingBtn.ghost} onClick={() => setPaste(paste === null ? '' : null)}>
-                      {paste === null ? 'Paste' : 'Cancel'}
-                    </button>
-                  </div>
-                </div>
-                {paste !== null ? (
-                  <div className="flex flex-col gap-2">
-                    <textarea
-                      value={paste}
-                      onChange={(event) => setPaste(event.target.value)}
-                      placeholder='{ "type": "program", ... }'
-                      className={`${pricingInput} h-64 w-full font-mono text-xs`}
-                      autoFocus
+            {panel === 'text' && (() => {
+              const astJson = draft?.ast ? JSON.stringify(draft.ast, null, 2) : ''
+              const activeCode = textMode === 'canonical' ? text : astJson
+              return (
+                <CodeBlock size="sm" className="min-h-0 flex-1 bg-background/60 dark:bg-background/70">
+                  <CodeBlockHeader className="min-h-10 border-b border-border/70 bg-muted/40 px-2.5 py-1.5 pt-1.5">
+                    <SegmentedControl
+                      value={textMode}
+                      ariaLabel="Program text format"
+                      options={[
+                        { value: 'canonical', label: 'Canonical' },
+                        { value: 'ast', label: 'AST' },
+                      ]}
+                      onChange={(next) => {
+                        setTextMode(next)
+                        setPaste(null)
+                        setPasteError(null)
+                      }}
                     />
-                    <button className={pricingBtn.primary} onClick={applyPaste} disabled={!paste.trim()}>
-                      Load into blocks
-                    </button>
-                  </div>
-                ) : (
-                  <pre className="min-h-0 flex-1 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-slate-950 p-3 font-mono text-xs leading-5 text-slate-300">{JSON.stringify(draft?.ast, null, 2)}</pre>
-                )}
-              </div>
-            )}
+                    <CodeBlockActions className="m-0 ms-auto">
+                      {textMode === 'canonical' ? (
+                        <>
+                          {text && <Badge variant="neutral" className="hidden sm:inline-flex">Read-only</Badge>}
+                          {text && <CodeBlockCopyButton value={text} showLabel />}
+                        </>
+                      ) : (
+                        <>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            onClick={() => {
+                              setPasteError(null)
+                              setPaste(paste === null ? '' : null)
+                            }}
+                          >
+                            {paste === null ? 'Paste' : 'Cancel'}
+                          </Button>
+                          {paste === null && astJson && <CodeBlockCopyButton value={astJson} showLabel />}
+                        </>
+                      )}
+                    </CodeBlockActions>
+                  </CodeBlockHeader>
+
+                  {textMode === 'ast' && paste !== null ? (
+                    <div className="flex min-h-0 flex-1 flex-col gap-2 p-2.5">
+                      {pasteError && <ErrorBox message={pasteError} />}
+                      <textarea
+                        value={paste}
+                        onChange={(event) => {
+                          setPaste(event.target.value)
+                          if (pasteError) setPasteError(null)
+                        }}
+                        placeholder='{ "type": "program", ... }'
+                        className={`${pricingInput} min-h-0 flex-1 w-full font-mono text-xs resize-none`}
+                        autoFocus
+                      />
+                      <Button type="button" size="sm" onClick={applyPaste} disabled={!paste.trim()}>
+                        Load into blocks
+                      </Button>
+                    </div>
+                  ) : activeCode ? (
+                    <HighlightedCodeContent
+                      value={activeCode}
+                      language={textMode === 'canonical' ? 'strategy' : 'json'}
+                      lineNumbers
+                      className="min-h-0 flex-1 text-xs leading-5"
+                    />
+                  ) : (
+                    <p className="p-3 text-xs text-muted-foreground">
+                      {textMode === 'canonical'
+                        ? holes.length
+                          ? 'Fill the empty sockets first.'
+                          : 'No text for this version yet: the fixture backend only prints known programs.'
+                        : 'No AST available yet.'}
+                    </p>
+                  )}
+                </CodeBlock>
+              )
+            })()}
           </div>
         </aside>
       </div>

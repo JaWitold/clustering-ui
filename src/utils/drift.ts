@@ -52,21 +52,21 @@ export const segmentName = (id: number | null, segments: AuctionSegment[]): stri
   id === null ? '—' : segments.find((s) => s.id === id)?.name || `Segment #${id}`
 
 export const CHANGE_TYPES: Record<AssignmentChangeType, { label: string; hint: string; className: string }> = {
-  New: { label: 'New', hint: 'First segment of the offer', className: 'bg-slate-800 text-slate-300 border-slate-700' },
-  Promoted: { label: 'Promoted', hint: 'A newly live grouping reassigned the offer', className: 'bg-indigo-950/60 text-indigo-300 border-indigo-800' },
-  Proposed: { label: 'Proposed', hint: 'Another segment became the nearest', className: 'bg-amber-950/60 text-amber-300 border-amber-800' },
-  Restarted: { label: 'Restarted', hint: 'The candidate was replaced, or its streak started over', className: 'bg-orange-950/60 text-orange-300 border-orange-800' },
-  Cancelled: { label: 'Cancelled', hint: 'The held segment is the nearest again', className: 'bg-emerald-950/60 text-emerald-300 border-emerald-800' },
-  Switched: { label: 'Switched', hint: 'The candidate was confirmed', className: 'bg-purple-950/70 text-purple-200 border-purple-700' },
+  New: { label: 'New', hint: 'First segment of the offer', className: 'bg-muted text-muted-foreground border-border' },
+  Promoted: { label: 'Promoted', hint: 'A newly live grouping reassigned the offer', className: 'bg-indigo-500/10 text-indigo-700 border-indigo-500/35 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800' },
+  Proposed: { label: 'Proposed', hint: 'Another segment became the nearest', className: 'bg-amber-500/10 text-amber-800 border-amber-500/35 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800' },
+  Restarted: { label: 'Restarted', hint: 'The candidate was replaced, or its streak started over', className: 'bg-orange-500/10 text-orange-800 border-orange-500/35 dark:bg-orange-950/60 dark:text-orange-300 dark:border-orange-800' },
+  Cancelled: { label: 'Cancelled', hint: 'The held segment is the nearest again', className: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/35 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800' },
+  Switched: { label: 'Switched', hint: 'The candidate was confirmed', className: 'bg-purple-500/10 text-purple-700 border-purple-500/35 dark:bg-purple-950/70 dark:text-purple-200 dark:border-purple-700' },
 }
 
 /** How soon a forecast switch is, as badge classes. */
 export const urgencyClass = (days: number): string =>
   days <= 2
-    ? 'bg-rose-950/70 text-rose-200 border-rose-700'
+    ? 'bg-rose-500/10 text-rose-700 border-rose-500/35 dark:bg-rose-950/70 dark:text-rose-200 dark:border-rose-700'
     : days <= 4
-      ? 'bg-amber-950/60 text-amber-200 border-amber-700'
-      : 'bg-sky-950/60 text-sky-200 border-sky-800'
+      ? 'bg-amber-500/10 text-amber-800 border-amber-500/35 dark:bg-amber-950/60 dark:text-amber-200 dark:border-amber-700'
+      : 'bg-sky-500/10 text-sky-800 border-sky-500/35 dark:bg-sky-950/60 dark:text-sky-200 dark:border-sky-800'
 
 const V2_FEATURE_LABELS: Record<string, string> = {
   densityNearBest: 'Sellers near the best price',

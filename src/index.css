@@ -1,39 +1,94 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:is(.dark *));
+
 :root {
+  color-scheme: light;
+  --radius: 0.625rem;
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #7e22ce;
+  --primary-hover: #6b21a8;
+  --primary-foreground: #ffffff;
+  --secondary: #f1f5f9;
+  --secondary-foreground: #0f172a;
+  --muted: #f1f5f9;
+  --muted-foreground: #475569;
+  --accent: #f1f5f9;
+  --accent-foreground: #0f172a;
+  --border: #e2e8f0;
+  --input: #cbd5e1;
+  --ring: #9333ea;
+  --success: #059669;
+  --warning: #d97706;
+  --destructive: #e11d48;
+  --destructive-foreground: #ffffff;
+}
+
+.dark {
   color-scheme: dark;
   --background: #020617;
   --foreground: #f1f5f9;
   --card: #0f172a;
   --card-foreground: #f1f5f9;
-  --muted: #1e293b;
-  --muted-foreground: #94a3b8;
-  --border: #1e293b;
+  --popover: #0f172a;
+  --popover-foreground: #f1f5f9;
   --primary: #9333ea;
   --primary-hover: #a855f7;
   --primary-foreground: #ffffff;
+  --secondary: #1e293b;
+  --secondary-foreground: #f1f5f9;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --accent: #1e293b;
+  --accent-foreground: #f1f5f9;
+  --border: #1e293b;
+  --input: #334155;
+  --ring: #a855f7;
   --success: #34d399;
   --warning: #fbbf24;
   --destructive: #fb7185;
+  --destructive-foreground: #ffffff;
 }
 
 @theme inline {
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-border: var(--border);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
 }
 
 @layer base {
   html {
+    color-scheme: light;
+    scrollbar-color: #cbd5e1 #f8fafc;
+  }
+  html.dark {
     color-scheme: dark;
     scrollbar-color: #334155 #020617;
   }
@@ -44,8 +99,11 @@
     font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
   }
   * {
-    scrollbar-color: #334155 transparent;
+    scrollbar-color: #cbd5e1 transparent;
     scrollbar-width: thin;
+  }
+  .dark * {
+    scrollbar-color: #334155 transparent;
   }
   ::-webkit-scrollbar {
     width: 8px;
@@ -55,10 +113,16 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background-color: #334155;
+    background-color: #cbd5e1;
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
+    background-color: #94a3b8;
+  }
+  .dark ::-webkit-scrollbar-thumb {
+    background-color: #334155;
+  }
+  .dark ::-webkit-scrollbar-thumb:hover {
     background-color: #475569;
   }
 }
@@ -73,22 +137,34 @@
 .blocklyToolboxCategoryLabel,
 .blocklyTreeLabel {
   font-size: 13px;
+  color: #334155;
+}
+.dark .blocklyToolboxCategoryLabel,
+.dark .blocklyTreeLabel {
   color: #e2e8f0;
 }
 
-/* Navy-slate Blockly toolbox & flyout surfaces */
+/* Blockly toolbox & flyout surfaces (light default + dark mode) */
 .injectionDiv .blocklyToolboxDiv,
 .injectionDiv .blocklyToolbox {
+  background-color: #f1f5f9 !important;
+  border-right: 1px solid #e2e8f0;
+  padding: 8px 6px !important;
+}
+.dark .injectionDiv .blocklyToolboxDiv,
+.dark .injectionDiv .blocklyToolbox {
   background-color: #111827 !important;
   border-right: 1px solid #1e293b;
-  padding: 8px 6px !important;
 }
 .injectionDiv .blocklyToolboxCategoryGroup {
   padding: 0;
 }
 .injectionDiv .blocklyFlyoutBackground {
-  fill: #0f172a !important;
+  fill: #ffffff !important;
   fill-opacity: 0.98 !important;
+}
+.dark .injectionDiv .blocklyFlyoutBackground {
+  fill: #0f172a !important;
 }
 .sl-toolbox-section {
   padding: 10px 8px 4px;
@@ -118,16 +194,28 @@
 }
 .injectionDiv .blocklyToolboxCategory:hover,
 .injectionDiv .blocklyTreeRow:hover {
+  background-color: rgba(226, 232, 240, 0.7) !important;
+}
+.dark .injectionDiv .blocklyToolboxCategory:hover,
+.dark .injectionDiv .blocklyTreeRow:hover {
   background-color: rgba(30, 41, 59, 0.7) !important;
 }
 .injectionDiv .blocklyToolboxCategory.blocklyToolboxSelected,
 .injectionDiv .blocklyToolboxCategory[aria-selected='true'],
 .injectionDiv .blocklyTreeRow.blocklyTreeSelected {
+  background-color: rgba(226, 232, 240, 0.95) !important;
+}
+.dark .injectionDiv .blocklyToolboxCategory.blocklyToolboxSelected,
+.dark .injectionDiv .blocklyToolboxCategory[aria-selected='true'],
+.dark .injectionDiv .blocklyTreeRow.blocklyTreeSelected {
   background-color: rgba(30, 41, 59, 0.85) !important;
 }
 .injectionDiv .blocklyToolboxCategory[aria-selected='true'] .blocklyToolboxCategoryLabel {
-  color: #f8fafc;
+  color: #0f172a;
   font-weight: 500;
+}
+.dark .injectionDiv .blocklyToolboxCategory[aria-selected='true'] .blocklyToolboxCategoryLabel {
+  color: #f8fafc;
 }
 .injectionDiv .blocklyToolboxCategory .blocklyTreeRowContentContainer {
   display: flex;
@@ -150,8 +238,11 @@
 /* path a test decision took: accent outline instead of Blockly's pale emboss, which reads as "disabled" */
 .injectionDiv .blocklyHighlighted > .blocklyPath {
   filter: drop-shadow(0 0 5px rgb(168 85 247 / 0.8));
-  stroke: #c084fc;
+  stroke: #9333ea;
   stroke-width: 2px;
+}
+.dark .injectionDiv .blocklyHighlighted > .blocklyPath {
+  stroke: #c084fc;
 }
 
 /* Soften structural container borders (sl_program, sl_if, sl_return) so nested blocks don't create dense lines */
@@ -161,38 +252,62 @@
 
 /* Empty/shadow value slot: subtle translucent fill + dashed violet outline instead of solid CTA pill */
 .injectionDiv path.blocklyOutlinePath {
-  fill: rgba(139, 92, 246, 0.12) !important;
+  fill: rgba(139, 92, 246, 0.1) !important;
   stroke: #7c3aed !important;
   stroke-width: 1.25px !important;
   stroke-dasharray: 4 3 !important;
 }
 
-/* Dark navy-slate styling for Blockly Zelos literal, full-block number, & dropdown fields + typography */
+/* Blockly Zelos literal, full-block number, & dropdown fields + typography */
 .injectionDiv text.blocklyText {
   font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  fill: #0f172a !important;
+}
+.dark .injectionDiv text.blocklyText {
+  fill: #e2e8f0 !important;
 }
 .injectionDiv .blocklyBlock:has(> .blocklyFullBlockField) > .blocklyPath {
+  fill: #f8fafc !important;
+}
+.dark .injectionDiv .blocklyBlock:has(> .blocklyFullBlockField) > .blocklyPath {
   fill: #0d1321 !important;
 }
 .injectionDiv .blocklyEditableField > rect.blocklyFieldRect {
+  fill: #f8fafc !important;
+  stroke: #cbd5e1 !important;
+  stroke-width: 1px !important;
+}
+.dark .injectionDiv .blocklyEditableField > rect.blocklyFieldRect {
   fill: #0d1321 !important;
   stroke: #28354d !important;
-  stroke-width: 1px !important;
 }
 .injectionDiv .blocklyEditableField > text.blocklyText,
 .injectionDiv .blocklyEditableField > tspan.blocklyText,
 .injectionDiv text.blocklyText.sl-mono-text {
-  fill: #e2e8f0 !important;
+  fill: #0f172a !important;
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
 }
+.dark .injectionDiv .blocklyEditableField > text.blocklyText,
+.dark .injectionDiv .blocklyEditableField > tspan.blocklyText,
+.dark .injectionDiv text.blocklyText.sl-mono-text {
+  fill: #e2e8f0 !important;
+}
 .injectionDiv .blocklyDropdownText {
+  fill: #0f172a !important;
+}
+.dark .injectionDiv .blocklyDropdownText {
   fill: #e2e8f0 !important;
 }
 .injectionDiv input.blocklyHtmlInput {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
+}
+.dark .injectionDiv input.blocklyHtmlInput {
   background-color: #0d1321 !important;
   color: #e2e8f0 !important;
   border-color: #28354d !important;
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace !important;
 }
 
 /* Slim subtle canvas scrollbars */
@@ -206,9 +321,12 @@
   opacity: 1;
 }
 .injectionDiv .blocklyScrollbarHandle {
-  fill: rgba(148, 163, 184, 0.2) !important;
+  fill: rgba(100, 116, 139, 0.25) !important;
   rx: 3px;
   ry: 3px;
+}
+.dark .injectionDiv .blocklyScrollbarHandle {
+  fill: rgba(148, 163, 184, 0.2) !important;
 }
 .injectionDiv .blocklyScrollbarVertical .blocklyScrollbarHandle {
   width: 6px !important;
@@ -219,6 +337,9 @@
   transform: translateY(2px);
 }
 .injectionDiv .blocklyScrollbarHandle:hover {
+  fill: rgba(100, 116, 139, 0.5) !important;
+}
+.dark .injectionDiv .blocklyScrollbarHandle:hover {
   fill: rgba(148, 163, 184, 0.45) !important;
 }
 
