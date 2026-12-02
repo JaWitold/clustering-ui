@@ -7,6 +7,7 @@ import { addDays, segmentColor, segmentName } from '../utils/drift'
 import { shortUuid } from '../utils/featureFormat'
 import { Badge as ShadcnBadge } from './ui/badge'
 import { Button as ShadcnButton } from './ui/button'
+import { Tabs, TabsList, TabsTrigger } from './ui/tabs'
 
 export const INPUT =
   'bg-background dark:bg-input/30 border border-border dark:border-input rounded-lg px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring/50'
@@ -64,7 +65,7 @@ export const PageHeader: React.FC<{
   </header>
 )
 
-/** Neutral segmented switch for toggling between modes without competing with primary CTAs. */
+/** Neutral segmented switch backed by shadcn Tabs (`pill` variant). */
 export function SegmentedControl<T extends string>({
   value,
   options,
@@ -77,29 +78,19 @@ export function SegmentedControl<T extends string>({
   ariaLabel: string
 }) {
   return (
-    <div className="inline-flex flex-wrap max-w-full rounded-lg bg-muted/70 border border-border/70 p-0.5 text-xs gap-0.5" role="tablist" aria-label={ariaLabel}>
-      {options.map((opt) => {
-        const active = opt.value === value
-        return (
-          <button
-            key={opt.value}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => onChange(opt.value)}
-            className={`px-3 py-1.5 rounded-md font-medium transition-colors whitespace-nowrap ${
-              active ? 'bg-background text-foreground shadow-sm border border-border/60' : 'border border-transparent text-muted-foreground hover:text-foreground'
-            }`}
-          >
+    <Tabs value={value} onValueChange={(next) => onChange(next as T)} className="w-fit max-w-full">
+      <TabsList variant="pill" aria-label={ariaLabel}>
+        {options.map((opt) => (
+          <TabsTrigger key={opt.value} value={opt.value}>
             {opt.label}
-          </button>
-        )
-      })}
-    </div>
+          </TabsTrigger>
+        ))}
+      </TabsList>
+    </Tabs>
   )
 }
 
-/** Calm horizontal underline tab navigation for sub-sections and sub-routes. */
+/** Calm horizontal underline tab navigation backed by shadcn Tabs (`underline` variant). */
 export function UnderlineTabs<T extends string>({
   value,
   tabs,
@@ -112,32 +103,37 @@ export function UnderlineTabs<T extends string>({
   ariaLabel: string
 }) {
   return (
-    <nav aria-label={ariaLabel} className="flex items-center gap-1 border-b border-border overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist">
-      {tabs.map((tab) => {
-        const active = tab.id === value
-        const cls = `px-2.5 sm:px-3 py-2 text-xs font-semibold border-b-2 transition-colors inline-flex items-center gap-1.5 sm:gap-2 whitespace-nowrap ${
-          active ? 'border-primary text-foreground' : 'border-transparent text-muted-foreground hover:text-foreground'
-        }`
-        const inner = (
-          <>
-            <span>{tab.label}</span>
-            {tab.count !== undefined && <span className="px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-mono text-[11px]">{tab.count}</span>}
-          </>
-        )
-        if (tab.href) {
-          return (
-            <a key={tab.id} href={tab.href} role="tab" aria-selected={active} className={cls}>
-              {inner}
-            </a>
+    <Tabs
+      value={value}
+      onValueChange={(next) => {
+        const target = tabs.find((t) => t.id === next)
+        if (!target?.href) onChange?.(next as T)
+      }}
+      className="w-full"
+    >
+      <TabsList variant="underline" aria-label={ariaLabel}>
+        {tabs.map((tab) => {
+          const inner = (
+            <>
+              <span>{tab.label}</span>
+              {tab.count !== undefined && <span className="px-1.5 py-0.5 rounded bg-muted text-muted-foreground font-mono text-[11px]">{tab.count}</span>}
+            </>
           )
-        }
-        return (
-          <button key={tab.id} type="button" role="tab" aria-selected={active} onClick={() => onChange?.(tab.id)} className={cls}>
-            {inner}
-          </button>
-        )
-      })}
-    </nav>
+          if (tab.href) {
+            return (
+              <TabsTrigger key={tab.id} value={tab.id} asChild>
+                <a href={tab.href}>{inner}</a>
+              </TabsTrigger>
+            )
+          }
+          return (
+            <TabsTrigger key={tab.id} value={tab.id}>
+              {inner}
+            </TabsTrigger>
+          )
+        })}
+      </TabsList>
+    </Tabs>
   )
 }
 
