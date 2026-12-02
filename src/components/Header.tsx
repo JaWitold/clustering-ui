@@ -1,11 +1,12 @@
 import React, { useEffect, useState } from 'react'
-import { Clock, Menu, Network, RefreshCw, Settings, X, XCircle } from 'lucide-react'
+import { Clock, Menu, Network, RefreshCw, Settings, XCircle } from 'lucide-react'
 import type { AuctionSegment } from '../types/clustering'
 import { api } from '../api/client'
 import { href } from '../router'
 import { yesterday } from '../utils/drift'
 import { ModeToggle } from './mode-toggle'
 import { OfferSearch } from './OfferSearch'
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from './ui/sheet'
 
 const PLACES = [
   { id: 'segments', label: 'Segments' },
@@ -49,17 +50,40 @@ export const Header: React.FC<HeaderProps> = ({ place, onOpenSettings, isConnect
           <span className="hidden lg:block font-semibold text-sm text-foreground whitespace-nowrap tracking-tight">Price engine</span>
         </a>
 
-        <button
-          type="button"
-          onClick={() => setMenuOpen((v) => !v)}
-          aria-expanded={menuOpen}
-          aria-controls="mobile-main-nav"
-          aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          className="md:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-muted/40 hover:bg-muted text-xs font-medium text-foreground shrink-0"
-        >
-          {menuOpen ? <X className="w-3.5 h-3.5" /> : <Menu className="w-3.5 h-3.5" />}
-          <span>{activePlaceLabel}</span>
-        </button>
+        <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+          <SheetTrigger asChild>
+            <button
+              type="button"
+              aria-label="Open navigation menu"
+              className="md:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-muted/40 hover:bg-muted text-xs font-medium text-foreground shrink-0"
+            >
+              <Menu className="w-3.5 h-3.5" />
+              <span>{activePlaceLabel}</span>
+            </button>
+          </SheetTrigger>
+          <SheetContent side="left" className="w-72 p-4 bg-card border-r border-border flex flex-col gap-3">
+            <SheetHeader className="p-0 pb-3 border-b border-border text-left">
+              <SheetTitle className="text-sm font-semibold text-foreground">Price engine</SheetTitle>
+              <SheetDescription className="sr-only">Switch between Price engine views.</SheetDescription>
+            </SheetHeader>
+            <nav id="mobile-main-nav" aria-label="Mobile navigation" className="flex flex-col gap-1">
+              {PLACES.map((item) => (
+                <a
+                  key={item.id}
+                  href={href([item.id])}
+                  onClick={() => setMenuOpen(false)}
+                  aria-current={place === item.id ? 'page' : undefined}
+                  className={`px-3 py-2 rounded-lg text-xs font-medium flex items-center justify-between transition-colors ${
+                    place === item.id ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {place === item.id && <span className="text-[11px] text-primary">Current</span>}
+                </a>
+              ))}
+            </nav>
+          </SheetContent>
+        </Sheet>
 
         <nav className="hidden md:flex items-center gap-1 shrink-0" aria-label="Main">
           {PLACES.map((item) => (
@@ -114,32 +138,6 @@ export const Header: React.FC<HeaderProps> = ({ place, onOpenSettings, isConnect
           <OfferSearch segments={segments} />
         </div>
       </div>
-
-      {menuOpen && (
-        <>
-          <div className="md:hidden fixed inset-x-0 top-full h-screen bg-black/60 z-30" onClick={() => setMenuOpen(false)} aria-hidden="true" />
-          <nav
-            id="mobile-main-nav"
-            aria-label="Mobile navigation"
-            className="md:hidden relative z-40 border-t border-b border-border bg-card shadow-2xl px-3 py-2 flex flex-col gap-1"
-          >
-            {PLACES.map((item) => (
-              <a
-                key={item.id}
-                href={href([item.id])}
-                onClick={() => setMenuOpen(false)}
-                aria-current={place === item.id ? 'page' : undefined}
-                className={`px-3 py-2 rounded-lg text-xs font-medium flex items-center justify-between transition-colors ${
-                  place === item.id ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-muted/50'
-                }`}
-              >
-                <span>{item.label}</span>
-                {place === item.id && <span className="text-[11px] text-primary">Current</span>}
-              </a>
-            ))}
-          </nav>
-        </>
-      )}
     </header>
   )
 }

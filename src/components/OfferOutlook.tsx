@@ -7,6 +7,7 @@ import { summarizeOfferCycles } from '../utils/segmentMovement'
 import { PlotlyChart } from './PlotlyChart'
 import { useTheme } from './theme-provider'
 import { Badge, SegmentedControl } from './ui'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible'
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
 export const TRAIL_DAYS = 30
@@ -205,7 +206,11 @@ export const OfferOutlook: React.FC<{
             {shiftSummary.totalFeatures === 0 ? (
               <div className="py-8 text-center text-xs text-muted-foreground">No prior day recorded for comparison.</div>
             ) : shiftSummary.isQuietDay ? (
-              <div className="space-y-3">
+              <Collapsible
+                open={showMinorShifts}
+                onOpenChange={(isOpen) => setExpandedMinorDay(isOpen ? latest.day : null)}
+                className="flex flex-col gap-3"
+              >
                 <div className="flex items-start gap-2.5 rounded-lg border border-border/70 bg-muted/30 p-3">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
                   <div className="min-w-0 text-xs leading-relaxed">
@@ -217,25 +222,28 @@ export const OfferOutlook: React.FC<{
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setExpandedMinorDay(showMinorShifts ? null : latest.day)}
-                  className="w-full py-2 px-3 rounded-lg border border-border/80 bg-background/50 hover:bg-muted/60 text-xs font-medium text-foreground/90 flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50"
-                >
-                  {showMinorShifts ? (
-                    <>
-                      <ChevronUp className="size-3.5 text-muted-foreground" />
-                      <span>Hide minor shifts</span>
-                    </>
-                  ) : (
-                    <>
-                      <ChevronDown className="size-3.5 text-muted-foreground" />
-                      <span>Show minor shifts ({shiftSummary.movers.length})</span>
-                    </>
-                  )}
-                </button>
-                {showMinorShifts && <ShiftList movers={shiftSummary.movers} />}
-              </div>
+                <CollapsibleTrigger asChild>
+                  <button
+                    type="button"
+                    className="w-full py-2 px-3 rounded-lg border border-border/80 bg-background/50 hover:bg-muted/60 text-xs font-medium text-foreground/90 flex items-center justify-center gap-1.5 transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary/50"
+                  >
+                    {showMinorShifts ? (
+                      <>
+                        <ChevronUp className="size-3.5 text-muted-foreground" />
+                        <span>Hide minor shifts</span>
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown className="size-3.5 text-muted-foreground" />
+                        <span>Show minor shifts ({shiftSummary.movers.length})</span>
+                      </>
+                    )}
+                  </button>
+                </CollapsibleTrigger>
+                <CollapsibleContent>
+                  <ShiftList movers={shiftSummary.movers} />
+                </CollapsibleContent>
+              </Collapsible>
             ) : (
               <ShiftList movers={shiftSummary.movers} />
             )}

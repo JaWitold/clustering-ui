@@ -42,6 +42,7 @@ function renderMessageWithIntactDay(message: string, day: string) {
 }
 import { Badge, Button, ErrorBox, INPUT, IsoDateInput, PageHeader, SelectField, UnderlineTabs } from './ui'
 import { Checkbox } from './ui/checkbox'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
 import {
   CodeBlock,
@@ -531,12 +532,20 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
             )}
 
             {(olderBatches.length > 0 || retiredClusters.length > 0) && (
-              <details className="pt-2 border-t border-border/70">
-                <summary className="cursor-pointer text-xs text-muted-foreground hover:text-foreground select-none">
-                  Previous batches ({olderBatches.length})
-                  {retiredClusters.length > 0 ? ` · Retired (${retiredClusters.length})` : ''}
-                </summary>
-                <div className="mt-3 flex flex-col gap-2">
+              <Collapsible className="pt-2 border-t border-border/70">
+                <CollapsibleTrigger asChild>
+                  <button
+                    type="button"
+                    className="group inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer select-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring/50 rounded"
+                  >
+                    <ChevronRight className="size-3.5 transition-transform group-data-open:rotate-90" />
+                    <span>
+                      Previous batches ({olderBatches.length})
+                      {retiredClusters.length > 0 ? ` · Retired (${retiredClusters.length})` : ''}
+                    </span>
+                  </button>
+                </CollapsibleTrigger>
+                <CollapsibleContent className="mt-3 flex flex-col gap-2">
                   {olderBatches.map((batch) => (
                     <div
                       key={batch.runId ?? 'standalone'}
@@ -574,8 +583,8 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                       ))}
                     </div>
                   )}
-                </div>
-              </details>
+                </CollapsibleContent>
+              </Collapsible>
             )}
           </section>
 
@@ -910,9 +919,17 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                 </CodeBlock>
               )}
 
-              <details className="rounded-xl border border-border bg-background/40 p-3">
-                <summary className="cursor-pointer font-semibold text-foreground select-none">Summary JSON</summary>
-                <div className="mt-3">
+              <Collapsible className="rounded-xl border border-border bg-background/40 p-3">
+                <CollapsibleTrigger asChild>
+                  <button
+                    type="button"
+                    className="group flex w-full items-center gap-1.5 text-left font-semibold text-foreground cursor-pointer select-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring/50 rounded"
+                  >
+                    <ChevronRight className="size-3.5 text-muted-foreground transition-transform group-data-open:rotate-90" />
+                    <span>Summary JSON</span>
+                  </button>
+                </CollapsibleTrigger>
+                <CollapsibleContent className="mt-3">
                   {detailLoading ? (
                     <div className="py-4 text-center text-muted-foreground">Loading details…</div>
                   ) : selectedRun.summary ? (
@@ -933,8 +950,8 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                   ) : (
                     <div className="text-muted-foreground">No summary data recorded for this run.</div>
                   )}
-                </div>
-              </details>
+                </CollapsibleContent>
+              </Collapsible>
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-3 px-6 py-3 border-t border-border bg-background/60">
