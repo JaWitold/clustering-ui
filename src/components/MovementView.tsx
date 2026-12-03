@@ -395,17 +395,17 @@ export const MovementView: React.FC = () => {
               >
                 <OfferCell productName={row.productName} offerId={row.offerId} />
                 <TableCell className="px-4 py-3">
-                  <SegmentChip id={row.segment} segments={segments} />
+                  <SegmentChip id={row.segment} segments={segments} full />
                 </TableCell>
                 <TableCell className="px-4 py-3">
                   {row.daysToSwitch !== null && row.predictedSegment !== null ? (
                     <div className="flex flex-col gap-1">
                       <div className="flex items-center gap-1.5">
                         <ArrowRight className="size-3.5 text-muted-foreground shrink-0" />
-                        <SegmentChip id={row.predictedSegment} segments={segments} />
+                        <SegmentChip id={row.predictedSegment} segments={segments} full />
                       </div>
                       {ruleChanges && (
-                        <div className="text-[11px] text-warning pl-5 truncate" title={`${currentRule} -> ${nextRule}`}>
+                        <div className="text-[11px] text-warning pl-5 leading-snug" title={`${currentRule} -> ${nextRule}`}>
                           {currentRule} → {nextRule}
                         </div>
                       )}
