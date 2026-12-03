@@ -305,9 +305,9 @@
 .dark .injectionDiv .blocklyDropdownText {
   fill: #e2e8f0 !important;
 }
-/* Tint Blockly Zelos white SVG dropdown chevrons to slate-500 (#64748b) in light mode for >=3:1 contrast */
+/* Tint Blockly Zelos white SVG dropdown chevrons to slate-600 (#475569) in light mode for crisp contrast */
 .injectionDiv .blocklyDropdownField > image[width] {
-  filter: brightness(0) saturate(100%) invert(44%) sepia(14%) saturate(650%) hue-rotate(176deg) brightness(95%) contrast(92%);
+  filter: brightness(0) saturate(100%) invert(29%) sepia(14%) saturate(850%) hue-rotate(176deg) brightness(92%) contrast(92%);
 }
 .dark .injectionDiv .blocklyDropdownField > image[width] {
   filter: none;

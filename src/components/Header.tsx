@@ -42,7 +42,7 @@ export const Header: React.FC<HeaderProps> = ({ place, onOpenSettings, isConnect
 
   return (
     <header className="border-b border-border bg-card/95 backdrop-blur sticky top-0 z-40">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 sm:py-2.5 flex flex-wrap items-center gap-x-2 sm:gap-x-4 gap-y-2">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 sm:py-2.5 flex flex-wrap items-center gap-x-1.5 sm:gap-x-4 gap-y-2">
         <a href={href(['segments'])} className="flex items-center gap-2 shrink-0" aria-label="Price engine, segments">
           <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-muted border border-border flex items-center justify-center shrink-0">
             <Network className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-foreground" />
@@ -55,10 +55,10 @@ export const Header: React.FC<HeaderProps> = ({ place, onOpenSettings, isConnect
             <button
               type="button"
               aria-label="Open navigation menu"
-              className="md:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-border bg-muted/40 hover:bg-muted text-xs font-medium text-foreground shrink-0"
+              className="md:hidden inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg border border-border bg-muted/40 hover:bg-muted text-xs font-medium text-foreground shrink-0 max-w-[132px]"
             >
-              <Menu className="w-3.5 h-3.5" />
-              <span>{activePlaceLabel}</span>
+              <Menu className="w-3.5 h-3.5 shrink-0" />
+              <span className="truncate">{activePlaceLabel}</span>
             </button>
           </SheetTrigger>
           <SheetContent side="left" className="w-72 p-4 bg-card border-r border-border flex flex-col gap-3">

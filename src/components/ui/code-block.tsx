@@ -14,7 +14,7 @@ const codeBlockVariants = cva(
     variants: {
       variant: {
         default:
-          "border border-border text-foreground dark:bg-input/20",
+          "border border-border bg-muted/40 text-foreground dark:bg-background/75 dark:border-border/80",
         destructive:
           "border border-destructive/30 text-destructive dark:border-destructive/40",
       },

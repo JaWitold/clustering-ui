@@ -496,7 +496,7 @@ export const TableCard: React.FC<{
   const hideCards = breakpoint === 'lg' ? 'lg:hidden' : 'md:hidden'
   const showTable = breakpoint === 'lg' ? 'hidden lg:block' : 'hidden md:block'
   return (
-    <div className="bg-card/60 border border-border rounded-xl overflow-hidden">
+    <div className="bg-card/80 border border-border rounded-xl overflow-hidden shadow-xs dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.05)]">
       {cards && <div className={`${hideCards} divide-y divide-border/60 transition-opacity ${loading ? 'opacity-60' : ''}`}>{cards}</div>}
       <div className={`${cards ? showTable : ''} transition-opacity ${loading ? 'opacity-60' : ''}`}>
         <Table className="min-w-full divide-y divide-border/70 text-left text-xs">{children}</Table>
