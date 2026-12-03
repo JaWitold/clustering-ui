@@ -106,8 +106,8 @@ const formatDuration = (start: string | null, finish: string | null) => {
   return `${Math.floor(diffSec / 60)}m ${diffSec % 60}s`
 }
 
-const runStatusVariant = (marking: RunMarking): 'neutral' | 'warning' | 'destructive' =>
-  marking === 'Failed' ? 'destructive' : marking === 'Running' ? 'warning' : 'neutral'
+const runStatusVariant = (marking: RunMarking): 'neutral' | 'success' | 'warning' | 'destructive' =>
+  marking === 'Failed' ? 'destructive' : marking === 'Running' ? 'warning' : marking === 'Completed' ? 'success' : 'neutral'
 
 function findElbowClusterId(candidates: Cluster[]): number | null {
   const valid = candidates.filter((c) => c.inertia !== null && c.inertia !== undefined)

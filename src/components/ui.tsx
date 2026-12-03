@@ -611,7 +611,7 @@ export const Button: React.FC<{
   )
 }
 
-type BadgeVariant = 'neutral' | 'accent' | 'warning' | 'destructive'
+type BadgeVariant = 'neutral' | 'accent' | 'warning' | 'destructive' | 'success'
 
 /** Domain-free subtle status pill backed by shadcn Badge semantic variants. */
 export const Badge: React.FC<{ variant?: BadgeVariant; className?: string; children: React.ReactNode }> = ({
@@ -619,7 +619,10 @@ export const Badge: React.FC<{ variant?: BadgeVariant; className?: string; child
   className = '',
   children,
 }) => (
-  <ShadcnBadge variant={variant === 'destructive' ? 'danger' : variant} className={cn('h-auto rounded-md px-2 py-0.5 text-[11px] font-medium', className)}>
+  <ShadcnBadge
+    variant={variant === 'destructive' ? 'danger' : variant === 'success' ? 'emerald' : variant}
+    className={cn('h-auto rounded-md px-2 py-0.5 text-[11px] font-medium', className)}
+  >
     {children}
   </ShadcnBadge>
 )

@@ -226,9 +226,9 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
                         </div>
                       )}
 
-                      <div className="absolute left-4 right-4 top-1/2 -translate-y-1/2 h-1.5 rounded-full bg-muted">
+                      <div className="absolute left-4 right-4 top-1/2 -translate-y-1/2 h-1.5 rounded-full bg-slate-200 dark:bg-muted">
                         <div
-                          className="absolute top-0 bottom-0 rounded-full bg-border"
+                          className="absolute top-0 bottom-0 rounded-full bg-slate-300 dark:bg-slate-600/70"
                           style={{
                             left: `${corridorBounds.pct(corridor.floor)}%`,
                             width: `${Math.max(4, corridorBounds.pct(corridor.ceiling) - corridorBounds.pct(corridor.floor))}%`,
@@ -328,8 +328,8 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
             </a>
 
             <dl className="mt-4 space-y-2.5 text-xs sm:text-sm">
-              <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-x-2">
-                <dt className="text-muted-foreground">State</dt>
+              <div className="grid grid-cols-[6.75rem_minmax(0,1fr)] items-baseline gap-x-2">
+                <dt className="text-muted-foreground whitespace-nowrap">State</dt>
                 {assignment.marking === 'Pending' && assignment.candidateSegment ? (
                   <dd className="flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2 min-w-0">
                     <Badge variant="warning">Switch pending</Badge>
@@ -344,16 +344,20 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
                 )}
               </div>
 
-              <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-x-2">
-                <dt className="text-muted-foreground">Forecast</dt>
+              <div className="grid grid-cols-[6.75rem_minmax(0,1fr)] items-baseline gap-x-2">
+                <dt className="text-muted-foreground whitespace-nowrap">Forecast</dt>
                 {trail === null ? (
                   <dd className="text-muted-foreground min-w-0">Loading…</dd>
                 ) : !latest ? (
                   <dd className="text-muted-foreground min-w-0">No forecast in last {TRAIL_DAYS} days.</dd>
                 ) : latest.daysToSwitch !== null && latest.predictedSegment !== null ? (
                   <dd className="flex flex-wrap items-center gap-2 min-w-0">
-                    <ArrowRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                    <SegmentChip id={latest.predictedSegment} segments={segments} />
+                    {!(assignment.marking === 'Pending' && assignment.candidateSegment?.id === latest.predictedSegment) && (
+                      <>
+                        <ArrowRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                        <SegmentChip id={latest.predictedSegment} segments={segments} />
+                      </>
+                    )}
                     <Badge variant="warning">
                       Switching in ~{latest.daysToSwitch} {latest.daysToSwitch === 1 ? 'day' : 'days'}
                     </Badge>
@@ -365,8 +369,8 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
 
               {latest && (
                 <>
-                  <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-x-2">
-                    <dt className="text-muted-foreground">Switch margin</dt>
+                  <div className="grid grid-cols-[6.75rem_minmax(0,1fr)] items-baseline gap-x-2">
+                    <dt className="text-muted-foreground whitespace-nowrap">Switch margin</dt>
                     <dd className="font-mono text-xs sm:text-sm flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
                       <span className={latest.switchMargin !== null && latest.switchMargin < 0 ? 'text-destructive font-semibold' : 'text-foreground font-semibold'}>
                         {latest.switchMargin !== null ? latest.switchMargin.toFixed(3) : '—'}
@@ -379,8 +383,8 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
                     </dd>
                   </div>
 
-                  <div className="grid grid-cols-[5.5rem_minmax(0,1fr)] items-baseline gap-x-2 min-w-0">
-                    <dt className="text-muted-foreground">Runner-up</dt>
+                  <div className="grid grid-cols-[6.75rem_minmax(0,1fr)] items-baseline gap-x-2 min-w-0">
+                    <dt className="text-muted-foreground whitespace-nowrap">Runner-up</dt>
                     <dd className="text-foreground/90 text-xs truncate min-w-0" title={segmentName(latest.runnerUpSegment, segments)}>
                       {segmentName(latest.runnerUpSegment, segments)}
                     </dd>
