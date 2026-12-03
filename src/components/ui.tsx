@@ -193,20 +193,13 @@ export const CopyUuid: React.FC<{ id: string; prefix?: string; className?: strin
             onClick={copy}
             data-copied={copied || undefined}
             aria-label={copied ? 'Copied' : `Copy ID ${id}`}
-            className="relative inline-flex items-center justify-center w-4 h-4 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+            className="relative inline-flex items-center justify-center w-5 h-5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors active:scale-95 motion-reduce:active:scale-100"
           >
-            <Copy
-              className={cn(
-                'w-3 h-3 transition-all duration-150 ease-out motion-reduce:transition-none',
-                copied ? 'scale-75 opacity-0' : 'scale-100 opacity-100',
-              )}
-            />
-            <Check
-              className={cn(
-                'w-3 h-3 text-emerald-600 dark:text-emerald-400 absolute transition-all duration-150 ease-out motion-reduce:transition-none',
-                copied ? 'scale-100 opacity-100' : 'scale-75 opacity-0',
-              )}
-            />
+            {copied ? (
+              <Check className="w-3 h-3 text-emerald-600 dark:text-emerald-400 animate-micro-pop" />
+            ) : (
+              <Copy className="w-3 h-3" />
+            )}
           </button>
         </TooltipTrigger>
         <TooltipContent side="top" sideOffset={6} className="px-2 py-1 text-[11px] font-sans">

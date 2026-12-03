@@ -541,7 +541,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                     type="button"
                     className="group inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground cursor-pointer select-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring/50 rounded"
                   >
-                    <ChevronRight className="size-3.5 transition-transform group-data-open:rotate-90" />
+                    <ChevronRight className="size-3.5 transition-transform duration-150 group-data-open:rotate-90 motion-reduce:transition-none" />
                     <span>
                       Previous batches ({olderBatches.length})
                       {retiredClusters.length > 0 ? ` · Retired (${retiredClusters.length})` : ''}
@@ -928,7 +928,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                     type="button"
                     className="group flex w-full items-center gap-1.5 text-left font-semibold text-foreground cursor-pointer select-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring/50 rounded"
                   >
-                    <ChevronRight className="size-3.5 text-muted-foreground transition-transform group-data-open:rotate-90" />
+                    <ChevronRight className="size-3.5 text-muted-foreground transition-transform duration-150 group-data-open:rotate-90 motion-reduce:transition-none" />
                     <span>Summary JSON</span>
                   </button>
                 </CollapsibleTrigger>

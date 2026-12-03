@@ -399,10 +399,10 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
               <CollapsibleTrigger asChild>
                 <button
                   type="button"
-                  className="w-full flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors py-0.5"
+                  className="group w-full flex items-center justify-between gap-2 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors py-0.5"
                 >
                   <span>Offer vs. segment fingerprint</span>
-                  <ChevronDown className={`size-3.5 transition-transform ${profileOpen ? 'rotate-180' : ''}`} />
+                  <ChevronDown className="size-3.5 transition-transform duration-150 group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
                 </button>
               </CollapsibleTrigger>
               <CollapsibleContent className="pt-3">

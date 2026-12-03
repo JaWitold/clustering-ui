@@ -363,19 +363,63 @@
   display: none !important;
 }
 
-@keyframes ui-reveal {
-  from {
+@keyframes micro-pop {
+  0% {
+    transform: scale(0.75);
     opacity: 0;
-    transform: translateY(-2px);
   }
-  to {
+  100% {
+    transform: scale(1);
     opacity: 1;
-    transform: translateY(0);
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
-  [data-slot="collapsible-content"][data-state="open"] {
-    animation: ui-reveal 150ms ease-out;
+@keyframes collapsible-down {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+  to {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+}
+
+@keyframes collapsible-up {
+  from {
+    height: var(--radix-collapsible-content-height);
+    opacity: 1;
+  }
+  to {
+    height: 0;
+    opacity: 0;
+  }
+}
+
+.animate-micro-pop {
+  animation: micro-pop 150ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+.collapsible-content[data-state="open"] {
+  animation: collapsible-down 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.collapsible-content[data-state="closed"] {
+  animation: collapsible-up 150ms cubic-bezier(0.4, 0, 1, 1);
+}
+
+.surface-card {
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.dark .surface-card {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-micro-pop,
+  .collapsible-content[data-state="open"],
+  .collapsible-content[data-state="closed"] {
+    animation: none;
   }
 }
