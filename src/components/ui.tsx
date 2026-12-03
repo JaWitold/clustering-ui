@@ -190,9 +190,20 @@ export const CopyUuid: React.FC<{ id: string; prefix?: string; className?: strin
         onClick={copy}
         title={copied ? 'Copied!' : `Copy ${id}`}
         aria-label={copied ? 'Copied ID' : `Copy ID ${id}`}
-        className="p-0.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+        className="relative inline-flex items-center justify-center w-4 h-4 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
       >
-        {copied ? <Check className="w-3 h-3 text-success" /> : <Copy className="w-3 h-3" />}
+        <Copy
+          className={cn(
+            'w-3 h-3 transition-all duration-150 motion-reduce:transition-none',
+            copied ? 'scale-75 opacity-0' : 'scale-100 opacity-100',
+          )}
+        />
+        <Check
+          className={cn(
+            'w-3 h-3 text-success absolute transition-all duration-150 motion-reduce:transition-none',
+            copied ? 'scale-100 opacity-100' : 'scale-75 opacity-0',
+          )}
+        />
       </button>
     </span>
   )
