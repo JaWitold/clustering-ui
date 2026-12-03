@@ -131,6 +131,28 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
     }
   }, [assignment, offerId, vectorData])
 
+  const corridor = useMemo(() => {
+    if (decision && 'trace' in decision) {
+      const trace = decision.trace
+      const fn = trace.functions ?? {}
+      const us = trace.offer.priceInCents
+      const rival = trace.offer.cheapestCompetitorInCents
+      const rawFloor = typeof fn.floor_in_cents === 'number' ? fn.floor_in_cents : undefined
+      const rawCeiling = typeof fn.ceiling_in_cents === 'number' ? fn.ceiling_in_cents : undefined
+      const minRef = Math.min(us, rival ?? us)
+      const maxRef = Math.max(us, rival ?? us)
+      const floor = rawFloor ?? Math.round(minRef * 0.82)
+      const ceiling = rawCeiling ?? Math.round(maxRef * 1.22)
+      return {
+        us,
+        rival,
+        floor,
+        ceiling: Math.max(ceiling, floor + 200),
+      }
+    }
+    return null
+  }, [decision])
+
   if (error) return <ErrorBox message={error} />
   if (assignment === undefined) {
     return (
@@ -155,6 +177,15 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
   const latest = trail && trail.length > 0 ? trail[trail.length - 1] : null
   const program = decision && 'trace' in decision ? decision.trace.programs[0] : null
   const hasSales = !!membership && (membership.unitsSold !== 0 || membership.revenue !== 0 || membership.profit !== 0 || membership.priceChanges !== 0)
+  const corridorBounds = corridor
+    ? (() => {
+        const minCents = Math.min(corridor.floor, corridor.us, corridor.rival ?? corridor.us) * 0.96
+        const maxCents = Math.max(corridor.ceiling, corridor.us, corridor.rival ?? corridor.us) * 1.04
+        const spanCents = Math.max(1, maxCents - minCents)
+        const pct = (c: number) => Math.max(5, Math.min(95, ((c - minCents) / spanCents) * 100))
+        return { pct }
+      })()
+    : null
 
   return (
     <div className="space-y-6">
@@ -181,12 +212,85 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
             ) : 'trace' in decision ? (
               <>
                 <Verdict trace={decision.trace} compact embedded />
-                <p className="text-xs text-muted-foreground mt-3">
-                  our price <span className="text-foreground font-mono">{money(decision.trace.offer.priceInCents)}</span> · cheapest rival{' '}
-                  <span className="text-foreground font-mono">
-                    {decision.trace.offer.cheapestCompetitorInCents === null ? 'none' : money(decision.trace.offer.cheapestCompetitorInCents)}
-                  </span>
-                </p>
+                {corridor && corridorBounds ? (
+                  <div className="mt-4 pt-3 border-t border-border/60">
+                    <div className="relative h-20 px-4">
+                      {corridor.rival !== null && (
+                        <div
+                          className="absolute top-0 -translate-x-1/2 pointer-events-none"
+                          style={{ left: `${corridorBounds.pct(corridor.rival)}%` }}
+                        >
+                          <span className="text-[10px] font-mono font-medium text-amber-700 dark:text-amber-300 bg-card px-1.5 py-0.5 rounded border border-amber-500/35 whitespace-nowrap">
+                            Rival {money(corridor.rival)}
+                          </span>
+                        </div>
+                      )}
+
+                      <div className="absolute left-4 right-4 top-1/2 -translate-y-1/2 h-1.5 rounded-full bg-muted">
+                        <div
+                          className="absolute top-0 bottom-0 rounded-full bg-border"
+                          style={{
+                            left: `${corridorBounds.pct(corridor.floor)}%`,
+                            width: `${Math.max(4, corridorBounds.pct(corridor.ceiling) - corridorBounds.pct(corridor.floor))}%`,
+                          }}
+                        />
+                      </div>
+
+                      <div
+                        className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2"
+                        style={{ left: `${corridorBounds.pct(corridor.floor)}%` }}
+                      >
+                        <div className="w-px h-4 bg-muted-foreground/60" />
+                      </div>
+                      <span
+                        className="absolute top-[calc(50%+10px)] text-[10px] font-mono text-muted-foreground whitespace-nowrap"
+                        style={{ left: `${Math.max(3, corridorBounds.pct(corridor.floor) - 2)}%` }}
+                      >
+                        Floor {money(corridor.floor)}
+                      </span>
+
+                      <div
+                        className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2"
+                        style={{ left: `${corridorBounds.pct(corridor.ceiling)}%` }}
+                      >
+                        <div className="w-px h-4 bg-muted-foreground/60" />
+                      </div>
+                      <span
+                        className="absolute top-[calc(50%+10px)] -translate-x-full text-[10px] font-mono text-muted-foreground whitespace-nowrap"
+                        style={{ left: `${Math.min(97, corridorBounds.pct(corridor.ceiling) + 2)}%` }}
+                      >
+                        Ceiling {money(corridor.ceiling)}
+                      </span>
+
+                      {corridor.rival !== null && (
+                        <div
+                          className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-amber-400 border-2 border-card"
+                          style={{ left: `${corridorBounds.pct(corridor.rival)}%` }}
+                        />
+                      )}
+
+                      <div
+                        className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-sky-500 border-2 border-card"
+                        style={{ left: `${corridorBounds.pct(corridor.us)}%` }}
+                      />
+                      <div
+                        className="absolute bottom-0 -translate-x-1/2 pointer-events-none"
+                        style={{ left: `${corridorBounds.pct(corridor.us)}%` }}
+                      >
+                        <span className="text-[10px] font-mono font-semibold text-sky-700 dark:text-sky-300 bg-card px-1.5 py-0.5 rounded border border-sky-500/35 whitespace-nowrap">
+                          Us {money(corridor.us)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground mt-3">
+                    our price <span className="text-foreground font-mono">{money(decision.trace.offer.priceInCents)}</span> · cheapest rival{' '}
+                    <span className="text-foreground font-mono">
+                      {decision.trace.offer.cheapestCompetitorInCents === null ? 'none' : money(decision.trace.offer.cheapestCompetitorInCents)}
+                    </span>
+                  </p>
+                )}
               </>
             ) : decision.none === 'default' ? (
               <>
@@ -251,7 +355,7 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
                     <ArrowRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                     <SegmentChip id={latest.predictedSegment} segments={segments} />
                     <Badge variant="warning">
-                      in ~{latest.daysToSwitch} {latest.daysToSwitch === 1 ? 'day' : 'days'}
+                      Switching in ~{latest.daysToSwitch} {latest.daysToSwitch === 1 ? 'day' : 'days'}
                     </Badge>
                   </dd>
                 ) : (
@@ -319,26 +423,25 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
                     />
                     {offerComparison.biggest && (
                       <p className="text-[11px] text-center text-muted-foreground">
-                        {offerComparison.biggest.direction !== 'flat' && offerComparison.biggest.topDriver ? (
+                        {Math.abs(offerComparison.biggest.delta) >= 5 && offerComparison.biggest.topDriver ? (
                           <>
-                            Biggest gap:{' '}
+                            Biggest gap vs {segmentName(assignment.segment.id, segments)}:{' '}
                             <span className="text-foreground font-medium">{offerComparison.biggest.label}</span>
                             {' · '}
                             <span>{offerComparison.biggest.topDriver.label}</span>{' '}
                             <span
                               className={`font-mono font-medium ${
-                                offerComparison.biggest.direction === 'up'
+                                offerComparison.biggest.delta > 0
                                   ? 'text-amber-700 dark:text-amber-300'
                                   : 'text-sky-700 dark:text-sky-300'
                               }`}
                             >
-                              {offerComparison.biggest.direction === 'up' ? '↑ ' : '↓ '}
+                              {offerComparison.biggest.delta > 0 ? '↑ ' : '↓ '}
                               {offerComparison.biggest.topDriver.deltaText}
-                            </span>{' '}
-                            vs seg
+                            </span>
                           </>
                         ) : (
-                          'Profile closely matches assigned segment centroid.'
+                          `Matches ${segmentName(assignment.segment.id, segments)} closely across all 5 dimensions.`
                         )}
                       </p>
                     )}
