@@ -14,7 +14,8 @@ import { loadMovement } from '../api/movement'
 import { programsApi, type StrategyProgram } from '../api/strategyPrograms'
 import { href, navigate, useRoute } from '../router'
 import { addDays, errorMessage, segmentColor, segmentName, yesterday } from '../utils/drift'
-import { KEY_TRAITS, TRAITS, formatStrategyPair, level, money, suggestName } from '../utils/featureFormat'
+import { TRAITS, formatStrategyPair, money, suggestName } from '../utils/featureFormat'
+import { rankSegmentTraits } from '../utils/fingerprint'
 import type { MovementSummary, SegmentFlow } from '../utils/segmentMovement'
 import { SegmentFingerprintRadar } from './SegmentFingerprintRadar'
 import { SegmentPricing } from './SegmentPricing'
@@ -58,6 +59,7 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
   const [renameBusy, setRenameBusy] = useState(false)
   const [renameError, setRenameError] = useState<string | null>(null)
   const [allTraits, setAllTraits] = useState(false)
+  const [hoveredTraitGroup, setHoveredTraitGroup] = useState<string | null>(null)
   const [movementSearch, setMovementSearch] = useState('')
   const [movementPage, setMovementPage] = useState(0)
 
@@ -224,8 +226,8 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
     )
   }
 
-  const defining = featureNames.filter((n, idx) => KEY_TRAITS.includes(n) || level(centroid.scaled[idx]) !== 'Typical')
-  const traitList = allTraits ? featureNames : defining
+  const { allRanked: rankedTraits, keyShifts: keyTraitShifts } = rankSegmentTraits(featureNames, centroid.scaled, 0.15)
+  const traitList = allTraits ? rankedTraits : keyTraitShifts
   const offerCount = totals?.offers ?? centroid.size
 
   return (
@@ -786,18 +788,29 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
               useMedianBaseline
               accentColor={segmentColor(segmentId, segments)}
               compactLabels
+              compactDriversList
+              activeGroup={hoveredTraitGroup}
+              onHoveredGroupChange={setHoveredTraitGroup}
               ariaLabel="Segment 5-axis profile compared to market median"
             />
           </Card>
 
           <section className="rounded-xl border border-border bg-card/60 overflow-hidden min-w-0" aria-label="Market traits">
-          <div className="px-4 py-3 border-b border-border flex flex-wrap items-center justify-between gap-2">
-            <div>
+          <div className="px-4 py-3 border-b border-border flex items-start sm:items-center justify-between gap-2">
+            <div className="min-w-0">
               <h2 className="text-sm font-semibold text-foreground">Market traits</h2>
-              <p className="text-xs text-muted-foreground">Average market conditions compared with a typical offer (median).</p>
+              <p className="text-xs text-muted-foreground">
+                {allTraits
+                  ? `All ${rankedTraits.length} traits compared with typical offer (median).`
+                  : `${keyTraitShifts.length} key ${keyTraitShifts.length === 1 ? 'shift' : 'shifts'} from typical market offer (median).`}
+              </p>
             </div>
-            <button onClick={() => setAllTraits((v) => !v)} className="text-xs text-primary hover:underline font-medium">
-              {allTraits ? 'Key traits only' : `Show all ${featureNames.length} traits`}
+            <button
+              type="button"
+              onClick={() => setAllTraits((v) => !v)}
+              className="shrink-0 text-xs text-primary hover:underline font-medium"
+            >
+              {allTraits ? 'Key shifts only' : `Show all ${featureNames.length} traits`}
             </button>
           </div>
 
@@ -811,23 +824,39 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {traitList.map((name) => {
-                const i = featureNames.indexOf(name)
-                if (i < 0 || !TRAITS[name]) return null
-                const lvl = level(centroid.scaled[i])
-                const center = scales?.[name]?.center
+              {traitList.map((item) => {
+                const center = scales?.[item.name]?.center
+                const isGroupActive = Boolean(item.group && item.group === hoveredTraitGroup)
+                const isDimmedTypical = allTraits && item.direction === 'flat'
                 return (
-                  <TableRow key={name} title={TRAITS[name].hint}>
-                    <TableCell className="py-2.5 pl-3 sm:pl-4 pr-2 sm:pr-3 text-foreground">{TRAITS[name].label}</TableCell>
-                    <TableCell className="px-2 sm:px-3 py-2.5 text-right font-mono tabular-nums text-foreground whitespace-nowrap">{TRAITS[name].format(centroid.source[i])}</TableCell>
+                  <TableRow
+                    key={item.name}
+                    title={TRAITS[item.name].hint}
+                    onMouseEnter={() => setHoveredTraitGroup(item.group)}
+                    onMouseLeave={() => setHoveredTraitGroup((prev) => (prev === item.group ? null : prev))}
+                    className={`${isGroupActive ? 'bg-muted/65' : ''} ${isDimmedTypical ? 'opacity-60' : ''} transition-colors`}
+                  >
+                    <TableCell className="py-2.5 pl-3 sm:pl-4 pr-2 sm:pr-3 text-foreground">
+                      <div className="font-medium sm:font-normal">{TRAITS[item.name].label}</div>
+                      <div className="sm:hidden text-[11px] text-muted-foreground font-mono tabular-nums mt-0.5">
+                        Typical {center !== undefined ? TRAITS[item.name].format(center) : '—'}
+                      </div>
+                    </TableCell>
+                    <TableCell className="px-2 sm:px-3 py-2.5 text-right font-mono tabular-nums text-foreground whitespace-nowrap">
+                      {TRAITS[item.name].format(centroid.source[item.index])}
+                    </TableCell>
                     <TableCell className="hidden sm:table-cell px-2 sm:px-3 py-2.5 text-right font-mono tabular-nums text-muted-foreground whitespace-nowrap">
-                      {center !== undefined ? TRAITS[name].format(center) : '—'}
+                      {center !== undefined ? TRAITS[item.name].format(center) : '—'}
                     </TableCell>
                     <TableCell className="py-2.5 pl-2 sm:pl-3 pr-3 sm:pr-4 text-right whitespace-nowrap font-medium">
-                      {lvl === 'High' ? (
-                        <span className="text-foreground">↑ Above typical</span>
-                      ) : lvl === 'Low' ? (
-                        <span className="text-foreground/80">↓ Below typical</span>
+                      {item.direction === 'up' ? (
+                        <span className="text-amber-700 dark:text-amber-400">
+                          ↑ Above<span className="hidden sm:inline"> typical</span>
+                        </span>
+                      ) : item.direction === 'down' ? (
+                        <span className="text-sky-700 dark:text-sky-400">
+                          ↓ Below<span className="hidden sm:inline"> typical</span>
+                        </span>
                       ) : (
                         <span className="text-muted-foreground">Typical</span>
                       )}
@@ -835,6 +864,16 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
                   </TableRow>
                 )
               })}
+              {traitList.length === 0 && (
+                <EmptyRow columns={4}>
+                  <div className="flex flex-col items-center gap-2 text-xs">
+                    <span>No traits shifted materially from a typical market offer.</span>
+                    <Button variant="outline" onClick={() => setAllTraits(true)}>
+                      Show all {featureNames.length} traits
+                    </Button>
+                  </div>
+                </EmptyRow>
+              )}
             </TableBody>
           </Table>
         </section>

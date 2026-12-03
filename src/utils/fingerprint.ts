@@ -78,6 +78,20 @@ export interface FingerprintComparisonAxis {
   } | null
 }
 
+/** Peak-weighted mean across features in a group so one 10× spike isn't diluted by flat metrics. */
+export function peakWeightedCategoryScore(values: number[]): number {
+  if (values.length === 0) return 0
+  let weightedSum = 0
+  let totalWeight = 0
+  for (const raw of values) {
+    const v = Number.isFinite(raw) ? raw : 0
+    const weight = 0.15 + v * v
+    weightedSum += v * weight
+    totalWeight += weight
+  }
+  return totalWeight > 0 ? weightedSum / totalWeight : 0
+}
+
 /** Maps IQR-scaled feature values (`[-2.5, +2.5]`) to `[15, 100]` pentagon radius (`0 -> 60`). */
 export function scaledToRadarRadius(scaled: number): number {
   if (!Number.isFinite(scaled)) return RESTING_MEDIAN_RADIUS
@@ -134,21 +148,20 @@ export function computeCategoryFingerprint(input: {
       }
     }
 
-    let sumRad = 0
-    let sumScaled = 0
+    const groupValues: number[] = []
     let bestIdx = indices[0]
     let bestAbs = -1
 
     for (const idx of indices) {
       const z = Number.isFinite(scaled[idx]) ? scaled[idx] : 0
-      sumRad += scaledToRadarRadius(z)
-      sumScaled += z
+      groupValues.push(z)
       if (Math.abs(z) > bestAbs) {
         bestAbs = Math.abs(z)
         bestIdx = idx
       }
     }
 
+    const peakWeightedScaled = peakWeightedCategoryScore(groupValues)
     const bestFn = featureNames[bestIdx]
     const bestScaled = Number.isFinite(scaled[bestIdx]) ? scaled[bestIdx] : 0
     const bestDriver: AxisTopDriver = {
@@ -165,8 +178,8 @@ export function computeCategoryFingerprint(input: {
 
     return {
       ...cfg,
-      score: Math.round(sumRad / indices.length),
-      meanScaled: sumScaled / indices.length,
+      score: Math.round(scaledToRadarRadius(peakWeightedScaled)),
+      meanScaled: peakWeightedScaled,
       topDriver: bestDriver,
     }
   })
@@ -298,4 +311,42 @@ export function extractOfferVectorArrays(
     scaled.push(Number.isFinite(z) ? Math.max(-SCALED_LIMIT, Math.min(SCALED_LIMIT, z)) : 0)
   }
   return { source, scaled }
+}
+
+export interface RankedSegmentTrait {
+  name: string
+  index: number
+  scaled: number
+  absScaled: number
+  direction: FingerprintDirection
+  group: string | null
+}
+
+/** Ranks segment traits strictly by `|scaled|` descending and filters material shifts (`>= 0.15` IQR). */
+export function rankSegmentTraits(
+  featureNames: string[],
+  scaled: number[],
+  threshold = 0.15,
+): { allRanked: RankedSegmentTrait[]; keyShifts: RankedSegmentTrait[] } {
+  const allRanked: RankedSegmentTrait[] = featureNames
+    .map((name, index) => {
+      const z = Number.isFinite(scaled[index]) ? scaled[index] : 0
+      const absScaled = Math.abs(z)
+      const direction: FingerprintDirection = z >= threshold ? 'up' : z <= -threshold ? 'down' : 'flat'
+      return {
+        name,
+        index,
+        scaled: z,
+        absScaled,
+        direction,
+        group: FEATURE_GROUPS[name]?.group ?? null,
+      }
+    })
+    .filter((item) => Boolean(TRAITS[item.name]))
+    .sort((a, b) => b.absScaled - a.absScaled)
+
+  return {
+    allRanked,
+    keyShifts: allRanked.filter((t) => t.direction !== 'flat'),
+  }
 }

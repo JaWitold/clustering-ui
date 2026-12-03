@@ -32,10 +32,38 @@ export interface SegmentFingerprintRadarProps {
   accentColor?: string
   /** Render the DIMENSION BREAKDOWN panel side-by-side (`lg:grid-cols-[1.15fr_1fr]`) / stacked on mobile. */
   showSummary?: boolean
+  /** Render a compact 5-Dimension Drivers list below the legend on `lg:` screens (used in Segment Detail). */
+  compactDriversList?: boolean
+  /** Externally highlighted category group (e.g. synced with table row hover). */
+  activeGroup?: string | null
+  /** Called with the hovered/focused spoke's FEATURE_GROUPS category name (or null on blur/leave). */
+  onHoveredGroupChange?: (group: string | null) => void
   /** Force compact short spoke labels (`Price Pos.`, `Cuts/Hikes`), e.g. in narrow cards & drawers. */
   compactLabels?: boolean
   /** ARIA label for the SVG radar element. */
   ariaLabel?: string
+}
+
+const SHORT_DRIVER_NAMES: Record<string, string> = {
+  priceLevel: 'Best',
+  gapToBest: 'Gap',
+  firstPositionShare: '#1 share',
+  competitors: 'Sellers',
+  density5Pct: 'Within 5%',
+  spreadTop3: 'Spread',
+  changeRateTop3: 'Top-3',
+  changeRateMedian: 'Median rate',
+  activeChangers: 'Repricers',
+  leaderChurn: 'Churn',
+  reactionTime: 'Undercut',
+  reactionTimeMissing: 'Unanswered',
+  undercutRate: 'Undercuts',
+  cutHikeBalance: 'Balance',
+  cutSize: 'Cut',
+  hikeSize: 'Hike',
+  bestTrend: 'Trend',
+  bestAccel: 'Accel',
+  bestVolatility: 'Swings',
 }
 
 const subscribeNarrow = (cb: () => void) => {
@@ -109,6 +137,9 @@ export const SegmentFingerprintRadar: React.FC<SegmentFingerprintRadarProps> = (
   emptyBaselineNote,
   accentColor = 'var(--primary)',
   showSummary = false,
+  compactDriversList = false,
+  activeGroup = null,
+  onHoveredGroupChange,
   compactLabels = false,
   ariaLabel = 'Segment 5-axis market fingerprint',
 }) => {
@@ -189,6 +220,18 @@ export const SegmentFingerprintRadar: React.FC<SegmentFingerprintRadarProps> = (
     return isDark ? '#94a3b8' : '#64748b'
   }
 
+  const selectAxis = (idx: number | null) => {
+    setHoveredIdx(idx)
+    onHoveredGroupChange?.(idx !== null ? comparisonAxes[idx].group : null)
+  }
+
+  const externalIdx = useMemo(() => {
+    if (!activeGroup) return null
+    const idx = comparisonAxes.findIndex((ax) => ax.group === activeGroup)
+    return idx >= 0 ? idx : null
+  }, [activeGroup, comparisonAxes])
+
+  const effectiveHoveredIdx = hoveredIdx !== null ? hoveredIdx : externalIdx
   const activeAxis = hoveredIdx !== null ? comparisonAxes[hoveredIdx] : null
 
   const radarBlock = (
@@ -244,7 +287,7 @@ export const SegmentFingerprintRadar: React.FC<SegmentFingerprintRadarProps> = (
             <polygon
               points={polygonPoints(baselineScores)}
               fill="none"
-              stroke="#94a3b8"
+              stroke="rgba(148, 163, 184, 0.55)"
               strokeWidth={2}
               strokeDasharray="5 4"
             />
@@ -262,7 +305,7 @@ export const SegmentFingerprintRadar: React.FC<SegmentFingerprintRadarProps> = (
           {/* Spoke labels */}
           {comparisonAxes.map((axis, idx) => {
             const pos = labelAnchor(idx)
-            const isActive = hoveredIdx === idx
+            const isActive = effectiveHoveredIdx === idx
             return (
               <text
                 key={`label-${axis.key}`}
@@ -282,7 +325,7 @@ export const SegmentFingerprintRadar: React.FC<SegmentFingerprintRadarProps> = (
           {/* Interactive vertices colored by directional shift */}
           {comparisonAxes.map((axis, idx) => {
             const pt = polarPoint(idx, axis.score)
-            const isHovered = hoveredIdx === idx
+            const isHovered = effectiveHoveredIdx === idx
             const color = hasReferenceOverlay ? dotFill(axis.direction) : accentColor
             const stateText = hasReferenceOverlay ? directionPlainLabel(axis.direction) : ''
             const driverDetail = axis.topDriver
@@ -300,11 +343,11 @@ export const SegmentFingerprintRadar: React.FC<SegmentFingerprintRadarProps> = (
                 role="button"
                 aria-label={`${axis.label}${stateText ? ` · ${stateText}` : ''}${driverDetail}`}
                 className="cursor-pointer focus:outline-none"
-                onMouseEnter={() => setHoveredIdx(idx)}
-                onMouseLeave={() => setHoveredIdx((prev) => (prev === idx ? null : prev))}
-                onFocus={() => setHoveredIdx(idx)}
-                onBlur={() => setHoveredIdx((prev) => (prev === idx ? null : prev))}
-                onClick={() => setHoveredIdx((prev) => (prev === idx ? null : idx))}
+                onMouseEnter={() => selectAxis(idx)}
+                onMouseLeave={() => selectAxis(null)}
+                onFocus={() => selectAxis(idx)}
+                onBlur={() => selectAxis(null)}
+                onClick={() => selectAxis(hoveredIdx === idx ? null : idx)}
               >
                 <circle r={15} fill="transparent" />
                 {isHovered && <circle r={8.5} fill={color} opacity={0.22} />}
@@ -361,13 +404,49 @@ export const SegmentFingerprintRadar: React.FC<SegmentFingerprintRadarProps> = (
             </span>
             {hasReferenceOverlay && (
               <span className="inline-flex items-center gap-1.5">
-                <span className="inline-block w-4 border-t-2 border-dashed border-[#94a3b8]" aria-hidden="true" />
+                <span className="inline-block w-4 border-t-2 border-dashed border-slate-400/60" aria-hidden="true" />
                 <span>{baseline?.label ?? 'Market median'}</span>
               </span>
             )}
           </>
         )}
       </div>
+
+      {compactDriversList && (
+        <div
+          className="hidden lg:flex flex-col w-full mt-3 pt-2.5 border-t border-border/70 divide-y divide-border/50"
+          aria-label="5-dimension drivers"
+        >
+          {summaryRows.map((row) => {
+            const idx = FINGERPRINT_AXES.findIndex((a) => a.key === row.key)
+            const isActive = effectiveHoveredIdx === idx
+            const shortName = row.topDriver ? SHORT_DRIVER_NAMES[row.topDriver.fn] ?? row.topDriver.label : ''
+            return (
+              <button
+                key={row.key}
+                type="button"
+                onMouseEnter={() => selectAxis(idx)}
+                onMouseLeave={() => selectAxis(null)}
+                onFocus={() => selectAxis(idx)}
+                onBlur={() => selectAxis(null)}
+                onClick={() => selectAxis(hoveredIdx === idx ? null : idx)}
+                className={`w-full flex items-center justify-between gap-2 px-1.5 py-1.5 rounded text-left text-xs transition-colors ${
+                  isActive ? 'bg-muted/65' : 'hover:bg-muted/35'
+                }`}
+              >
+                <span className="text-foreground font-medium shrink-0">{row.shortLabel}</span>
+                {row.direction === 'flat' || !row.topDriver ? (
+                  <span className="text-muted-foreground font-mono text-[11px]">· Typical</span>
+                ) : (
+                  <span className={`font-mono tabular-nums text-[11px] truncate font-medium ${directionColorClass(row.direction)}`}>
+                    {directionArrow(row.direction)} {shortName}: {row.topDriver.deltaText}
+                  </span>
+                )}
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 
@@ -391,16 +470,16 @@ export const SegmentFingerprintRadar: React.FC<SegmentFingerprintRadarProps> = (
         <div className="divide-y divide-border/60">
           {summaryRows.map((row) => {
             const idx = FINGERPRINT_AXES.findIndex((a) => a.key === row.key)
-            const isHovered = hoveredIdx === idx
+            const isHovered = effectiveHoveredIdx === idx
             return (
               <button
                 key={row.key}
                 type="button"
-                onMouseEnter={() => setHoveredIdx(idx)}
-                onMouseLeave={() => setHoveredIdx((prev) => (prev === idx ? null : prev))}
-                onFocus={() => setHoveredIdx(idx)}
-                onBlur={() => setHoveredIdx((prev) => (prev === idx ? null : prev))}
-                onClick={() => setHoveredIdx((prev) => (prev === idx ? null : idx))}
+                onMouseEnter={() => selectAxis(idx)}
+                onMouseLeave={() => selectAxis(null)}
+                onFocus={() => selectAxis(idx)}
+                onBlur={() => selectAxis(null)}
+                onClick={() => selectAxis(hoveredIdx === idx ? null : idx)}
                 className={`w-full flex flex-col gap-0.5 px-2 py-2.5 text-left transition-colors ${
                   isHovered ? 'bg-muted/60 rounded-md' : 'hover:bg-muted/35'
                 }`}

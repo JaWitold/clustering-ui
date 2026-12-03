@@ -8,6 +8,8 @@ import {
   compareCategoryFingerprints,
   computeCategoryFingerprint,
   extractOfferVectorArrays,
+  peakWeightedCategoryScore,
+  rankSegmentTraits,
   scaledToRadarRadius,
 } from '../src/utils/fingerprint.ts'
 
@@ -115,4 +117,28 @@ test('extractOfferVectorArrays aligns feature map and clips scaled IQR values to
   )
   assert.deepEqual(source, [10, 5])
   assert.deepEqual(scaled, [3, 0])
+})
+
+test('peakWeightedCategoryScore preserves single-feature 10x spikes without dilution', () => {
+  const dilutedFlatMean = 2.2 / 7
+  const peakWeighted = peakWeightedCategoryScore([2.2, 0, 0, 0, 0, 0, 0])
+  assert.ok(peakWeighted > 1.7 && peakWeighted > dilutedFlatMean * 4)
+  assert.equal(peakWeightedCategoryScore([0, 0, 0]), 0)
+})
+
+test('rankSegmentTraits filters |scaled| >= 0.15 and sorts strictly descending by impact', () => {
+  const names = ['competitors', 'changeRateTop3', 'priceLevel', 'cutSize']
+  const scaled = [0.02, 2.4, -1.1, -0.35]
+  const { allRanked, keyShifts } = rankSegmentTraits(names, scaled)
+
+  assert.deepEqual(
+    allRanked.map((t) => t.name),
+    ['changeRateTop3', 'priceLevel', 'cutSize', 'competitors'],
+  )
+  assert.deepEqual(
+    keyShifts.map((t) => t.name),
+    ['changeRateTop3', 'priceLevel', 'cutSize'],
+  )
+  assert.equal(keyShifts[0].direction, 'up')
+  assert.equal(keyShifts[1].direction, 'down')
 })
