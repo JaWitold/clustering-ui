@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, ChevronRight } from 'lucide-react'
 import type { AuctionDynamics, AuctionSegment, SegmentStrategy } from '../types/clustering'
 import { api } from '../api/client'
 import { programsApi, type StrategyProgram } from '../api/strategyPrograms'
@@ -290,7 +290,7 @@ export const MovementView: React.FC = () => {
                     if ((e.target as HTMLElement).closest('a')) return
                     navigate(href(['offers', row.offerId]))
                   }}
-                  className="p-3.5 hover:bg-muted/50 transition-colors cursor-pointer flex flex-col gap-2 text-xs"
+                  className="group p-3.5 hover:bg-muted/50 transition-colors cursor-pointer flex flex-col gap-2 text-xs"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -303,7 +303,7 @@ export const MovementView: React.FC = () => {
                       </a>
                       <CopyUuid id={row.offerId} prefix="Offer " className="mt-0.5" />
                     </div>
-                    <div className="shrink-0">
+                    <div className="shrink-0 flex items-center gap-1.5">
                       {row.daysToSwitch !== null ? (
                         <Badge variant={row.daysToSwitch <= 1 ? 'destructive' : row.daysToSwitch <= 3 ? 'warning' : 'neutral'}>
                           {row.daysToSwitch === 1 ? 'tomorrow' : `${row.daysToSwitch} days`}
@@ -311,6 +311,7 @@ export const MovementView: React.FC = () => {
                       ) : (
                         <span className="text-[11px] text-muted-foreground">Stays</span>
                       )}
+                      <ChevronRight className="size-3.5 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all duration-150 motion-reduce:transform-none" />
                     </div>
                   </div>
 

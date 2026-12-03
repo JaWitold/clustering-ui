@@ -96,7 +96,7 @@ function TabsList({
             variant === "pill"
               ? "rounded-md bg-background border border-border/60 shadow-xs"
               : "bottom-0 top-auto h-[2px] rounded-full bg-primary",
-            indicator.animated && "transition-[transform,width,height] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]",
+            indicator.animated && "transition-[transform,width,height] duration-150 ease-out",
           )}
           style={
             variant === "pill"

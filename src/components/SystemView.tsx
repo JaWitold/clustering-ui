@@ -427,14 +427,14 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
               {liveCluster ? (
                 <a
                   href={href(['system', 'groupings', liveCluster.id])}
-                  className="inline-flex items-center gap-2 rounded-lg border border-border bg-background/70 px-3 py-1.5 text-xs hover:bg-muted/60 transition-colors"
+                  className="group inline-flex items-center gap-2 rounded-lg border border-border bg-background/70 px-3 py-1.5 text-xs hover:bg-muted/60 transition-colors"
                 >
                   <span className="size-2 rounded-full bg-primary shrink-0" />
                   <span className="font-semibold text-foreground">Live #{liveCluster.id}</span>
                   <span className="text-muted-foreground font-mono">
                     k={liveCluster.segmentCount} · {liveCluster.inertia !== null ? liveCluster.inertia.toFixed(0) : '—'}
                   </span>
-                  <ChevronRight className="size-3.5 text-muted-foreground" />
+                  <ChevronRight className="size-3.5 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all duration-150 motion-reduce:transform-none" />
                 </a>
               ) : (
                 <Badge variant="warning">No live grouping active — open a candidate to promote</Badge>
@@ -488,7 +488,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                             onMouseEnter={() => setHoveredId(c.id)}
                             onMouseLeave={() => setHoveredId(null)}
                             onClick={() => navigate(destination)}
-                            className={`cursor-pointer ${isHighlighted ? 'bg-muted/50' : ''}`}
+                            className={`group cursor-pointer ${isHighlighted ? 'bg-muted/50' : ''}`}
                           >
                             <TableCell className="py-2.5 pl-2.5 sm:pl-4 pr-1.5 sm:pr-3 whitespace-nowrap">
                               <div className="flex items-center gap-1.5 sm:gap-2">
@@ -522,7 +522,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                                 className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground"
                               >
                                 <span className="hidden sm:inline">Review</span>
-                                <ChevronRight className="size-3.5" />
+                                <ChevronRight className="size-3.5 group-hover:text-foreground group-hover:translate-x-0.5 transition-all duration-150 motion-reduce:transform-none" />
                               </a>
                             </TableCell>
                           </TableRow>
@@ -595,9 +595,9 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
           <Card role="region" aria-label="Recent runs" className="bg-card/85 p-4 flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Latest activity</h2>
-              <a href={href(['system', 'logs'])} className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+              <a href={href(['system', 'logs'])} className="group inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
                 <span>View all logs{totalCount !== undefined ? ` (${totalCount})` : ''}</span>
-                <ChevronRight className="size-3.5" />
+                <ChevronRight className="size-3.5 group-hover:translate-x-0.5 transition-transform duration-150 motion-reduce:transform-none" />
               </a>
             </div>
 

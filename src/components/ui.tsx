@@ -11,6 +11,7 @@ import { Input } from './ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from './ui/select'
 import { Table, TableCell, TableRow } from './ui/table'
 import { Tabs, TabsList, TabsTrigger } from './ui/tabs'
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 
 export const TONES = {
   rose: 'border-rose-500/35 bg-rose-500/10 text-rose-700 dark:bg-rose-950/20 dark:text-rose-200',
@@ -178,33 +179,40 @@ export const CopyUuid: React.FC<{ id: string; prefix?: string; className?: strin
     navigator.clipboard?.writeText(id).catch(() => {})
     setCopied(true)
     if (timer.current) window.clearTimeout(timer.current)
-    timer.current = window.setTimeout(() => setCopied(false), 1400)
+    timer.current = window.setTimeout(() => setCopied(false), 1500)
   }
 
   return (
     <span className={`inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground ${className}`}>
       {prefix && <span>{prefix}</span>}
       <span title={id}>{shortUuid(id)}</span>
-      <button
-        type="button"
-        onClick={copy}
-        title={copied ? 'Copied!' : `Copy ${id}`}
-        aria-label={copied ? 'Copied ID' : `Copy ID ${id}`}
-        className="relative inline-flex items-center justify-center w-4 h-4 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
-      >
-        <Copy
-          className={cn(
-            'w-3 h-3 transition-all duration-150 motion-reduce:transition-none',
-            copied ? 'scale-75 opacity-0' : 'scale-100 opacity-100',
-          )}
-        />
-        <Check
-          className={cn(
-            'w-3 h-3 text-success absolute transition-all duration-150 motion-reduce:transition-none',
-            copied ? 'scale-100 opacity-100' : 'scale-75 opacity-0',
-          )}
-        />
-      </button>
+      <Tooltip open={copied ? true : undefined}>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            onClick={copy}
+            data-copied={copied || undefined}
+            aria-label={copied ? 'Copied' : `Copy ID ${id}`}
+            className="relative inline-flex items-center justify-center w-4 h-4 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <Copy
+              className={cn(
+                'w-3 h-3 transition-all duration-150 ease-out motion-reduce:transition-none',
+                copied ? 'scale-75 opacity-0' : 'scale-100 opacity-100',
+              )}
+            />
+            <Check
+              className={cn(
+                'w-3 h-3 text-emerald-600 dark:text-emerald-400 absolute transition-all duration-150 ease-out motion-reduce:transition-none',
+                copied ? 'scale-100 opacity-100' : 'scale-75 opacity-0',
+              )}
+            />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="top" sideOffset={6} className="px-2 py-1 text-[11px] font-sans">
+          {copied ? 'Copied' : 'Copy ID'}
+        </TooltipContent>
+      </Tooltip>
     </span>
   )
 }

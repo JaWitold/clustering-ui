@@ -18,7 +18,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collap
 
 type Decision = { trace: Trace } | { none: string }
 
-const CARD = 'border border-border ring-0 p-5'
+const CARD = 'bg-card/85 p-5'
 const LABEL = 'text-[11px] uppercase tracking-wider text-muted-foreground'
 
 /** One offer: price decision focal point, integrated segment & stability summary, restrained 30-day outlook, and historical sales baseline. */
@@ -204,7 +204,7 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
 
       <div className={`grid grid-cols-1 lg:grid-cols-12 gap-4 ${profileOpen ? 'lg:items-start' : ''}`}>
         {/* Primary focal element: current price decision & single primary CTA */}
-        <Card role="region" className="lg:col-span-7 border border-border ring-0 p-5 flex flex-col justify-between gap-4 shadow-sm" aria-label="Price decision">
+        <Card role="region" className="lg:col-span-7 bg-card/85 p-5 flex flex-col justify-between gap-4" aria-label="Price decision">
           <div>
             <div className={`${LABEL} mb-2`}>Price decision now</div>
             {decision === null ? (
@@ -333,7 +333,7 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
                 {assignment.marking === 'Pending' && assignment.candidateSegment ? (
                   <dd className="flex flex-col items-start gap-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-2 min-w-0">
                     <Badge variant="warning">Switch pending</Badge>
-                    <span className="inline-flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1.5 min-w-0 max-w-full [&>span]:min-w-0">
                       <ArrowRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                       <SegmentChip id={assignment.candidateSegment.id} segments={segments} />
                     </span>
