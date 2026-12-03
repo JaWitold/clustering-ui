@@ -352,7 +352,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
               const run = latestByType[type]
               const retry = stripRetry[type]
               return (
-                <Card key={type} className="border border-border ring-0 bg-card/70 p-4 flex flex-col gap-2">
+                <Card key={type} className="bg-card/85 p-4 flex flex-col gap-2">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-foreground">{label}</span>
                     <span className="text-[11px] text-muted-foreground">{schedule}</span>
@@ -374,9 +374,9 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                           <span>{run.marking}</span>
                         </Badge>
                       </div>
-                      <div className="text-[11px] text-muted-foreground flex items-center justify-between gap-2">
+                      <div className="pt-2 border-t border-border/50 text-[11px] text-muted-foreground flex items-center justify-between gap-2">
                         <span>
-                          Run #{run.id}
+                          Last run #{run.id}
                           {run.cluster?.id ? ` · grouping #${run.cluster.id}` : ''}
                         </span>
                         {isRetryable(run) && (
@@ -415,7 +415,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
           </section>
 
           {/* Post-training candidate review */}
-          <Card role="region" className="border border-border ring-0 bg-card/70 p-5 flex flex-col gap-4" aria-label="Groupings">
+          <Card role="region" className="bg-card/85 p-5 flex flex-col gap-4" aria-label="Groupings">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-sm font-semibold text-foreground">Trained groupings</h2>
@@ -461,7 +461,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                   />
                 </div>
 
-                <div className="md:col-span-7 rounded-xl border border-border bg-background/40 min-w-0 overflow-hidden">
+                <div className="md:col-span-7 border-t md:border-t-0 md:border-l border-border/60 pt-3 md:pt-0 md:pl-5 min-w-0 overflow-hidden">
                   <Table>
                     <TableHeader>
                       <TableRow>
@@ -592,7 +592,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
           </Card>
 
           {/* Compact Recent runs strip */}
-          <Card role="region" aria-label="Recent runs" className="border border-border ring-0 bg-card/70 p-4 flex flex-col gap-3">
+          <Card role="region" aria-label="Recent runs" className="bg-card/85 p-4 flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Latest activity</h2>
               <a href={href(['system', 'logs'])} className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
@@ -604,13 +604,13 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
             {recentRuns.length === 0 ? (
               <p className="text-xs text-muted-foreground py-1">No pipeline runs recorded yet.</p>
             ) : (
-              <div className="divide-y divide-border/60 rounded-lg border border-border bg-background/40">
+              <div className="divide-y divide-border/60 border-t border-border/60 -mx-4 px-4">
                 {recentRuns.map((r) => (
                   <button
                     key={r.id}
                     type="button"
                     onClick={() => inspectRun(r)}
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between gap-3 text-left text-xs hover:bg-muted/35 transition-colors"
+                    className="w-full py-2.5 flex items-center justify-between gap-3 text-left text-xs hover:bg-muted/35 -mx-2 px-2 rounded-md transition-colors"
                   >
                     <div className="flex flex-col sm:flex-row sm:items-center gap-0.5 sm:gap-2.5 min-w-0">
                       <div className="flex items-center gap-2 min-w-0">
