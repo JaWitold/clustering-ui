@@ -1,8 +1,10 @@
 import React, { useState } from 'react'
-import { AlertCircle, CheckCircle2, Eye, EyeOff, Globe, Key, RefreshCw, X } from 'lucide-react'
-import { getStoredConfig, saveStoredConfig, apiFetch } from '../api/client'
+import { AlertCircle, AlertTriangle, CheckCircle2, Eye, EyeOff, Globe, Key, Loader2, RefreshCw, X } from 'lucide-react'
+import { getStoredConfig, saveStoredConfig, apiFetch, signIn, SIGNIN_URL } from '../api/client'
+import { expiryText, jwtExpiry } from '../utils/token'
 import { Badge } from './ui'
 import { Button } from './ui/button'
+import { Checkbox } from './ui/checkbox'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from './ui/dialog'
 import { Input } from './ui/input'
 import { Textarea } from './ui/textarea'
@@ -15,14 +17,13 @@ interface SettingsModalProps {
 }
 
 const IS_DEV = import.meta.env.DEV
-const DEFAULT_DEV_TOKEN =
-  'eyJ0eXAiOiJKV1QiLCJhbGciOiJFZERTQSIsImtpZCI6ImF1dGgta2V5LTIwMjYtMDUifQ.eyJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjgwODEiLCJleHAiOjE3OTMzNTc5MTEsImlhdCI6MTc5MzM1MDcxMSwidWlkIjoxMX0._UTafhHcoQdqNl3UiIMTMUaXztDGjP09ShMmFVsfo7htkz4BveYaocC90uqXipg8pPkOiAaMTnvBX7SBqm9dBQ'
-
 export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, isConnected, onClose, onSaved }) => {
   const initial = getStoredConfig()
   const [config, setConfig] = useState(initial)
   const [showToken, setShowToken] = useState(false)
   const [showDevTools, setShowDevTools] = useState(false)
+  const [openedAt] = useState(Date.now)
+  const [signin, setSignin] = useState<{ loading: boolean; token?: string; expires?: string }>({ loading: false })
   const [testStatus, setTestStatus] = useState<{
     loading: boolean
     success?: boolean
@@ -35,7 +36,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, isConnecte
   const dirty =
     config.baseUrl.trim() !== initial.baseUrl.trim() ||
     config.v1BaseUrl.trim() !== initial.v1BaseUrl.trim() ||
-    config.token.trim() !== initial.token.trim()
+    config.token.trim() !== initial.token.trim() ||
+    config.signinEmail.trim() !== initial.signinEmail.trim() ||
+    config.signinPassword !== initial.signinPassword ||
+    config.autoRenew !== initial.autoRenew
+  const expiry = expiryText(config.token, openedAt)
 
   const handleTestConnection = async () => {
     setTestStatus({ loading: true })
@@ -66,8 +71,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, isConnecte
     onClose()
   }
 
-  const handleResetToken = () => {
-    setConfig((prev) => ({ ...prev, token: DEFAULT_DEV_TOKEN }))
+  const handleGetToken = async () => {
+    setSignin({ loading: true })
+    try {
+      const token = await signIn(config.signinEmail, config.signinPassword)
+      const exp = jwtExpiry(token)
+      setConfig((prev) => ({ ...prev, token }))
+      setSignin({ loading: false, token, expires: exp ? new Date(exp * 1000).toLocaleTimeString(undefined, { timeStyle: 'short' }) : 'unknown' })
+      setTestStatus({ loading: false })
+    } catch (err: any) {
+      setSignin({ loading: false })
+      setTestStatus({ loading: false, success: false, message: err?.message || 'Sign-in failed' })
+    }
   }
 
   return (
@@ -158,6 +173,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, isConnecte
                 className="h-9 px-3.5 font-mono text-xs"
               />
             )}
+            <p className={`mt-1.5 flex h-4 items-center gap-1.5 text-xs ${expiry.warn ? 'text-warning' : 'text-muted-foreground'}`}>
+              {expiry.warn && <AlertTriangle className="size-3.5 shrink-0" aria-hidden />}
+              <span>{expiry.text}</span>
+            </p>
             <p className="text-xs text-muted-foreground mt-1.5">
               Requires <code className="text-foreground">Clustering:list</code>,{' '}
               <code className="text-foreground">Clustering:manage</code>, and{' '}
@@ -191,15 +210,55 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, isConnecte
                   >
                     Vite Proxy
                   </button>
-                  <button
-                    type="button"
-                    onClick={handleResetToken}
-                    className="text-primary hover:underline inline-flex items-center gap-1"
-                  >
-                    <Key className="w-3 h-3" />
-                    <span>Fill dev token</span>
-                  </button>
                 </div>
+              )}
+              {showDevTools && (
+                <form
+                  className="mt-3 flex flex-col gap-2"
+                  onSubmit={(event) => {
+                    event.preventDefault()
+                    handleGetToken()
+                  }}
+                >
+                  <div className="flex flex-wrap items-baseline gap-x-1.5 text-xs">
+                    <span className="font-medium text-foreground">Sign in</span>
+                    <span className="break-all font-mono text-muted-foreground">POST {SIGNIN_URL} · via dev proxy</span>
+                  </div>
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Input
+                      type="email"
+                      value={config.signinEmail}
+                      onChange={(e) => setConfig({ ...config, signinEmail: e.target.value })}
+                      disabled={signin.loading}
+                      autoComplete="username"
+                      aria-label="Sign-in email"
+                      className="h-8 px-3 text-xs sm:flex-1"
+                    />
+                    <Input
+                      type="password"
+                      value={config.signinPassword}
+                      onChange={(e) => setConfig({ ...config, signinPassword: e.target.value })}
+                      disabled={signin.loading}
+                      autoComplete="current-password"
+                      aria-label="Sign-in password"
+                      className="h-8 px-3 text-xs sm:w-32"
+                    />
+                    <Button type="submit" variant="outline" disabled={signin.loading} className="h-8 px-3 text-xs font-semibold sm:w-28">
+                      {signin.loading ? <Loader2 className="animate-spin" /> : <Key />}
+                      <span>{signin.loading ? 'Signing in…' : 'Get token'}</span>
+                    </Button>
+                  </div>
+                  <label className="inline-flex w-fit items-center gap-2 text-xs text-foreground">
+                    <Checkbox checked={config.autoRenew} onCheckedChange={(value) => setConfig({ ...config, autoRenew: value === true })} />
+                    Auto-renew when expired
+                  </label>
+                  {signin.expires && signin.token === config.token && (
+                    <p className="flex items-center gap-1.5 text-xs text-foreground">
+                      <CheckCircle2 className="size-3.5 shrink-0 text-success" aria-hidden />
+                      New token · expires {signin.expires}
+                    </p>
+                  )}
+                </form>
               )}
             </div>
           )}

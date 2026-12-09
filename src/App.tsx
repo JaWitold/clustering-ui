@@ -77,7 +77,8 @@ export const App: React.FC = () => {
 
           <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 sm:py-6 lg:py-8">{page()}</main>
 
-          <SettingsModal isOpen={settingsOpen} isConnected={isConnected} onClose={() => setSettingsOpen(false)} onSaved={checkConnection} />
+          {/* Mounted per opening, so it reads the token auto-renew may have stored meanwhile. */}
+          {settingsOpen && <SettingsModal isOpen isConnected={isConnected} onClose={() => setSettingsOpen(false)} onSaved={checkConnection} />}
         </div>
       </TooltipProvider>
     </ThemeProvider>

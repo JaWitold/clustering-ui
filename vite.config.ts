@@ -23,6 +23,10 @@ export default defineConfig({
         target: process.env.V1_API_TARGET ?? 'http://localhost',
         changeOrigin: true,
       },
+      '/auth': {
+        target: process.env.V1_API_TARGET ?? 'http://localhost',
+        changeOrigin: true,
+      },
     },
   },
 })

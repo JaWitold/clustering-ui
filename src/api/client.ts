@@ -18,20 +18,26 @@ import type {
 const DEFAULT_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:2080/v2.0'
 const DEFAULT_V1_BASE_URL =
   import.meta.env.VITE_V1_API_BASE_URL ?? (DEFAULT_BASE_URL.startsWith('/') ? '/v1.0' : 'http://localhost/v1.0')
-const DEFAULT_TOKEN =
-  'eyJ0eXAiOiJKV1QiLCJhbGciOiJFZERTQSIsImtpZCI6ImF1dGgta2V5LTIwMjYtMDUifQ.eyJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjgwODEiLCJleHAiOjE3OTMzNTc5MTEsImlhdCI6MTc5MzM1MDcxMSwidWlkIjoxMX0._UTafhHcoQdqNl3UiIMTMUaXztDGjP09ShMmFVsfo7htkz4BveYaocC90uqXipg8pPkOiAaMTnvBX7SBqm9dBQ'
+const IS_DEV = import.meta.env.DEV
 
 export interface ApiConfig {
   baseUrl: string
   v1BaseUrl: string
   token: string
+  /** Dev only: graph credentials for Get token and auto-renew. */
+  signinEmail: string
+  signinPassword: string
+  autoRenew: boolean
 }
 
 export function getStoredConfig(): ApiConfig {
   return {
     baseUrl: localStorage.getItem('clustering_api_base_url') || DEFAULT_BASE_URL,
     v1BaseUrl: localStorage.getItem('clustering_v1_api_base_url') || DEFAULT_V1_BASE_URL,
-    token: localStorage.getItem('clustering_jwt_token') || DEFAULT_TOKEN,
+    token: localStorage.getItem('clustering_jwt_token') || '',
+    signinEmail: localStorage.getItem('clustering_signin_email') || 'test@test.test',
+    signinPassword: localStorage.getItem('clustering_signin_password') || 'password',
+    autoRenew: localStorage.getItem('clustering_auto_renew') === '1',
   }
 }
 
@@ -39,6 +45,11 @@ export function saveStoredConfig(config: ApiConfig): void {
   localStorage.setItem('clustering_api_base_url', config.baseUrl.trim().replace(/\/+$/, ''))
   localStorage.setItem('clustering_v1_api_base_url', config.v1BaseUrl.trim().replace(/\/+$/, ''))
   localStorage.setItem('clustering_jwt_token', config.token.trim())
+  // The password stays out of production builds' storage; Developer tools are dev only.
+  if (!IS_DEV) return
+  localStorage.setItem('clustering_signin_email', config.signinEmail.trim())
+  localStorage.setItem('clustering_signin_password', config.signinPassword)
+  localStorage.setItem('clustering_auto_renew', config.autoRenew ? '1' : '0')
 }
 
 export class ApiError extends Error {
@@ -130,20 +141,70 @@ async function fetchWithBase<T>(
   }
 }
 
+// shortcut: graph answers POST /auth/signin without CORS headers, so sign-in goes through the Vite dev proxy
+// (target V1_API_TARGET, default http://localhost); call graph directly once it sends CORS headers there.
+export const SIGNIN_URL = '/auth/signin'
+
+/** Graph `POST /auth/signin` → the new JWT. Errors are worded for the Settings modal. */
+export async function signIn(email: string, password: string): Promise<string> {
+  const url = SIGNIN_URL
+  let response: Response
+  try {
+    response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ email: email.trim(), password }),
+    })
+  } catch {
+    throw new Error(`Can't reach ${url}. Is the dev server running with graph on V1_API_TARGET?`)
+  }
+  if (response.status === 401) throw new Error('Email or password rejected by graph.')
+  if (!response.ok) throw new Error(`Sign-in failed at ${url} (HTTP ${response.status}).`)
+  const jwt = (await response.json().catch(() => null))?.jwt
+  if (typeof jwt !== 'string' || !jwt) throw new Error('Signed in, but no token was returned.')
+  return jwt
+}
+
+// One sign-in shared by every request that hits 401 at the same time.
+let renewing: Promise<string> | null = null
+
+/** Dev with auto-renew on: a 401 signs in once, stores the new token and retries the request once. */
+async function authedFetch<T>(
+  base: (config: ApiConfig) => string,
+  endpoint: string,
+  options: RequestInit & { params?: Record<string, any> },
+): Promise<{ data: T; headers: Headers; status: number }> {
+  const config = getStoredConfig()
+  try {
+    return await fetchWithBase<T>(base(config), config.token, endpoint, options)
+  } catch (err) {
+    if (!(err instanceof ApiError && err.status === 401) || !IS_DEV || !config.autoRenew) throw err
+    let token = localStorage.getItem('clustering_jwt_token') || ''
+    if (token === config.token) {
+      try {
+        renewing ??= signIn(config.signinEmail, config.signinPassword).finally(() => (renewing = null))
+        token = await renewing
+      } catch (renewErr) {
+        throw new ApiError(err.status, err.data, `${err.message} · Auto-renew failed: ${(renewErr as Error).message}`)
+      }
+      localStorage.setItem('clustering_jwt_token', token)
+    }
+    return fetchWithBase<T>(base(config), token, endpoint, options)
+  }
+}
+
 export async function apiFetch<T>(
   endpoint: string,
   options: RequestInit & { params?: Record<string, any> } = {},
 ): Promise<{ data: T; headers: Headers; status: number }> {
-  const { baseUrl, token } = getStoredConfig()
-  return fetchWithBase<T>(baseUrl, token, endpoint, options)
+  return authedFetch<T>((config) => config.baseUrl, endpoint, options)
 }
 
 export async function v1ApiFetch<T>(
   endpoint: string,
   options: RequestInit & { params?: Record<string, any> } = {},
 ): Promise<{ data: T; headers: Headers; status: number }> {
-  const { v1BaseUrl, token } = getStoredConfig()
-  return fetchWithBase<T>(v1BaseUrl, token, endpoint, options)
+  return authedFetch<T>((config) => config.v1BaseUrl, endpoint, options)
 }
 
 // ---------------- API Methods ----------------
