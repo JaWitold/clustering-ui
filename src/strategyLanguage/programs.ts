@@ -40,10 +40,13 @@ export type StrategyProgram = ProgramCard & {
   constants: ProgramConstant[]
 }
 
+export type DiagnosticCategory = 'Lexical' | 'Syntax' | 'Type' | 'Reference' | 'Constant' | 'Limit' | 'Dependency' | 'Ast' | 'Flow' | 'Deprecation'
+
+/** `code`, `severity` and `category` are enum case names (`UnknownProgram`, `Error`, `Reference`). */
 export type Diagnostic = {
   code: string
-  severity: 'error' | 'warning'
-  category: string
+  severity: 'Error' | 'Warning'
+  category: DiagnosticCategory
   message: string
   template: string
   parameters: Record<string, string>
@@ -112,8 +115,8 @@ export type DiagnosticLogEntry = {
   sourceHash: string
   sourceLength: number
   code: string
-  severity: 'error' | 'warning'
-  category: string
+  severity: 'Error' | 'Warning'
+  category: DiagnosticCategory
   message: string
   line: number | null
   column: number | null
@@ -135,13 +138,17 @@ export type OfferSegment = {
   platformOffer: { platform: string; id: number } | null
 }
 
-export type OfferSegmentState = { kind: 'in' | 'out'; row: OfferSegment } | { kind: 'unassigned' }
+export type OfferSegmentState = { kind: 'in' | 'called' | 'out'; row: OfferSegment } | { kind: 'unassigned' }
 
-/** Whether the given program is the one the engine runs for this Graph offer, read from the product's offer segments. */
-export const offerSegmentState = (rows: OfferSegment[], graphOffer: number, programId: number): OfferSegmentState => {
+/**
+ * Whether the engine runs the given program for this Graph offer, read from the product's offer segments:
+ * `in` as the segment's program, `called` by the segment's program (`callerSlugs`, direct callers only).
+ */
+export const offerSegmentState = (rows: OfferSegment[], graphOffer: number, programId: number, callerSlugs: string[] = []): OfferSegmentState => {
   const row = rows.find((candidate) => candidate.platformOffer?.id === graphOffer)
   if (!row) return { kind: 'unassigned' }
-  return { kind: row.strategyProgram?.id === programId ? 'in' : 'out', row }
+  if (row.strategyProgram?.id === programId) return { kind: 'in', row }
+  return { kind: row.strategyProgram && callerSlugs.includes(row.strategyProgram.slug) ? 'called' : 'out', row }
 }
 
 export const languageName = (caseName: string): string => caseName.replace(/(?<!^)(?=[A-Z])/g, '_').toLowerCase()
@@ -165,15 +172,18 @@ export type Run = {
   functions: Record<string, Value>
 }
 
+// The API traces a condition at its branch (`…/branches/0`); the outline keys it by the condition node (`…/branches/0/condition`).
+const conditionPath = (path: string): string => (/\/branches\/\d+$/.test(path) ? `${path}/condition` : path)
+
 export function runOf(trace: Decision | null | undefined, slug: string): Run | null {
   const program = trace?.programs.find((candidate) => candidate.program.slug === slug)
   if (!trace || !program) return null
   const exit = trace.return?.program === slug ? trace.return.path : null
   return {
-    conditions: new Map(trace.conditions.filter((c) => c.program === slug).map((c) => [c.path, c.result])),
+    conditions: new Map(trace.conditions.filter((c) => c.program === slug).map((c) => [conditionPath(c.path), c.result])),
     exit,
     decided: exit !== null,
-    stoppedAt: trace.interruption?.program === slug ? trace.interruption.path : null,
+    stoppedAt: trace.interruption?.program === slug ? conditionPath(trace.interruption.path) : null,
     constants: Object.fromEntries(Object.entries(program.constants).map(([name, typed]) => [name, valueOf(typed)])),
     functions: functionsOf(trace),
   }

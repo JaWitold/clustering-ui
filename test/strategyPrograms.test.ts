@@ -43,6 +43,8 @@ test('a trace reads back per program, with values in their own types', () => {
   assert.equal(run.decided, true)
   assert.equal(run.constants!.hike_cooldown_in_seconds, 600)
   assert.equal(run.functions.free_price_changes, 3)
+  assert.equal(run.conditions.get('/statements/1/branches/0/condition'), true, 'branch-level trace paths key the condition node')
+  assert.equal(run.conditions.get('/statements/1/branches/0/block/statements/0/branches/0/condition'), false)
   assert.equal(runOf(store.evaluate(1001, 'segment_busy').trace, 'segment_busy')!.decided, false)
   assert.equal(runOf(null, 'standard'), null)
   assert.equal(languageName('CheapestCompetitorPriceInCents'), 'cheapest_competitor_price_in_cents')
@@ -71,7 +73,7 @@ test('a segment strategy pins only a program that compiles', () => {
 test('validation reports unknown names with the AST path of the node', () => {
   const ast = { type: 'program', version: 1, constants: [], statements: [], result: { type: 'return', value: { type: 'action', cut: 'max_safe', hike: null }, comment: null } }
   const [diagnostic] = store.validate(ast as never, null, 1)
-  assert.equal(diagnostic.code, 'E0404')
+  assert.equal(diagnostic.code, 'StrategyDirection')
   assert.equal(diagnostic.path, '/result/value')
 })
 
@@ -98,9 +100,9 @@ test('a function removed in the next version is an error there and a deprecation
     statements: [{ type: 'if', comment: null, else: null, branches: [{ type: 'branch', condition: { type: 'binary', op: '<', left: { type: 'sys_call', name: 'mapped_markup_ratio', args: [] }, right: { type: 'literal', kind: 'decimal', value: '0.1' } }, block: { type: 'block', statements: [], result: { type: 'return', value: { type: 'action', cut: null, hike: null }, comment: null } } }] }],
   }
   const [removed] = store.validate(ast as never, null, 2)
-  assert.deepEqual([removed.code, removed.severity, removed.path, removed.help], ['E0408', 'error', '/statements/0/branches/0/condition/left', ['use `real_markup_ratio()`']])
+  assert.deepEqual([removed.code, removed.severity, removed.path, removed.help], ['RemovedFunction', 'Error', '/statements/0/branches/0/condition/left', ['use `real_markup_ratio()`']])
   const [deprecated] = store.validate({ ...ast, version: 1 } as never, null, 1)
-  assert.deepEqual([deprecated.code, deprecated.severity], ['W1001', 'warning'])
+  assert.deepEqual([deprecated.code, deprecated.severity], ['DeprecatedFunction', 'Warning'])
   assert.equal(functionsOf(2).some((fn) => fn.name === 'mapped_markup_ratio'), false)
   assert.equal(functionsOf(1).find((fn) => fn.name === 'mapped_markup_ratio')?.replacement, 'real_markup_ratio')
 })
@@ -142,4 +144,7 @@ test('offer segment line: in this program, outside it, or not in the live groupi
   assert.equal(offerSegmentState(rows, 277, 5).kind, 'out', 'a segment no program decides is outside every program')
   assert.equal(offerSegmentState(rows, 999, 5).kind, 'unassigned')
   assert.equal(offerSegmentState([], 276, 5).kind, 'unassigned')
+  assert.equal(offerSegmentState(rows, 276, 6, ['s']).kind, 'called', 'the segment program calls this one')
+  assert.equal(offerSegmentState(rows, 276, 6, ['other']).kind, 'out')
+  assert.equal(offerSegmentState(rows, 277, 5, ['s']).kind, 'out')
 })

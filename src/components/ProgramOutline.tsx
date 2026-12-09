@@ -1,33 +1,12 @@
 // Explain view: a program as plain-language rules, with the decision of one offer laid over it.
 import React, { createContext, useContext, useState } from 'react'
-import {
-  AlertTriangle,
-  ArrowRight,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  CircleStop,
-  CornerDownRight,
-  Sparkles,
-  X,
-  XCircle,
-} from 'lucide-react'
+import { AlertTriangle, ArrowRight, Check, ChevronDown, ChevronRight, CircleStop, Sparkles, X, XCircle } from 'lucide-react'
 import type { Action, Block, Expr, If, Program, ProgramCall } from '../strategyLanguage/ast'
 import { languageName, type ProgramEvaluation, type Run } from '../strategyLanguage/programs'
 import type { SystemFunction } from '../strategyLanguage/catalog'
-import {
-  PRECEDENCE,
-  actionText,
-  formatValue,
-  humanize,
-  operatorText,
-  noChangeText,
-  strategyText,
-  unitOf,
-  unitOfExpr,
-  type Unit,
-} from '../strategyLanguage/describe'
+import { PRECEDENCE, formatValue, humanize, operatorText, noChangeText, strategyText, unitOf, unitOfExpr, type Unit } from '../strategyLanguage/describe'
 import { money } from '../utils/featureFormat'
+import { clauseMarks, summaryText } from '../utils/trace'
 import { SegmentedControl } from './ui'
 import { Badge } from './ui/badge'
 import { Card, CardContent, CardHeader } from './ui/card'
@@ -38,13 +17,14 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip'
 // system functions of the program's language version, for tooltips and deprecation marks
 const Functions = createContext<SystemFunction[]>([])
 
-type TraceView = 'taken' | 'all'
+export type TraceView = 'taken' | 'all'
 
 type TraceFilterCtx = {
   run: Run | null
   traceView: TraceView
   toggled: Record<string, boolean>
   toggleOpen: (key: string, currentOpen: boolean) => void
+  applied: 'cut' | 'hike' | null
 }
 
 const TraceFilter = createContext<TraceFilterCtx>({
@@ -52,12 +32,12 @@ const TraceFilter = createContext<TraceFilterCtx>({
   traceView: 'taken',
   toggled: {},
   toggleOpen: () => {},
+  applied: null,
 })
 
 // ---------------------------------------------------------------------------- trace path helpers
 
-const pathMatches = (target: string | null | undefined, prefix: string): boolean =>
-  !!target && (target === prefix || target.startsWith(`${prefix}/`))
+const pathMatches = (target: string | null | undefined, prefix: string): boolean => !!target && (target === prefix || target.startsWith(`${prefix}/`))
 
 function isBlockOnActivePath(node: Block, blockPath: string, run: Run): boolean {
   if (pathMatches(run.exit, blockPath) || pathMatches(run.stoppedAt, blockPath)) return true
@@ -110,9 +90,7 @@ const MetricPill: React.FC<{
           {tone === 'missing' && <XCircle className="size-3 shrink-0" />}
           <span>{label}</span>
           {value !== undefined && (
-            <span className="ml-0.5 rounded bg-background/85 px-1 font-mono text-[11px] not-italic font-semibold text-foreground">
-              {value}
-            </span>
+            <span className="ml-0.5 rounded bg-background/85 px-1 font-mono text-[11px] not-italic font-semibold text-foreground">{value}</span>
           )}
         </Badge>
       </button>
@@ -123,7 +101,32 @@ const MetricPill: React.FC<{
   </Tooltip>
 )
 
-const Expression: React.FC<{ expr: Expr; run: Run | null; constants: Program['constants']; unit?: Unit; parent?: number }> = ({
+type ExpressionProps = { expr: Expr; run: Run | null; constants: Program['constants']; unit?: Unit; parent?: number }
+
+/** Pass/fail per clause of the condition being rendered; empty outside a trace. */
+const ClauseMarks = createContext<Map<Expr, boolean>>(new Map())
+
+const marksOf = (condition: Expr, run: Run | null, constants: Program['constants'], result: boolean | undefined): Map<Expr, boolean> =>
+  run ? clauseMarks(condition, { functions: run.functions, constants: run.constants, declared: constants }, result) : new Map()
+
+const ClauseMark: React.FC<{ holds: boolean }> = ({ holds }) =>
+  holds ? (
+    <Check role="img" aria-label="holds" className="ml-1 inline size-3.5 shrink-0 align-[-2px] text-emerald-600 dark:text-emerald-400" />
+  ) : (
+    <X role="img" aria-label="does not hold" className="ml-1 inline size-3.5 shrink-0 align-[-2px] text-muted-foreground" />
+  )
+
+const Expression: React.FC<ExpressionProps> = (props) => {
+  const holds = useContext(ClauseMarks).get(props.expr)
+  return (
+    <>
+      <ExpressionBody {...props} />
+      {holds !== undefined && <ClauseMark holds={holds} />}
+    </>
+  )
+}
+
+const ExpressionBody: React.FC<ExpressionProps> = ({
   expr,
   run,
   constants,
@@ -138,7 +141,8 @@ const Expression: React.FC<{ expr: Expr; run: Run | null; constants: Program['co
     case 'const_ref': {
       const known = run?.constants && expr.name in run.constants ? run.constants[expr.name] : undefined
       const declared = constants.find((constant) => constant.name === expr.name)?.value
-      const value = known !== undefined ? formatValue(known, unitOf(expr.name)) : declared?.type === 'literal' ? formatValue(declared.value, unitOf(expr.name)) : undefined
+      const value =
+        known !== undefined ? formatValue(known, unitOf(expr.name)) : declared?.type === 'literal' ? formatValue(declared.value, unitOf(expr.name)) : undefined
       const unitLabel = unitOf(expr.name)
       return (
         <MetricPill
@@ -170,7 +174,9 @@ const Expression: React.FC<{ expr: Expr; run: Run | null; constants: Program['co
       const body = (
         <>
           <Expression expr={expr.left} run={run} constants={constants} unit={hint} parent={own === 1 ? 2.5 : own} />
-          <span className={`mx-1.5 ${own <= 2 ? 'font-semibold uppercase text-[11px] tracking-wide text-muted-foreground' : 'text-xs font-medium text-foreground/80'}`}>
+          <span
+            className={`mx-1.5 ${own <= 2 ? 'font-semibold uppercase text-[11px] tracking-wide text-muted-foreground' : 'text-xs font-medium text-foreground/80'}`}
+          >
             {operatorText(expr.op)}
           </span>
           <Expression expr={expr.right} run={run} constants={constants} unit={hint} parent={own === 1 ? 2.5 : own + (own >= 4 ? 1 : 0)} />
@@ -261,7 +267,10 @@ const StatusBadge: React.FC<{ result: boolean | undefined; stopped?: boolean }> 
   }
   if (result === undefined) return null
   return result ? (
-    <Badge variant="outline" className="h-5 rounded-full border-emerald-500/40 bg-emerald-500/10 px-2 text-[11px] text-emerald-700 dark:text-emerald-300 shrink-0">
+    <Badge
+      variant="outline"
+      className="h-5 rounded-full border-emerald-500/40 bg-emerald-500/10 px-2 text-[11px] text-emerald-700 dark:text-emerald-300 shrink-0"
+    >
       <Check className="size-3" />
       <span>true</span>
     </Badge>
@@ -275,7 +284,7 @@ const StatusBadge: React.FC<{ result: boolean | undefined; stopped?: boolean }> 
 
 const Comment: React.FC<{ text: string | null }> = ({ text }) => (text ? <p className="mb-1.5 text-xs italic text-muted-foreground"># {text}</p> : null)
 
-const ActionPills: React.FC<{ value: Action }> = ({ value }) => {
+const ActionPills: React.FC<{ value: Action; applied?: 'cut' | 'hike' | null }> = ({ value, applied = null }) => {
   if (!value.cut && !value.hike) {
     return (
       <Badge variant="outline" className="rounded-md border-border bg-muted/70 px-2 py-0.5 text-xs font-medium text-muted-foreground">
@@ -286,13 +295,19 @@ const ActionPills: React.FC<{ value: Action }> = ({ value }) => {
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5">
       {value.cut && (
-        <Badge variant="outline" className="rounded-md border-sky-500/35 bg-sky-500/10 px-2 py-0.5 text-xs font-medium text-sky-800 dark:text-sky-200">
+        <Badge
+          variant="outline"
+          className={`rounded-md border-sky-500/35 bg-sky-500/10 px-2 py-0.5 text-xs font-medium text-sky-800 dark:text-sky-200 ${applied === 'hike' ? 'opacity-45' : ''}`}
+        >
           cut: {strategyText(value.cut)}
         </Badge>
       )}
       {value.cut && value.hike && <span className="text-muted-foreground text-xs">·</span>}
       {value.hike && (
-        <Badge variant="outline" className="rounded-md border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-200">
+        <Badge
+          variant="outline"
+          className={`rounded-md border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-200 ${applied === 'cut' ? 'opacity-45' : ''}`}
+        >
           hike: {strategyText(value.hike)}
         </Badge>
       )}
@@ -306,7 +321,10 @@ const Result: React.FC<{
   run: Run | null
   constants: Program['constants']
   comment: string | null
-}> = ({ value, path, run, constants, comment }) => {
+  /** The block's own outcome after inner rules: it runs only when none of them decided. */
+  otherwise?: boolean
+}> = ({ value, path, run, constants, comment, otherwise }) => {
+  const { applied } = useContext(TraceFilter)
   const taken = run?.exit === path
   const decided = taken && run.decided
   const dim = run && !taken
@@ -319,12 +337,25 @@ const Result: React.FC<{
         }`}
       >
         <div className="flex flex-wrap items-center gap-2 min-w-0 flex-1">
+          {otherwise && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span tabIndex={0} className="inline-flex cursor-help rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60">
+                  <KeywordBadge>OTHERWISE</KeywordBadge>
+                </span>
+              </TooltipTrigger>
+              <TooltipContent sideOffset={6}>Runs when no rule above in this block decided.</TooltipContent>
+            </Tooltip>
+          )}
           <ArrowRight className={`size-3.5 shrink-0 ${taken ? 'text-primary' : 'text-muted-foreground'}`} />
           {value.type === 'action' ? (
-            <ActionPills value={value} />
+            <ActionPills value={value} applied={taken ? applied : null} />
           ) : (
             <span className="inline-flex flex-wrap items-center gap-1.5 text-xs text-foreground">
-              <Badge variant="outline" className="rounded-md border-purple-500/35 bg-purple-500/10 px-2 py-0.5 text-xs font-medium text-purple-700 dark:text-purple-200">
+              <Badge
+                variant="outline"
+                className="rounded-md border-purple-500/35 bg-purple-500/10 px-2 py-0.5 text-xs font-medium text-purple-700 dark:text-purple-200"
+              >
                 run program <span className="font-mono font-semibold">{value.slug}</span>
               </Badge>
               {value.overrides.map((override) => (
@@ -337,7 +368,10 @@ const Result: React.FC<{
           )}
         </div>
         {decided && (
-          <Badge variant="outline" className="h-5 rounded-full border-purple-500/45 bg-purple-500/15 px-2.5 text-[11px] font-semibold text-purple-700 dark:text-purple-200 shrink-0">
+          <Badge
+            variant="outline"
+            className="h-5 rounded-full border-purple-500/45 bg-purple-500/15 px-2.5 text-[11px] font-semibold text-purple-700 dark:text-purple-200 shrink-0"
+          >
             <Sparkles className="size-3" />
             <span>Decision</span>
           </Badge>
@@ -365,7 +399,16 @@ const Statements: React.FC<{ node: Block; path: string; run: Run | null; constan
     {node.statements.map((statement, index) => (
       <RuleTree key={index} node={statement} path={`${path}/statements/${index}`} run={run} constants={constants} />
     ))}
-    {node.result && <Result value={node.result.value} path={`${path}/result`} run={run} constants={constants} comment={node.result.comment} />}
+    {node.result && (
+      <Result
+        value={node.result.value}
+        path={`${path}/result`}
+        run={run}
+        constants={constants}
+        comment={node.result.comment}
+        otherwise={node.statements.length > 0}
+      />
+    )}
   </div>
 )
 
@@ -401,7 +444,9 @@ const RuleBranch: React.FC<{
           </Badge>
         )}
         <KeywordBadge>{keyword}</KeywordBadge>
-        <Expression expr={condition} run={run} constants={constants} />
+        <ClauseMarks.Provider value={marksOf(condition, run, constants, result)}>
+          <Expression expr={condition} run={run} constants={constants} />
+        </ClauseMarks.Provider>
       </div>
       <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
         <StatusBadge result={result} stopped={stopped} />
@@ -426,13 +471,6 @@ const RuleBranch: React.FC<{
       {collapsible ? (
         <Collapsible open={isOpen} onOpenChange={() => toggleOpen(overrideKey, isOpen)}>
           {headerRow}
-          {!isOpen && (
-            <CollapsibleTrigger asChild>
-              <button type="button" className="mt-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors">
-                Skipped · click to expand
-              </button>
-            </CollapsibleTrigger>
-          )}
           <CollapsibleContent>
             <Statements node={block} path={blockPath} run={run} constants={constants} activeRail={active} />
           </CollapsibleContent>
@@ -487,13 +525,6 @@ const RuleElse: React.FC<{
       {collapsible ? (
         <Collapsible open={isOpen} onOpenChange={() => toggleOpen(overrideKey, isOpen)}>
           {headerRow}
-          {!isOpen && (
-            <CollapsibleTrigger asChild>
-              <button type="button" className="mt-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors">
-                Skipped · click to expand
-              </button>
-            </CollapsibleTrigger>
-          )}
           <CollapsibleContent>
             <Statements node={node.else} path={elsePath} run={run} constants={constants} activeRail={active} />
           </CollapsibleContent>
@@ -560,7 +591,9 @@ const TopLevelRuleCard: React.FC<{ node: If; index: number; constants: Program['
                     {index + 1}
                   </Badge>
                   <KeywordBadge>IF</KeywordBadge>
-                  <Expression expr={firstBranch.condition} run={run} constants={constants} />
+                  <ClauseMarks.Provider value={marksOf(firstBranch.condition, run, constants, firstResult)}>
+                    <Expression expr={firstBranch.condition} run={run} constants={constants} />
+                  </ClauseMarks.Provider>
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0 pt-0.5">
                   <StatusBadge result={firstResult} stopped={firstStopped} />
@@ -576,11 +609,6 @@ const TopLevelRuleCard: React.FC<{ node: If; index: number; constants: Program['
                 </div>
               </div>
             </div>
-            <CollapsibleTrigger asChild>
-              <button type="button" className="mt-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors">
-                Skipped · click to expand
-              </button>
-            </CollapsibleTrigger>
           </CardContent>
         </Collapsible>
       </Card>
@@ -594,10 +622,7 @@ const TopLevelRuleCard: React.FC<{ node: If; index: number; constants: Program['
           <Collapsible open={true} onOpenChange={() => toggleOpen(overrideKey, true)}>
             <div className="mb-1 flex items-center justify-end">
               <CollapsibleTrigger asChild>
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors"
-                >
+                <button type="button" className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground transition-colors">
                   <ChevronDown className="size-3" />
                   <span>Collapse rule #{index + 1}</span>
                 </button>
@@ -613,8 +638,38 @@ const TopLevelRuleCard: React.FC<{ node: If; index: number; constants: Program['
   )
 }
 
-export const ProgramOutline: React.FC<{ ast: Program; run: Run | null; functions: SystemFunction[] }> = ({ ast, run, functions }) => {
-  const [traceView, setTraceView] = useState<TraceView>('taken')
+type TraceItem = number | 'fallback'
+type TraceGroup = { kind: 'shown' | 'skipped' | 'unreached'; items: TraceItem[] }
+
+/** Top-level rules and the fallback in order; under Taken path, runs of skipped or unreached ones fold into one group. */
+function traceGroups(ast: Program, run: Run | null, traceView: TraceView): TraceGroup[] {
+  const folding = run !== null && traceView === 'taken'
+  const kindOf = (item: TraceItem): TraceGroup['kind'] => {
+    if (!folding) return 'shown'
+    if (item === 'fallback') return pathMatches(run.exit, '/result') || pathMatches(run.stoppedAt, '/result') ? 'shown' : 'unreached'
+    const path = `/statements/${item}`
+    if (isIfOnActivePath(ast.statements[item], path, run)) return 'shown'
+    return run.conditions.has(`${path}/branches/0/condition`) ? 'skipped' : 'unreached'
+  }
+  const groups: TraceGroup[] = []
+  for (const item of [...ast.statements.keys(), 'fallback' as const]) {
+    const kind = kindOf(item)
+    const last = groups[groups.length - 1]
+    if (last && last.kind === kind) last.items.push(item)
+    else groups.push({ kind, items: [item] })
+  }
+  return groups
+}
+
+export const ProgramOutline: React.FC<{
+  ast: Program
+  run: Run | null
+  functions: SystemFunction[]
+  traceView?: TraceView
+  applied?: 'cut' | 'hike' | null
+}> = ({ ast, run, functions, traceView: controlledView, applied = null }) => {
+  const [ownView, setTraceView] = useState<TraceView>('taken')
+  const traceView = controlledView ?? ownView
   const [toggled, setToggled] = useState<Record<string, boolean>>({})
 
   const toggleOpen = (key: string, currentOpen: boolean) => {
@@ -623,65 +678,98 @@ export const ProgramOutline: React.FC<{ ast: Program; run: Run | null; functions
 
   return (
     <Functions.Provider value={functions}>
-      <TraceFilter.Provider value={{ run, traceView, toggled, toggleOpen }}>
-        <div className="flex flex-col gap-5">
+      <TraceFilter.Provider value={{ run, traceView, toggled, toggleOpen, applied }}>
+        <div className="flex flex-col gap-3">
           {ast.constants.length > 0 && (
-            <section>
-              <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Settings</h4>
-              <div className={`grid gap-2 ${ast.constants.length > 1 ? 'sm:grid-cols-2' : 'grid-cols-1'}`}>
-                {ast.constants.map((constant) => {
-                  const value = run?.constants?.[constant.name]
+            <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+              <span>Settings</span>
+              {ast.constants.map((constant) => {
+                const value = run?.constants?.[constant.name]
+                return (
+                  <span
+                    key={constant.name}
+                    title={constant.comment ?? `const ${constant.name}`}
+                    className="inline-flex items-center gap-1 rounded-md border border-border bg-muted/40 px-2 py-0.5"
+                  >
+                    <span>{humanize(constant.name).toLowerCase()} =</span>
+                    <span className="font-mono text-foreground">
+                      {value !== undefined ? (
+                        formatValue(value, unitOf(constant.name))
+                      ) : (
+                        <Expression expr={constant.value} run={null} constants={ast.constants} unit={unitOf(constant.name)} />
+                      )}
+                    </span>
+                  </span>
+                )
+              })}
+            </div>
+          )}
+
+          {ast.statements.length === 0 ? (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs text-muted-foreground">No rules, always:</span>
+              <Result
+                value={ast.result.value}
+                path="/result"
+                run={run && run.exit === null ? { ...run, exit: '/result' } : run}
+                constants={ast.constants}
+                comment={ast.result.comment}
+              />
+            </div>
+          ) : (
+            <section className="flex flex-col gap-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Rules · first match wins</h4>
+                {run && controlledView === undefined && (
+                  <SegmentedControl
+                    value={traceView}
+                    ariaLabel="Rules trace filter"
+                    options={[
+                      { value: 'taken', label: 'Taken path' },
+                      { value: 'all', label: 'All rules' },
+                    ]}
+                    onChange={setTraceView}
+                  />
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2.5">
+                {traceGroups(ast, run, traceView).map((group) => {
+                  const render = (item: TraceItem) =>
+                    item === 'fallback' ? (
+                      <Card key="fallback" size="sm">
+                        <CardHeader className="pb-0">
+                          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Fallback · when no rule decided</span>
+                        </CardHeader>
+                        <CardContent>
+                          <Result value={ast.result.value} path="/result" run={run} constants={ast.constants} comment={ast.result.comment} />
+                        </CardContent>
+                      </Card>
+                    ) : (
+                      <TopLevelRuleCard key={item} node={ast.statements[item]} index={item} constants={ast.constants} />
+                    )
+                  if (group.kind === 'shown') return group.items.map(render)
+                  const key = `${traceView}:group:${group.items[0]}`
+                  const isOpen = toggled[key] ?? false
+                  const rules = group.items.filter((item) => item !== 'fallback').length
                   return (
-                    <Card key={constant.name} size="sm" title={`const ${constant.name}`}>
-                      <CardContent>
-                        <Comment text={constant.comment} />
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm text-muted-foreground">{humanize(constant.name)}</span>
-                          <span className="ml-auto font-mono text-sm text-foreground">
-                            {value !== undefined ? formatValue(value, unitOf(constant.name)) : <Expression expr={constant.value} run={null} constants={ast.constants} unit={unitOf(constant.name)} />}
-                          </span>
-                        </div>
-                      </CardContent>
-                    </Card>
+                    <div key={key} className="flex flex-col gap-2.5">
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        onClick={() => toggleOpen(key, isOpen)}
+                        className="flex w-full items-center gap-1.5 rounded-lg border border-dashed border-border px-3 py-2 text-left text-xs text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                      >
+                        {isOpen ? <ChevronDown className="size-3.5 shrink-0" /> : <ChevronRight className="size-3.5 shrink-0" />}
+                        <span>{summaryText(group.kind, rules, group.items.includes('fallback'))}</span>
+                      </button>
+                      {isOpen && group.items.map(render)}
+                    </div>
                   )
                 })}
               </div>
             </section>
           )}
-
-          <section className="flex flex-col gap-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                Rules · checked top to bottom, the first result wins
-              </h4>
-              {run && (
-                <SegmentedControl
-                  value={traceView}
-                  ariaLabel="Rules trace filter"
-                  options={[
-                    { value: 'taken', label: 'Taken path' },
-                    { value: 'all', label: 'All rules' },
-                  ]}
-                  onChange={setTraceView}
-                />
-              )}
-            </div>
-
-            <div className="flex flex-col gap-2.5">
-              {ast.statements.map((statement, index) => (
-                <TopLevelRuleCard key={index} node={statement} index={index} constants={ast.constants} />
-              ))}
-              {ast.statements.length === 0 && <p className="text-sm text-muted-foreground">No rules: every offer gets the result below.</p>}
-              <Card size="sm">
-                <CardHeader className="pb-0">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Fallback · when no rule decided</span>
-                </CardHeader>
-                <CardContent>
-                  <Result value={ast.result.value} path="/result" run={run} constants={ast.constants} comment={ast.result.comment} />
-                </CardContent>
-              </Card>
-            </div>
-          </section>
         </div>
       </TraceFilter.Provider>
     </Functions.Provider>
@@ -691,34 +779,49 @@ export const ProgramOutline: React.FC<{ ast: Program; run: Run | null; functions
 // ---------------------------------------------------------------------------- verdict
 
 const DIRECTIONS: Record<ProgramEvaluation['action'], string> = {
-  Cut: 'cut (we are above the cheapest rival)',
-  Hike: 'hike (we are at or below the cheapest rival)',
-  RecoverToFloor: 'recover to floor',
-  ProbeFloor: 'probe the floor',
-  ReturnFromProbe: 'return from a floor probe',
-  None: 'none',
+  Cut: 'Cut · above cheapest rival',
+  Hike: 'Hike · at or below cheapest rival',
+  RecoverToFloor: 'Recover to floor',
+  ProbeFloor: 'Probe the floor',
+  ReturnFromProbe: 'Return from a floor probe',
+  None: 'None',
 }
 
-export const Verdict: React.FC<{ evaluation: ProgramEvaluation; compact?: boolean; embedded?: boolean; title?: string }> = ({ evaluation, compact, embedded, title }) => {
-  const { currentPrice, targetPrice, competitorPrice, lowerPrice, upperPrice, strategy, trace } = evaluation
-  const chain = trace?.programs.map((entry) => entry.program.slug) ?? []
+export const Verdict: React.FC<{ evaluation: ProgramEvaluation; compact?: boolean; embedded?: boolean; title?: string }> = ({
+  evaluation,
+  compact,
+  embedded,
+  title,
+}) => {
+  const { currentPrice, targetPrice, competitorPrice, lowerPrice, upperPrice, strategy } = evaluation
   const reason = noChangeText(evaluation)
   const size = compact ? 'text-lg sm:text-xl' : 'text-xl'
+  const delta = targetPrice === null ? 0 : targetPrice - currentPrice
   return (
     <div className={embedded ? '' : 'rounded-xl border border-border bg-card p-4'}>
       {title && <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</p>}
       {reason === null ? (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <span className={`${size} font-semibold text-foreground`}>
             {evaluation.action === 'Hike' ? 'Hike' : 'Cut'}
             {strategy && ` · ${strategyText(languageName(strategy))}`}
           </span>
-          <span className="font-mono text-sm text-muted-foreground">
-            {money(currentPrice)} → <span className="text-foreground font-semibold">{money(targetPrice!)}</span>
+          <span className="inline-flex flex-wrap items-baseline gap-2">
+            <span className="font-mono text-sm text-muted-foreground">
+              {money(currentPrice)} → <span className="text-foreground font-semibold">{money(targetPrice!)}</span>
+            </span>
+            {!compact && delta !== 0 && (
+              <span className="font-mono text-xs text-muted-foreground">
+                ({delta < 0 ? '−' : '+'}
+                {money(Math.abs(delta))})
+              </span>
+            )}
+            {evaluation.paid && (
+              <span className="rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-200">
+                paid change
+              </span>
+            )}
           </span>
-          {evaluation.paid && (
-            <span className="rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-200">paid change</span>
-          )}
         </div>
       ) : (
         <div>
@@ -727,30 +830,22 @@ export const Verdict: React.FC<{ evaluation: ProgramEvaluation; compact?: boolea
         </div>
       )}
       {!compact && (
-        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          <span>
-            our price <span className="font-mono text-foreground">{money(currentPrice)}</span> · cheapest rival{' '}
-            <span className="font-mono text-foreground">{competitorPrice === null ? 'none' : money(competitorPrice)}</span>
-            {lowerPrice !== null && upperPrice !== null && (
-              <>
-                {' '}· allowed <span className="font-mono text-foreground">{money(lowerPrice)}–{money(upperPrice)}</span>
-              </>
-            )}
-          </span>
-          <span>
-            Engine direction: <span className="text-foreground">{DIRECTIONS[evaluation.action]}</span>
-          </span>
-          {trace?.action && (
-            <span>
-              Program said: <span className="text-foreground">{actionText({ type: 'action', ...trace.action })}</span>
-            </span>
-          )}
-          {chain.length > 1 && (
-            <span className="inline-flex items-center gap-1">
-              <CornerDownRight className="h-3.5 w-3.5" /> {chain.join(' → ')}
-            </span>
-          )}
-        </div>
+        <dl className="mt-3 grid grid-cols-1 gap-3 border-t border-border/70 pt-3 text-xs sm:grid-cols-3">
+          <div>
+            <dt className="text-muted-foreground">Cheapest rival</dt>
+            <dd className="mt-0.5 font-mono text-sm text-foreground">{competitorPrice === null ? 'none' : money(competitorPrice)}</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Allowed range</dt>
+            <dd className="mt-0.5 font-mono text-sm text-foreground">
+              {lowerPrice === null || upperPrice === null ? '—' : `${money(lowerPrice)} – ${money(upperPrice)}`}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">Engine direction</dt>
+            <dd className="mt-0.5 text-sm text-foreground">{DIRECTIONS[evaluation.action]}</dd>
+          </div>
+        </dl>
       )}
     </div>
   )

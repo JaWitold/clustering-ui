@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import { AlertTriangle, XCircle } from 'lucide-react'
 import { programsApi, type DiagnosticFilter, type DiagnosticLogEntry, type Page, type ProgramCard } from '../api/strategyPrograms'
 import { href, navigate, useRoute } from '../router'
+import type { DiagnosticCategory } from '../strategyLanguage/programs'
 import { programErrorText } from '../utils/pricing'
 import { PricingBanner } from './pricingShared'
 import { EmptyRow, SelectField, TableCard, Toolbar } from './ui'
@@ -10,13 +11,13 @@ import { Input } from './ui/input'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table'
 
 const PAGE_SIZE = 20
-const CATEGORIES = ['lexical', 'syntax', 'type', 'reference', 'constant', 'limit', 'dependency', 'ast', 'flow', 'deprecation']
+const CATEGORIES: DiagnosticCategory[] = ['Lexical', 'Syntax', 'Type', 'Reference', 'Constant', 'Limit', 'Dependency', 'Ast', 'Flow', 'Deprecation']
 const FIELDS = ['program', 'severity', 'category', 'code', 'createdAtFrom', 'createdAtTo', 'search'] as const
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })
 
 const Severity: React.FC<{ entry: DiagnosticLogEntry }> = ({ entry }) =>
-  entry.severity === 'error' ? <XCircle className="size-4 shrink-0 text-destructive" aria-label="error" /> : <AlertTriangle className="size-4 shrink-0 text-warning" aria-label="warning" />
+  entry.severity === 'Error' ? <XCircle className="size-4 shrink-0 text-destructive" aria-label="error" /> : <AlertTriangle className="size-4 shrink-0 text-warning" aria-label="warning" />
 
 /** Diagnostics recorded by Check, Save and Copy: who hit which problem in which program, filters in the URL. */
 export const DiagnosticLogView: React.FC = () => {
@@ -90,8 +91,8 @@ export const DiagnosticLogView: React.FC = () => {
           onChange={(value) => setQuery({ severity: value, page: undefined })}
           options={[
             { value: '', label: 'Any severity' },
-            { value: 'error', label: 'Errors' },
-            { value: 'warning', label: 'Warnings' },
+            { value: 'Error', label: 'Errors' },
+            { value: 'Warning', label: 'Warnings' },
           ]}
         />
         <SelectField
@@ -103,10 +104,10 @@ export const DiagnosticLogView: React.FC = () => {
         <form
           onSubmit={(event) => {
             event.preventDefault()
-            setQuery({ code: code.trim().toUpperCase(), page: undefined })
+            setQuery({ code: code.trim(), page: undefined })
           }}
         >
-          <Input value={code} onChange={(event) => setCode(event.target.value)} placeholder="Code" aria-label="Code" className="h-8 w-24 font-mono text-xs" />
+          <Input value={code} onChange={(event) => setCode(event.target.value)} placeholder="Code, e.g. UnknownProgram" aria-label="Code" className="h-8 w-52 font-mono text-xs" />
         </form>
         <Input type="date" value={query.createdAtFrom ?? ''} onChange={(event) => setQuery({ createdAtFrom: event.target.value, page: undefined })} aria-label="From" className="h-8 w-36 text-xs" />
         <Input type="date" value={query.createdAtTo ?? ''} onChange={(event) => setQuery({ createdAtTo: event.target.value, page: undefined })} aria-label="To" className="h-8 w-36 text-xs" />

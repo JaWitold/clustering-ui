@@ -153,7 +153,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
   const draftKey = draft?.ast && holes.length === 0 ? JSON.stringify(draft.ast) : null
   const fresh = validation !== null && validation.key === draftKey
   const diagnostics: Diagnostic[] = fresh ? validation.result.diagnostics : []
-  const errors = diagnostics.filter((d) => d.severity === 'error').length
+  const errors = diagnostics.filter((d) => d.severity === 'Error').length
 
   useEffect(() => {
     if (loading || draftKey === null) return
@@ -414,7 +414,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
                 {diagnostics.map((d, index) => (
                   <li key={`d${index}`}>
                     <button onClick={() => editor.current?.select({ path: d.path })} className="flex w-full items-start gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-muted">
-                      {d.severity === 'error' ? <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" /> : <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />}
+                      {d.severity === 'Error' ? <XCircle className="mt-0.5 size-4 shrink-0 text-destructive" /> : <AlertTriangle className="mt-0.5 size-4 shrink-0 text-warning" />}
                       <span className="min-w-0 text-sm">
                         <span className="text-foreground">{d.message}</span> <span className="font-mono text-xs text-muted-foreground">{d.code}</span>
                         {d.help.map((help) => (
@@ -446,7 +446,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
             {panel === 'test' && (
               <div className="flex flex-col gap-3">
                 <p className="text-xs text-muted-foreground">Run this draft on an offer. It reruns after every change; nothing is saved or sent.</p>
-                <OfferTestForm key={testOffer ?? ''} onSubmit={setTestOffer} busy={validating} label="Run test" initial={testOffer} program={selected} />
+                <OfferTestForm key={testOffer ?? ''} onSubmit={setTestOffer} busy={validating} label="Dry run" initial={testOffer} program={selected} />
                 {holes.length > 0 && testOffer && <p className="text-sm text-amber-800 dark:text-amber-300">Fill the empty sockets to run the test.</p>}
                 {test?.error && <p className="text-sm text-destructive">{test.error}</p>}
                 {test?.draft && (

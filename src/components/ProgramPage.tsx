@@ -1,17 +1,17 @@
 import React, { useEffect, useState } from 'react'
-import { ArrowLeft, Copy, MoreHorizontal, Pencil, RefreshCw, Trash2 } from 'lucide-react'
+import { ArrowLeft, Copy, MoreHorizontal, Pencil, RefreshCw, Trash2, X } from 'lucide-react'
 import type { AuctionSegment } from '../types/clustering'
 import { api } from '../api/client'
-import { programsApi, type ProgramCard, type ProgramEvaluation, type StrategyProgram } from '../api/strategyPrograms'
+import { DEFAULT_PROGRAM_SLUG, programsApi, type ProgramCard, type ProgramEvaluation, type StrategyProgram } from '../api/strategyPrograms'
 import type { Program } from '../strategyLanguage/ast'
 import { isValidName } from '../strategyLanguage/blocks'
 import type { SystemFunction } from '../strategyLanguage/catalog'
 import { runOf } from '../strategyLanguage/programs'
 import { href, navigate, useRoute } from '../router'
-import { ProgramOutline, Verdict } from './ProgramOutline'
+import { ProgramOutline, Verdict, type TraceView } from './ProgramOutline'
 import { programAst, programErrorText } from '../utils/pricing'
 import { ActionDialog, OfferTestForm, PricingBanner } from './pricingShared'
-import { Badge, Button, PageHeader, SegmentChip } from './ui'
+import { Badge, Button, PageHeader, SegmentChip, SegmentedControl } from './ui'
 import { Button as ShadcnButton } from './ui/button'
 import { Input } from './ui/input'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuTrigger } from './ui/dropdown-menu'
@@ -25,7 +25,11 @@ const ProgramLinks: React.FC<{ label: string; programs: ProgramCard[] }> = ({ la
       <span className="shrink-0 py-0.5">{label}</span>
       <div className="flex flex-wrap items-center gap-1.5 min-w-0">
         {programs.map((target) => (
-          <a key={target.id} href={href(['pricing', target.id])} className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-foreground hover:bg-muted/60 transition-colors">
+          <a
+            key={target.id}
+            href={href(['pricing', target.id])}
+            className="rounded-md border border-border bg-card px-2 py-0.5 font-mono text-foreground hover:bg-muted/60 transition-colors"
+          >
             {target.slug}
           </a>
         ))}
@@ -35,6 +39,7 @@ const ProgramLinks: React.FC<{ label: string; programs: ProgramCard[] }> = ({ la
 
 /** Program detail: flags, segments, callers/callees, readable rules and the taken path for a Graph offer (`?offer=`). */
 export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
+  const [traceView, setTraceView] = useState<TraceView>('taken')
   const { query } = useRoute()
   const offer = query.offer && /^\d+$/.test(query.offer) ? Number(query.offer) : null
 
@@ -49,10 +54,18 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
   const [dialogError, setDialogError] = useState<string | null>(null)
   const [copy, setCopy] = useState({ slug: '', name: '' })
   const [busy, setBusy] = useState(false)
+  const [defaultProgramId, setDefaultProgramId] = useState<number | null>(null)
 
   useEffect(() => {
     let stale = false
-    api.listAllSegments().then((list) => !stale && setSegments(list)).catch(console.error)
+    api
+      .listAllSegments()
+      .then((list) => !stale && setSegments(list))
+      .catch(console.error)
+    programsApi
+      .config(DEFAULT_PROGRAM_SLUG)
+      .then((parameter) => !stale && setDefaultProgramId(parameter ? Number(parameter.value) : null))
+      .catch(console.error)
     programsApi
       .get(programId)
       .then(async (program) => {
@@ -93,7 +106,9 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
         setEvaluation(result)
         const ran = result.trace?.programs.slice(1).map((entry) => entry.program) ?? []
         const details = await Promise.all(ran.map((entry) => (entry.id === null ? null : programsApi.get(entry.id))))
-        const ranDetails = await Promise.all(details.filter((detail): detail is StrategyProgram => detail !== null).map(async (detail) => ({ card: detail, ast: await programAst(detail) })))
+        const ranDetails = await Promise.all(
+          details.filter((detail): detail is StrategyProgram => detail !== null).map(async (detail) => ({ card: detail, ast: await programAst(detail) })),
+        )
         if (!stale) setCallees(ranDetails)
       })
       .catch((caught) => {
@@ -151,7 +166,11 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
     return (
       <div className="py-24 text-center flex flex-col items-center gap-3">
         <h1 className="text-lg font-semibold text-foreground">Program #{programId} could not be loaded</h1>
-        {error && <div className="max-w-md"><PricingBanner text={error} /></div>}
+        {error && (
+          <div className="max-w-md">
+            <PricingBanner text={error} />
+          </div>
+        )}
         <a href={href(['pricing'])} className="text-sm text-primary hover:underline inline-flex items-center gap-1">
           <ArrowLeft className="size-3.5" /> Back to Pricing
         </a>
@@ -160,6 +179,7 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
   }
 
   const pinned = program.segmentStrategies.map((mapping) => mapping.segment)
+  const applied = evaluation?.action === 'Cut' ? 'cut' : evaluation?.action === 'Hike' ? 'hike' : null
   const blockers = [
     pinned.length > 0 && `pinned to ${pinned.length} segment${pinned.length > 1 ? 's' : ''}`,
     program.callers.length > 0 && `called by ${program.callers.map((caller) => caller.slug).join(', ')}`,
@@ -176,7 +196,7 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
             <span className="font-mono text-xs text-muted-foreground">{program.slug}</span>
             <Badge variant="neutral">v{program.languageVersion}</Badge>
             {program.fixRequired && <Badge variant="destructive">Needs fix</Badge>}
-            {program.paidChangesAllowed && <Badge variant="warning">Paid changes</Badge>}
+            {program.paidChangesAllowed && <Badge variant="neutral">Paid changes</Badge>}
           </>
         }
         subtitle={program.description ?? undefined}
@@ -195,6 +215,7 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
               ) : (
                 <span className="py-0.5">none</span>
               )}
+              {defaultProgramId === program.id && <span className="shrink-0 py-0.5">· default for unpinned segments</span>}
             </div>
             <ProgramLinks label="Calls:" programs={program.callees} />
             <ProgramLinks label="Called by:" programs={program.callers} />
@@ -203,7 +224,7 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
         }
         actions={
           <>
-            <Button href={href(['pricing', program.id, 'edit'], { offer: offer ?? undefined })} variant="default">
+            <Button href={href(['pricing', program.id, 'edit'], { offer: offer ?? undefined })} variant="outline">
               <Pencil className="size-3.5" />
               <span>Edit</span>
             </Button>
@@ -264,7 +285,11 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
       <ActionDialog
         open={dialog === 'delete'}
         title={`Delete "${program.name}"?`}
-        description={blockers.length ? `It cannot be deleted while it is ${blockers.join(' and ')}.` : 'The program and its text are removed for good. Diagnostics recorded for it stay in the log.'}
+        description={
+          blockers.length
+            ? `It cannot be deleted while it is ${blockers.join(' and ')}.`
+            : 'The program and its text are removed for good. Diagnostics recorded for it stay in the log.'
+        }
         confirm="Delete"
         destructive
         busy={busy}
@@ -275,37 +300,96 @@ export const ProgramPage: React.FC<{ programId: number }> = ({ programId }) => {
       />
 
       {error && <PricingBanner text={error} onClose={() => setError(null)} />}
-      {!loaded.ast && <PricingBanner text="The saved text no longer parses in its language version, so its rules cannot be shown. Open the editor to fix it." />}
+      {!loaded.ast && (
+        <PricingBanner text="The saved text no longer parses in its language version, so its rules cannot be shown. Open the editor to fix it." />
+      )}
 
-      <div className="rounded-xl border border-border bg-card/70 p-4 flex flex-col gap-3">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <p className="text-xs text-muted-foreground">See what this program decides for an offer right now and highlight the rules it takes. Nothing is saved or sent.</p>
+      <section className="rounded-xl border border-border bg-card/70 p-4 flex flex-col gap-3" aria-label="Dry run">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[11px] uppercase tracking-wider text-muted-foreground">Dry run · no live changes</h2>
           {evaluation && (
             <Button variant="ghost" onClick={() => navigate(href(['pricing', program.id]), true)}>
-              Clear trace
+              <X className="size-3.5" />
+              <span>Clear</span>
             </Button>
           )}
         </div>
-        <div className="max-w-md">
-          <OfferTestForm key={offer ?? ''} initial={offer} busy={evaluating} label="Run test" program={program} onSubmit={(id) => navigate(href(['pricing', program.id], { offer: id }), true)} />
+        <div className="max-w-xl">
+          <OfferTestForm
+            key={offer ?? ''}
+            initial={offer}
+            busy={evaluating}
+            label="Dry run"
+            program={program}
+            onSubmit={(id) => navigate(href(['pricing', program.id], { offer: id }), true)}
+          />
         </div>
-        {evaluation && <Verdict evaluation={evaluation} />}
-      </div>
+        {evaluation && (
+          <div className="border-t border-border/70 pt-3">
+            <Verdict evaluation={evaluation} embedded />
+          </div>
+        )}
+      </section>
 
-      {loaded.ast && <ProgramOutline ast={loaded.ast} run={runOf(evaluation?.trace, program.slug)} functions={functions} />}
-
-      {callees.map((callee) => (
-        <section key={callee.card.id} className="flex flex-col gap-3 border-t border-border pt-4">
-          <h2 className="text-sm text-muted-foreground">
-            Then program{' '}
-            <a href={href(['pricing', callee.card.id], { offer: offer ?? undefined })} className="font-mono text-primary hover:underline">
-              {callee.card.slug}
-            </a>{' '}
-            ran <span>({callee.card.name})</span>
-          </h2>
-          {callee.ast && <ProgramOutline ast={callee.ast} run={runOf(evaluation?.trace, callee.card.slug)} functions={functions} />}
+      {loaded.ast && (
+        <section className="flex flex-col gap-4" aria-label={evaluation ? 'Execution trace' : 'Rules'}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-foreground">
+              {evaluation ? 'Execution trace' : 'Rules'}
+              {callees.length > 0 && (
+                <span className="font-normal text-muted-foreground"> · {[program.name, ...callees.map((callee) => callee.card.name)].join(' → ')}</span>
+              )}
+            </h2>
+            {evaluation && (
+              <SegmentedControl
+                value={traceView}
+                ariaLabel="Trace filter"
+                options={[
+                  { value: 'taken', label: 'Taken path' },
+                  { value: 'all', label: 'All rules' },
+                ]}
+                onChange={setTraceView}
+              />
+            )}
+          </div>
+          <TraceStep number={1} name={program.name}>
+            <ProgramOutline ast={loaded.ast} run={runOf(evaluation?.trace, program.slug)} functions={functions} traceView={traceView} applied={applied} />
+          </TraceStep>
+          {callees.map((callee, index) => (
+            <div key={callee.card.id} className="ml-3 border-l-2 border-border pl-4 sm:ml-5">
+              <TraceStep number={index + 2} name={callee.card.name} link={href(['pricing', callee.card.id], { offer: offer ?? undefined })}>
+                {callee.ast && (
+                  <ProgramOutline
+                    ast={callee.ast}
+                    run={runOf(evaluation?.trace, callee.card.slug)}
+                    functions={functions}
+                    traceView={traceView}
+                    applied={applied}
+                  />
+                )}
+              </TraceStep>
+            </div>
+          ))}
         </section>
-      ))}
+      )}
     </div>
   )
 }
+
+const TraceStep: React.FC<{ number: number; name: string; link?: string; children: React.ReactNode }> = ({ number, name, link, children }) => (
+  <div className="flex flex-col gap-2.5">
+    <h3 className="flex items-center gap-2 text-sm">
+      <Badge variant="neutral" className="font-mono tabular-nums">
+        {number}
+      </Badge>
+      {link ? (
+        <a href={link} className="font-medium text-foreground hover:underline">
+          {name}
+        </a>
+      ) : (
+        <span className="font-medium text-foreground">{name}</span>
+      )}
+    </h3>
+    {children}
+  </div>
+)

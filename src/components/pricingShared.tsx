@@ -16,7 +16,7 @@ const offerLine = (offer: GraphOffer) =>
 
 /** Picks a Graph offer (evaluations price Graph offers, not clustering's parser offers) from Graph v1 by product name or id; the button runs.
  * With `program`, a line under it says whether the engine runs that program for the picked offer. */
-export const OfferTestForm: React.FC<{ onSubmit: (offer: number) => void; busy: boolean; label: string; initial?: number | null; program?: { id: number; name: string } | null }> = ({
+export const OfferTestForm: React.FC<{ onSubmit: (offer: number) => void; busy: boolean; label: string; initial?: number | null; program?: SegmentLineProgram | null }> = ({
   onSubmit,
   busy,
   label,
@@ -130,7 +130,9 @@ export const OfferTestForm: React.FC<{ onSubmit: (offer: number) => void; busy: 
 }
 
 /** Whether the engine runs `program` for the offer: neutral when it does, a warning when the result is only a test. */
-export const OfferSegmentLine: React.FC<{ productId: string; offer: number; program: { id: number; name: string } }> = ({ productId, offer, program }) => {
+type SegmentLineProgram = { id: number; name: string; callers?: { slug: string }[] }
+
+export const OfferSegmentLine: React.FC<{ productId: string; offer: number; program: SegmentLineProgram }> = ({ productId, offer, program }) => {
   const [rows, setRows] = useState<OfferSegment[] | string | undefined>()
 
   useEffect(() => {
@@ -142,13 +144,22 @@ export const OfferSegmentLine: React.FC<{ productId: string; offer: number; prog
   if (rows === undefined) return <p className="text-xs text-muted-foreground">Checking the offer's segment…</p>
   if (typeof rows === 'string') return <p className="text-xs text-muted-foreground">Segment unknown: {rows}</p>
 
-  const state = offerSegmentState(rows, offer, program.id)
-  if (state.kind === 'in') {
+  const state = offerSegmentState(rows, offer, program.id, program.callers?.map((caller) => caller.slug))
+  if (state.kind === 'in' || state.kind === 'called') {
     return (
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Check className="size-3.5 shrink-0" />
         <span>
-          In segment <span className="font-medium text-foreground">{state.row.segment.name}</span>, which runs this program.
+          In segment <span className="font-medium text-foreground">{state.row.segment.name}</span>
+          {state.kind === 'called' ? (
+            <>
+              , whose program <span className="font-medium text-foreground">{state.row.strategyProgram!.name}</span> calls this one.
+            </>
+          ) : state.row.programSource === 'Default' ? (
+            ', which runs this program by default (none pinned).'
+          ) : (
+            ', which runs this program.'
+          )}
         </span>
       </p>
     )

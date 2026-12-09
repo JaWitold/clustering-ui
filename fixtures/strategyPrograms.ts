@@ -310,8 +310,8 @@ export function createStore(mappings: Row[] = []) {
   function validate(ast: Program, self: string | null, version: number): Diagnostic[] {
     const diagnostics: Diagnostic[] = []
     const available = functionsOf(version)
-    const error = (code: string, message: string, path: string, help: string[] = [], severity: 'error' | 'warning' = 'error') =>
-      diagnostics.push({ code, severity, category: severity === 'error' ? 'reference' : 'deprecation', message, template: message, parameters: {}, label: null, help, path, span: null, secondary: [], notes: [] })
+    const error = (code: string, message: string, path: string, help: string[] = [], severity: Diagnostic['severity'] = 'Error') =>
+      diagnostics.push({ code, severity, category: severity === 'Error' ? 'Reference' : 'Deprecation', message, template: message, parameters: {}, label: null, help, path, span: null, secondary: [], notes: [] })
     const reaches = (from: string, target: string, seen = new Set<string>()): boolean => {
       if (from === target) return true
       if (seen.has(from)) return false
@@ -323,22 +323,22 @@ export function createStore(mappings: Row[] = []) {
       if (node.type === 'sys_call') {
         const fn = available.find((candidate) => candidate.name === node.name)
         const removed = !fn && functionsOf(version - 1).find((candidate) => candidate.name === node.name)
-        if (removed) error('E0408', `function \`${node.name}\` does not exist in language version ${version}`, path, removed.replacement ? [`use \`${removed.replacement}()\``] : [])
-        else if (!fn) error('E0401', `unknown function \`${node.name}\``, path)
-        else if (fn.deprecatedSinceVersion != null) error('W1001', `function \`${node.name}\` is deprecated`, path, fn.replacement ? [`use \`${fn.replacement}()\` instead`] : [], 'warning')
+        if (removed) error('RemovedFunction', `function \`${node.name}\` does not exist in language version ${version}`, path, removed.replacement ? [`use \`${removed.replacement}()\``] : [])
+        else if (!fn) error('UnknownFunction', `unknown function \`${node.name}\``, path)
+        else if (fn.deprecatedSinceVersion != null) error('DeprecatedFunction', `function \`${node.name}\` is deprecated`, path, fn.replacement ? [`use \`${fn.replacement}()\` instead`] : [], 'Warning')
       }
       if (node.type === 'action') {
         for (const direction of ['cut', 'hike'] as const) {
           const name = node[direction]
           if (!name || strategies.some((s) => s.direction === direction && s.name === name)) continue
           const other = strategies.find((s) => s.name === name)
-          if (other) error('E0404', `\`${name}\` is a ${other.direction} strategy`, path, [`write \`${other.direction}::${name}\``])
-          else error('E0403', `unknown ${direction} strategy \`${name}\``, path)
+          if (other) error('StrategyDirection', `\`${name}\` is a ${other.direction} strategy`, path, [`write \`${other.direction}::${name}\``])
+          else error('UnknownStrategy', `unknown ${direction} strategy \`${name}\``, path)
         }
       }
       if (node.type === 'program_call') {
-        if (!bySlug(node.slug, version)) error('E0405', `unknown program \`${node.slug}\` in language version ${version}`, path)
-        else if (self && reaches(node.slug, self)) error('E0406', `program calls itself: ${self} → ${node.slug} → … → ${self}`, path)
+        if (!bySlug(node.slug, version)) error('UnknownProgram', `unknown program \`${node.slug}\` in language version ${version}`, path)
+        else if (self && reaches(node.slug, self)) error('ProgramCallsItself', `program calls itself: ${self} → ${node.slug} → … → ${self}`, path)
       }
     })
     return diagnostics
@@ -349,16 +349,16 @@ export function createStore(mappings: Row[] = []) {
     const ast: Program | null = body.ast ?? (typeof body.source === 'string' ? astOf(body.source) : null)
     const diagnostics: Diagnostic[] = ast
       ? validate(ast, self, ast.version)
-      : [{ code: 'E0201', severity: 'error', category: 'syntax', message: 'the mock parses only texts it printed itself; edit the blocks instead', template: '', parameters: {}, label: null, help: [], path: null, span: { line: 1, column: 1, start: 0, length: 1 }, secondary: [], notes: [] }]
+      : [{ code: 'MissingVersionHeader', severity: 'Error', category: 'Syntax', message: 'the mock parses only texts it printed itself; edit the blocks instead', template: '', parameters: {}, label: null, help: [], path: null, span: { line: 1, column: 1, start: 0, length: 1 }, secondary: [], notes: [] }]
     return {
       languageVersion: ast?.version ?? CURRENT_VERSION,
       ast,
       canonical: ast ? sourceOf(ast) : null,
       diagnostics,
       total: diagnostics.length,
-      rendering: diagnostics.map((d) => `${d.severity}[${d.code}]: ${d.message}\n${d.help.map((help) => `  = help: ${help}\n`).join('')}`).join('\n'),
+      rendering: diagnostics.map((d) => `${d.severity.toLowerCase()}[${d.code}]: ${d.message}\n${d.help.map((help) => `  = help: ${help}\n`).join('')}`).join('\n'),
       truncated: false,
-      valid: !diagnostics.some((d) => d.severity === 'error'),
+      valid: !diagnostics.some((d) => d.severity === 'Error'),
     }
   }
 
@@ -569,7 +569,7 @@ export function createStore(mappings: Row[] = []) {
       const body = await h.readBody(req)
       if (!Number.isInteger(body.offer) || body.offer <= 0) return h.invalid(res, 'offer', 'Offer not found.')
       const draft = body.source !== undefined || body.ast !== undefined ? compile(body, row?.slug ?? null) : null
-      if (draft && !draft.valid) return h.send(res, 422, draft.diagnostics.filter((d) => d.severity === 'error').map((d) => ({ field: body.ast ? 'ast' : 'source', message: `${d.message} [${d.code}]` })))
+      if (draft && !draft.valid) return h.send(res, 422, draft.diagnostics.filter((d) => d.severity === 'Error').map((d) => ({ field: body.ast ? 'ast' : 'source', message: `${d.message} [${d.code}]` })))
       const entry = { ...(row ?? { id: null, slug: 'draft', languageVersion: draft!.languageVersion, paidChangesAllowed: false }), ...(draft ? { ast: draft.ast } : {}) }
       return h.send(res, 200, evaluate(body.offer, entry as Entry))
     }
@@ -625,7 +625,7 @@ export function createStore(mappings: Row[] = []) {
     if (!validation.valid) {
       record('Save', created ? null : row, validation)
       const field = body.ast ? 'ast' : 'source'
-      return h.send(res, 422, validation.diagnostics.filter((d) => d.severity === 'error').map((d) => ({ field, message: `${d.message} [${d.code}]` })))
+      return h.send(res, 422, validation.diagnostics.filter((d) => d.severity === 'Error').map((d) => ({ field, message: `${d.message} [${d.code}]` })))
     }
     Object.assign(row, {
       name: body.name.trim(),
@@ -645,7 +645,7 @@ export function createStore(mappings: Row[] = []) {
     programs.push({ ...original, id: programs.length + 1, languageVersion: 2, ast, duplicatedFrom: original.id, fixRequired: false })
   }
   for (const copy of programs.filter((program) => program.languageVersion === 2)) {
-    copy.fixRequired = validate(copy.ast, copy.slug, 2).some((d) => d.severity === 'error')
+    copy.fixRequired = validate(copy.ast, copy.slug, 2).some((d) => d.severity === 'Error')
   }
 
   /** For the segment strategy mock: the pin a program id gives, or why it cannot be pinned. */
