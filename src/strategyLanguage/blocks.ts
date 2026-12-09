@@ -62,12 +62,14 @@ export const BLOCK_THEME = {
     missing: '#fb7185',
   },
 } as const
-export const FUNCTION_CATEGORIES: [string, string][] = [
-  ['price', 'Price and corridor'],
-  ['competitors', 'Competitors'],
-  ['price_changes', 'Price changes'],
-  ['margin', 'Margin'],
-  ['time', 'Time'],
+/** API category, palette label, block style (`sl_fn_<style>`). */
+export const FUNCTION_CATEGORIES: [string, string, string][] = [
+  ['PriceRange', 'Price and corridor', 'price'],
+  ['Competition', 'Competitors', 'competitors'],
+  ['PriceChanges', 'Price changes', 'price_changes'],
+  ['MarketActivity', 'Market activity', 'price_changes'],
+  ['Margin', 'Margin', 'margin'],
+  ['Time', 'Time', 'time'],
 ]
 
 export function isValidName(name: string): boolean {
@@ -200,7 +202,9 @@ export function defineBlocks(catalog: Catalog): void {
 
   const strategyOptions = (direction: string) => [
     ['no change', ''],
-    ...catalog.strategies.filter((strategy) => strategy.direction === direction).map((strategy) => [strategy.name, strategy.name]),
+    ...catalog.strategies
+      .filter((strategy) => strategy.direction === direction)
+      .map((strategy) => [strategy.worksWithoutFreeChanges ? strategy.name : `${strategy.name} (needs free changes)`, strategy.name]),
   ]
   const binary = (type: string, ops: string[], inputCheck: string | string[], output: string, style: string) => ({
     type,
@@ -391,13 +395,14 @@ export function defineFunctionBlocks(functions: SystemFunction[]): void {
   for (const name of functionBlocks) if (!functions.some((fn) => fn.name === name)) missingFunctionBlock(name)
   for (const fn of functions) {
     functionBlocks.add(fn.name)
-    const replacement = fn.deprecation?.replacement ? ` Use ${fn.deprecation.replacement}() instead.` : ''
+    const deprecated = fn.deprecatedSinceVersion !== null
+    const replacement = fn.replacement ? ` Use ${fn.replacement}() instead.` : ''
     Blockly.Blocks[FUNCTION_PREFIX + fn.name] = {
       init(this: Blockly.Block) {
-        this.appendDummyInput().appendField(new Blockly.FieldLabel(`${fn.name}()${fn.deprecation ? ' ⚠' : ''}`, 'sl-mono-text'))
-        this.setOutput(true, fn.returnType === 'bool' ? 'Boolean' : 'Number')
+        this.appendDummyInput().appendField(new Blockly.FieldLabel(`${fn.name}()${deprecated ? ' ⚠' : ''}`, 'sl-mono-text'))
+        this.setOutput(true, fn.resultType === 'bool' ? 'Boolean' : 'Number')
         this.setStyle('sl_function')
-        this.setTooltip(fn.deprecation ? `Deprecated since v${fn.deprecation.since}: ${fn.deprecation.note}.${replacement}` : `${fn.description} (${fn.returnType})`)
+        this.setTooltip(deprecated ? `Deprecated since v${fn.deprecatedSinceVersion}: ${fn.deprecationNote ?? ''}${replacement}` : `${fn.label}: ${fn.description} (${fn.resultType})`)
       },
     }
   }
@@ -442,10 +447,10 @@ export function toolbox(catalog: Catalog) {
         contents: [{ kind: 'block', type: 'sl_const', fields: { NAME: 'limit' }, inputs: { VALUE: { block: { type: 'sl_number' } } } }, ...blocks('sl_const_ref')],
       },
       { kind: 'sl_section', name: 'Market data' },
-      ...FUNCTION_CATEGORIES.map(([category, name]) => ({
+      ...FUNCTION_CATEGORIES.map(([category, name, style]) => ({
         kind: 'category',
         name,
-        categorystyle: `sl_fn_${category}`,
+        categorystyle: `sl_fn_${style}`,
         contents: blocks(...catalog.systemFunctions.filter((fn) => fn.category === category).map((fn) => FUNCTION_PREFIX + fn.name)),
       })),
     ],

@@ -9,7 +9,7 @@ if my_price_in_cents() < max_int and my_price_in_cents() > min_int then
     return stay
 end
 
-if has_mapped_margin() and mapped_margin_ratio() < big_decimal and free_price_changes() > aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa then
+if has_mapped_margin() and mapped_markup_ratio() < big_decimal and free_price_changes() > aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa then
     return stay
 end
 

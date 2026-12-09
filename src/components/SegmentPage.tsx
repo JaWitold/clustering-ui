@@ -11,7 +11,7 @@ import type {
 import { FEATURE_GROUPS } from '../types/clustering'
 import { api } from '../api/client'
 import { loadMovement } from '../api/movement'
-import { programsApi, type StrategyProgram } from '../api/strategyPrograms'
+import { programsApi, type ProgramCard } from '../api/strategyPrograms'
 import { href, navigate, useRoute } from '../router'
 import { addDays, errorMessage, segmentColor, segmentName, yesterday } from '../utils/drift'
 import { TRAITS, formatStrategyPair, money, suggestName } from '../utils/featureFormat'
@@ -51,7 +51,7 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
   const [totals, setTotals] = useState<SegmentMembershipTotals | null>(null)
   const [strategy, setStrategy] = useState<SegmentStrategy | null>(null)
   const [allStrategies, setAllStrategies] = useState<SegmentStrategy[]>([])
-  const [programs, setPrograms] = useState<StrategyProgram[] | null>(null)
+  const [programs, setPrograms] = useState<ProgramCard[] | null>(null)
   const [currentVersion, setCurrentVersion] = useState<number | null>(null)
   const [movement, setMovement] = useState<MovementSummary | null>(null)
 
@@ -99,7 +99,7 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
       programsApi
         .versions()
         .then(async (versions) => {
-          const current = versions.find((v) => v.current)?.version ?? versions[0]?.version ?? null
+          const current = versions.find((v) => v.current)?.number ?? versions[0]?.number ?? null
           setCurrentVersion(current)
           setPrograms(current ? await programsApi.list({ languageVersion: current }) : [])
         })
@@ -195,12 +195,11 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
     navigate(href(['segments', segmentId], next === 'leaving' ? { tab: 'movement' } : { tab: 'movement', sub: next }), true)
   }
 
-  const ownProgram = programs?.find((p) => p.segments.some((s) => s.id === segmentId))
+  const ownProgram = strategy?.strategyProgram
   const ownPricingLabel = ownProgram ? ownProgram.name : strategy && strategy.enabled ? formatStrategyPair(strategy.cutStrategy, strategy.hikeStrategy) : 'Global default'
   const pricingName = (id: number): string => {
-    const prog = programs?.find((p) => p.segments.some((s) => s.id === id))
-    if (prog) return prog.name
     const strat = allStrategies.find((s) => s.segment.id === id)
+    if (strat?.strategyProgram) return strat.strategyProgram.name
     if (strat && strat.enabled) return formatStrategyPair(strat.cutStrategy, strat.hikeStrategy)
     return 'Global default'
   }

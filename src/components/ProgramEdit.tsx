@@ -15,7 +15,7 @@ import {
   Search,
   XCircle,
 } from 'lucide-react'
-import { programsApi, type Diagnostic, type StrategyProgram, type Trace, type Validation } from '../api/strategyPrograms'
+import { programsApi, type Diagnostic, type ProgramEvaluation, type StrategyProgram, type Validation } from '../api/strategyPrograms'
 import type { Program } from '../strategyLanguage/ast'
 import { FUNCTION_CATEGORIES, isValidName } from '../strategyLanguage/blocks'
 import type { SystemFunction } from '../strategyLanguage/catalog'
@@ -39,14 +39,17 @@ import {
   EMPTY_PROGRAM,
   holeText,
   kindOfFunction,
+  loadEditorCatalog,
+  programAst,
   programErrorText,
-  publishCallable,
   sameJson,
 } from '../utils/pricing'
 import { OfferTestForm, PricingBanner } from './pricingShared'
 
 type Panel = 'problems' | 'test' | 'functions' | 'text'
 type TextMode = 'canonical' | 'ast'
+
+const sameOutcome = (a: ProgramEvaluation, b: ProgramEvaluation) => a.targetPrice === b.targetPrice && a.strategy === b.strategy && a.paid === b.paid
 
 const subscribeNarrowEditor = (cb: () => void) => {
   const mql = window.matchMedia('(max-width: 1023px)')
@@ -69,18 +72,20 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
   const [banner, setBanner] = useState<string | null>(null)
 
   const [loaded, setLoaded] = useState<Program>(EMPTY_PROGRAM)
+  const [savedAst, setSavedAst] = useState<Program | null>(null)
   const [draft, setDraft] = useState<EditorChange | null>(null)
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')
-  const [validation, setValidation] = useState<Validation | null>(null)
+  const [validation, setValidation] = useState<{ key: string; result: Validation } | null>(null)
+  const [rendering, setRendering] = useState(false)
   const [validating, setValidating] = useState(false)
   const [busy, setBusy] = useState(false)
   const [panel, setPanel] = useState<Panel>(initialOffer ? 'test' : 'problems')
   const [mobilePane, setMobilePane] = useState<'blocks' | 'panel'>('blocks')
   const [mobileToolboxOpen, setMobileToolboxOpen] = useState(false)
   const [fnSearch, setFnSearch] = useState('')
-  const [testOffer, setTestOffer] = useState<string | null>(initialOffer)
-  const [test, setTest] = useState<{ saved: Trace | null; draft: Trace | null; error: string | null } | null>(null)
+  const [testOffer, setTestOffer] = useState<number | null>(initialOffer && /^\d+$/.test(initialOffer) ? Number(initialOffer) : null)
+  const [test, setTest] = useState<{ saved: ProgramEvaluation | null; draft: ProgramEvaluation | null; error: string | null } | null>(null)
   const [textMode, setTextMode] = useState<TextMode>('canonical')
   const [paste, setPaste] = useState<string | null>(null)
   const [pasteError, setPasteError] = useState<string | null>(null)
@@ -96,30 +101,21 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
           setLoading(true)
           setBanner(null)
         }
-        return programsApi.versions()
+        return Promise.all([programsApi.versions(), programId !== null ? programsApi.get(programId) : null])
       })
-      .then(async (versions) => {
-        const current = versions.find((v) => v.current)?.version ?? versions[0]?.version ?? 1
-        const lists = await Promise.all(versions.map((v) => programsApi.list({ languageVersion: v.version })))
-        const flat = lists.flat()
-        if (stale) return
-
-        const target = programId !== null ? (flat.find((p) => p.id === programId) ?? null) : null
-        if (programId !== null && !target) {
-          setBanner(`Program #${programId} was not found.`)
-          setLoading(false)
-          return
-        }
-
+      .then(async ([versions, target]) => {
+        const current = versions.find((v) => v.current)?.number ?? versions[0]?.number ?? 1
         const activeVersion = target?.languageVersion ?? requestedVersion ?? current
-        publishCallable(flat.filter((p) => p.languageVersion === activeVersion))
-        const fns = await programsApi.systemFunctions(activeVersion)
+        const [catalog, ast] = await Promise.all([loadEditorCatalog(activeVersion), target ? programAst(target) : null])
         if (stale) return
+        if (target && !ast) setBanner('The saved text no longer parses, so the blocks start empty. Fix it from the Text tab of a copy, or rebuild it here.')
 
+        const base = ast ?? { ...EMPTY_PROGRAM, version: activeVersion }
         setVersion(activeVersion)
-        setFunctions(fns)
+        setFunctions(catalog.systemFunctions)
         setSelected(target)
-        setLoaded(structuredClone(target?.ast ?? { ...EMPTY_PROGRAM, version: activeVersion }))
+        setSavedAst(base)
+        setLoaded(structuredClone(base))
         setName(target?.name ?? '')
         setSlug(target?.slug ?? '')
         setValidation(null)
@@ -135,7 +131,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
     }
   }, [programId, requestedVersion])
 
-  const baseAst = selected?.ast ?? { ...EMPTY_PROGRAM, version }
+  const baseAst = savedAst ?? { ...EMPTY_PROGRAM, version }
   const baseName = selected?.name ?? ''
   const dirty = !loading && ((draft?.ast != null && !sameJson(draft.ast, baseAst)) || name !== baseName || (programId === null && slug !== ''))
 
@@ -155,8 +151,8 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
 
   const holes = draft?.holes ?? []
   const draftKey = draft?.ast && holes.length === 0 ? JSON.stringify(draft.ast) : null
-  const fresh = validation && draftKey !== null && JSON.stringify(validation.ast) === draftKey
-  const diagnostics: Diagnostic[] = fresh ? validation.diagnostics : []
+  const fresh = validation !== null && validation.key === draftKey
+  const diagnostics: Diagnostic[] = fresh ? validation.result.diagnostics : []
   const errors = diagnostics.filter((d) => d.severity === 'error').length
 
   useEffect(() => {
@@ -166,12 +162,12 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
       const ast = JSON.parse(draftKey) as Program
       setValidating(true)
       try {
-        const result = await programsApi.validate({ ast, program: selected?.id ?? null, mode: 'live' })
-        if (!cancelled) setValidation(result)
-        if (testOffer && result.diagnostics.every((d) => d.severity !== 'error')) {
+        const result = await programsApi.validate({ ast, program: selected?.id ?? null, mode: 'Live' })
+        if (!cancelled) setValidation({ key: draftKey, result })
+        if (testOffer && result.valid) {
           const [saved, drafted] = await Promise.all([
-            selected ? programsApi.evaluate({ offerId: testOffer, program: selected.id }) : Promise.resolve(null),
-            programsApi.evaluate({ offerId: testOffer, program: selected?.id, ast }),
+            selected ? programsApi.evaluate(selected.id, testOffer) : Promise.resolve(null),
+            programsApi.evaluateDraft(testOffer, { ast }),
           ])
           if (!cancelled) setTest({ saved, draft: drafted, error: null })
         }
@@ -191,7 +187,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
     if (!draft?.ast || holes.length) return setPanel('problems')
     setValidating(true)
     try {
-      setValidation(await programsApi.validate({ ast: draft.ast, program: selected?.id ?? null, mode: 'check' }))
+      setValidation({ key: JSON.stringify(draft.ast), result: await programsApi.validate({ ast: draft.ast, program: selected?.id ?? null, mode: 'Check' }) })
       setPanel('problems')
     } catch (caught) {
       setBanner(programErrorText(caught))
@@ -202,8 +198,8 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
 
   const save = async () => {
     if (!draft?.ast) return
-    if (selected && selected.segments.length > 0) {
-      const segmentList = selected.segments.map((s) => s.name || `Segment #${s.id}`).join(', ')
+    if (selected && selected.segmentStrategies.length > 0) {
+      const segmentList = selected.segmentStrategies.map((s) => s.segment.name || `Segment #${s.segment.id}`).join(', ')
       if (!window.confirm(`Save changes to "${name.trim()}"? It is currently used by: ${segmentList}.`)) return
     }
     setBusy(true)
@@ -225,7 +221,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
       navigate(href(['pricing']))
       return
     }
-    setLoaded(structuredClone(selected?.ast ?? { ...EMPTY_PROGRAM, version }))
+    setLoaded(structuredClone(baseAst))
     setName(selected?.name ?? '')
     setValidation(null)
     setTest(null)
@@ -249,7 +245,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
 
   const shownFunctions = useMemo(() => {
     const q = fnSearch.trim().toLowerCase()
-    return functions.filter((fn) => !q || fn.name.includes(q) || humanize(fn.name).toLowerCase().includes(q) || fn.description.toLowerCase().includes(q))
+    return functions.filter((fn) => !q || fn.name.includes(q) || humanize(fn.name).toLowerCase().includes(q) || fn.label.toLowerCase().includes(q) || fn.description.toLowerCase().includes(q))
   }, [functions, fnSearch])
 
   const marksKey = JSON.stringify([holes, diagnostics])
@@ -262,10 +258,10 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
   }, [marksKey])
 
   const highlight = useMemo(() => {
-    const result = test?.draft
-    if (!result) return []
-    const entry = result.programs[0]?.slug
-    return [...result.conditions.filter((c) => c.program === entry && c.result).map((c) => c.path), ...(result.programs[0]?.exit ? [result.programs[0].exit] : [])]
+    const trace = test?.draft?.trace
+    if (!trace) return []
+    const entry = trace.programs[0]?.program.slug
+    return [...trace.conditions.filter((c) => c.program === entry && c.result).map((c) => c.path), ...(trace.return?.program === entry ? [trace.return.path] : [])]
   }, [test])
 
   const status = holes.length
@@ -281,7 +277,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
             : { tone: 'text-emerald-700 dark:text-emerald-300 bg-emerald-500/10', icon: <CheckCircle2 className="size-3.5" />, text: dirty ? 'Valid · unsaved' : 'Valid · saved' }
 
   const canSave = dirty && !busy && !holes.length && !errors && fresh && name.trim() !== '' && (programId !== null || isValidName(slug))
-  const text = (fresh ? validation.text : null) ?? (!dirty ? (selected?.source ?? null) : null)
+  const text = (fresh ? validation.result.canonical : null) ?? (!dirty ? (selected?.source ?? null) : null)
 
   if (loading) {
     return (
@@ -436,21 +432,29 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
                     {fresh ? 'No problems found.' : 'Checking…'}
                   </li>
                 )}
+                {fresh && validation.result.rendering && (
+                  <li className="mt-2 border-t border-border pt-2">
+                    <button type="button" aria-expanded={rendering} onClick={() => setRendering((open) => !open)} className="px-2 text-xs font-medium text-muted-foreground hover:text-foreground">
+                      {rendering ? 'Hide compiler output' : 'Compiler output'}
+                    </button>
+                    {rendering && <pre className="mt-1.5 overflow-x-auto rounded-lg bg-muted/60 p-2.5 font-mono text-[11px] leading-4 text-foreground">{validation.result.rendering}</pre>}
+                  </li>
+                )}
               </ul>
             )}
 
             {panel === 'test' && (
               <div className="flex flex-col gap-3">
                 <p className="text-xs text-muted-foreground">Run this draft on an offer. It reruns after every change; nothing is saved or sent.</p>
-                <OfferTestForm key={testOffer ?? ''} onSubmit={(offerId) => setTestOffer(offerId)} busy={validating} label="Run test" initial={testOffer ?? ''} />
+                <OfferTestForm key={testOffer ?? ''} onSubmit={setTestOffer} busy={validating} label="Run test" initial={testOffer} program={selected} />
                 {holes.length > 0 && testOffer && <p className="text-sm text-amber-800 dark:text-amber-300">Fill the empty sockets to run the test.</p>}
                 {test?.error && <p className="text-sm text-destructive">{test.error}</p>}
                 {test?.draft && (
                   <>
-                    <Verdict trace={test.draft} compact title="Draft decides" />
-                    {test.saved && (
-                      <div className={sameJson(test.saved.outcome, test.draft.outcome) ? 'opacity-60' : ''}>
-                        <Verdict trace={test.saved} compact title={sameJson(test.saved.outcome, test.draft.outcome) ? 'Saved program · same result' : 'Saved program decided'} />
+                    <Verdict evaluation={test.draft} compact title={dirty ? 'Draft (not saved) decides' : 'Program decides'} />
+                    {test.saved && dirty && (
+                      <div className={sameOutcome(test.saved, test.draft) ? 'opacity-60' : ''}>
+                        <Verdict evaluation={test.saved} compact title={sameOutcome(test.saved, test.draft) ? 'Saved program · same result' : 'Saved program decided'} />
                       </div>
                     )}
                     <p className="text-xs text-muted-foreground">Glowing blocks: conditions that were true and the result this program returned.</p>
@@ -476,7 +480,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
                           <div key={fn.name} className="rounded-lg px-2 py-2 hover:bg-muted/60">
                             <div className="flex items-center gap-2">
                               <span className="text-sm text-foreground">{humanize(fn.name)}</span>
-                              {fn.deprecation && <span className="rounded bg-amber-500/15 px-1.5 text-[10px] text-amber-800 dark:text-amber-300">deprecated</span>}
+                              {fn.deprecatedSinceVersion !== null && <span className="rounded bg-amber-500/15 px-1.5 text-[10px] text-amber-800 dark:text-amber-300">deprecated</span>}
                               <span className="ml-auto shrink-0 text-[11px] text-muted-foreground">{kindOfFunction(fn)}</span>
                               <button
                                 type="button"
@@ -492,14 +496,14 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
                               </button>
                             </div>
                             <div className="font-mono text-xs text-muted-foreground">{fn.name}()</div>
-                            <p className="mt-0.5 text-xs text-muted-foreground">{fn.description}</p>
-                            {fn.deprecation && (
+                            <p className="mt-0.5 text-xs text-muted-foreground">{fn.label}: {fn.description}</p>
+                            {fn.deprecatedSinceVersion !== null && (
                               <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-300">
-                                {fn.deprecation.note}
-                                {fn.deprecation.replacement && (
+                                {fn.deprecationNote}
+                                {fn.replacement && (
                                   <>
                                     {' '}
-                                    · use <span className="font-mono">{fn.deprecation.replacement}()</span>
+                                    · use <span className="font-mono">{fn.replacement}()</span>
                                   </>
                                 )}
                               </p>
@@ -587,7 +591,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
                       {textMode === 'canonical'
                         ? holes.length
                           ? 'Fill the empty sockets first.'
-                          : 'No text for this version yet: the fixture backend only prints known programs.'
+                          : 'Checking…'
                         : 'No AST available yet.'}
                     </p>
                   )}

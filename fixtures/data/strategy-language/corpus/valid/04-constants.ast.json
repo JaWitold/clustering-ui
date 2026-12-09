@@ -169,7 +169,7 @@
               "op": "<",
               "left": {
                 "type": "sys_call",
-                "name": "mapped_margin_ratio",
+                "name": "mapped_markup_ratio",
                 "args": []
               },
               "right": {

@@ -4,7 +4,7 @@ import type { AuctionSegment, Centroid, Cluster, SegmentMembershipTotals, Segmen
 import { FEATURE_GROUPS } from '../types/clustering'
 import { api } from '../api/client'
 import { loadMovement } from '../api/movement'
-import { programsApi, type StrategyProgram } from '../api/strategyPrograms'
+import { programsApi, type ProgramCard } from '../api/strategyPrograms'
 import { href, navigate, useRoute } from '../router'
 import { addDays, errorMessage, segmentColor, segmentName, yesterday } from '../utils/drift'
 import { TRAITS, formatStrategyPair, money, standsOut } from '../utils/featureFormat'
@@ -17,6 +17,39 @@ const MOVEMENT_DAYS = 14
 const TEXT_SORTS = new Set(['segment', 'pricing'])
 
 /** Live segments overview: 6-column performance, stability & pricing summary, plus daily trends. */
+/** Pins a program to a segment's strategy mapping from the table; unpinning is reversible, so no confirmation. */
+const ProgramPin: React.FC<{ mapping: SegmentStrategy; programs: ProgramCard[]; onPinned: () => void }> = ({ mapping, programs, onPinned }) => {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const pick = async (value: string) => {
+    setBusy(true)
+    setError(null)
+    try {
+      await programsApi.pin(mapping.id, value === '' ? null : Number(value))
+      onPinned()
+    } catch (err) {
+      setError(errorMessage(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <span className={`inline-flex flex-col items-start gap-1 ${busy ? 'opacity-60 pointer-events-none' : ''}`}>
+      <SelectField
+        value={mapping.strategyProgram ? String(mapping.strategyProgram.id) : ''}
+        onChange={pick}
+        ariaLabel={`Program pinned to ${mapping.segment.name ?? `segment ${mapping.segment.id}`}`}
+        className="max-w-[15rem]"
+        options={[
+          { value: '', label: `No program · ${formatStrategyPair(mapping.cutStrategy, mapping.hikeStrategy)}` },
+          ...programs.map((program) => ({ value: String(program.id), label: `${program.name}${program.fixRequired ? ' · needs fix, cannot be pinned' : ''}` })),
+        ]}
+      />
+      {error && <span className="text-[11px] text-destructive">{error}</span>}
+    </span>
+  )
+}
+
 export const SegmentsView: React.FC = () => {
   const { query } = useRoute()
   const view = query.view === 'trends' ? 'trends' : 'compare'
@@ -24,7 +57,7 @@ export const SegmentsView: React.FC = () => {
   const [cluster, setCluster] = useState<Cluster | null | undefined>()
   const [totals, setTotals] = useState<SegmentMembershipTotals[]>([])
   const [strategies, setStrategies] = useState<SegmentStrategy[]>([])
-  const [programs, setPrograms] = useState<StrategyProgram[]>([])
+  const [programs, setPrograms] = useState<ProgramCard[]>([])
   const [movement, setMovement] = useState<MovementSummary | null>(null)
   const [sort, setSort] = useState<{ key: string; dir: 'asc' | 'desc' }>({ key: 'offers', dir: 'desc' })
   const [reload, setReload] = useState(0)
@@ -57,7 +90,7 @@ export const SegmentsView: React.FC = () => {
     programsApi
       .versions()
       .then((versions) => {
-        const current = versions.find((v) => v.current)?.version ?? versions[0]?.version
+        const current = versions.find((v) => v.current)?.number ?? versions[0]?.number
         return current ? programsApi.list({ languageVersion: current }) : []
       })
       .then(setPrograms)
@@ -99,15 +132,10 @@ export const SegmentsView: React.FC = () => {
   const segments = (cluster?.centroids ?? []).map((c) => c.segment)
   const totalsBySegment = new Map(totals.map((t) => [t.segmentId, t]))
   const strategyBySegment = new Map(strategies.map((s) => [s.segment.id, s]))
-  const programBySegment = new Map<number, StrategyProgram>()
-  for (const program of programs) {
-    for (const seg of program.segments) programBySegment.set(seg.id, program)
-  }
 
   const pricingLabel = (segmentId: number): string => {
-    const program = programBySegment.get(segmentId)
-    if (program) return program.name
     const strategy = strategyBySegment.get(segmentId)
+    if (strategy?.strategyProgram) return strategy.strategyProgram.name
     if (strategy) return formatStrategyPair(strategy.cutStrategy, strategy.hikeStrategy)
     return 'Global default'
   }
@@ -171,16 +199,15 @@ export const SegmentsView: React.FC = () => {
   }
 
   const pricingCell = (segmentId: number) => {
-    const program = programBySegment.get(segmentId)
-    if (program) {
+    const strategy = strategyBySegment.get(segmentId)
+    if (strategy && programs.length > 0) {
       return (
-        <span className="inline-flex items-center gap-2 text-foreground">
-          <span className="truncate">{program.name}</span>
-          {program.needsFix && <Badge variant="warning">Needs fix</Badge>}
+        <span className="inline-flex flex-wrap items-center gap-2">
+          <ProgramPin mapping={strategy} programs={programs} onPinned={load} />
+          {!strategy.enabled && <Badge variant="warning">Paused</Badge>}
         </span>
       )
     }
-    const strategy = strategyBySegment.get(segmentId)
     if (strategy) {
       const label = formatStrategyPair(strategy.cutStrategy, strategy.hikeStrategy)
       return (

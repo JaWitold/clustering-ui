@@ -2,14 +2,16 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import * as Blockly from 'blockly'
-import { fixtureCatalog } from '../src/strategyLanguage/catalog.ts'
+import { editorCatalog } from '../src/strategyLanguage/catalog.ts'
 import { CONNECTION_CHECKER, defineBlocks, foldNegations, isValidName } from '../src/strategyLanguage/blocks.ts'
 import { astToState, blockAt, normalizeNumber, stateToAst, type WorkspaceState } from '../src/strategyLanguage/mapping.ts'
 
 const corpus = new URL('../fixtures/data/strategy-language/corpus/valid/', import.meta.url)
 const cases = readdirSync(corpus).filter((file) => file.endsWith('.ast.json'))
 
-defineBlocks(fixtureCatalog)
+const data = (name: string) => JSON.parse(readFileSync(new URL(`../fixtures/data/strategy-language/${name}.json`, import.meta.url), 'utf8'))
+Object.assign(editorCatalog, { systemFunctions: data('system-functions'), strategies: data('strategies'), programs: data('programs') })
+defineBlocks(editorCatalog)
 
 function load(state: WorkspaceState): Blockly.Workspace {
   const workspace = new Blockly.Workspace({ plugins: { connectionChecker: CONNECTION_CHECKER } })

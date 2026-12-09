@@ -360,7 +360,7 @@
               "op": ">",
               "left": {
                 "type": "sys_call",
-                "name": "mapped_margin_ratio",
+                "name": "mapped_markup_ratio",
                 "args": []
               },
               "right": {
@@ -424,7 +424,7 @@
               "op": ">",
               "left": {
                 "type": "sys_call",
-                "name": "real_margin_ratio",
+                "name": "real_markup_ratio",
                 "args": []
               },
               "right": {

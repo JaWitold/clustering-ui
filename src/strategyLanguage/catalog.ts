@@ -1,13 +1,23 @@
-// Editor catalogue from fixture files; the real editor reads the same shapes from the API (graph-v2 plan, task 26).
-import systemFunctions from '../../fixtures/data/strategy-language/system-functions.json' with { type: 'json' }
-import strategies from '../../fixtures/data/strategy-language/strategies.json' with { type: 'json' }
-import programs from '../../fixtures/data/strategy-language/programs.json' with { type: 'json' }
+// Editor catalogue: the shapes of the strategy-language API (system functions, strategies) and the programs a program may call.
+import type { ProgramConstant } from './programs.ts'
 
-export type Deprecation = { since: number; note: string; replacement: string | null }
-export type SystemFunction = { number: number; name: string; returnType: string; category: string; description: string; deprecation: Deprecation | null }
-export type Strategy = { direction: string; number: number; name: string; worksWithoutFreeChanges: boolean }
-export type ProgramConstant = { name: string; type: string; value: string | boolean }
+export type SystemFunction = {
+  id: number
+  number: number
+  name: string
+  label: string
+  description: string
+  category: string
+  resultType: 'int' | 'decimal' | 'bool'
+  parameterTypes: string[]
+  sinceVersion: number
+  deprecatedSinceVersion: number | null
+  deprecationNote: string | null
+  replacement: string | null
+}
+export type Strategy = { direction: 'cut' | 'hike'; number: number; name: string; worksWithoutFreeChanges: boolean }
 export type CallableProgram = { slug: string; name: string; languageVersion: number; constants: ProgramConstant[] }
 export type Catalog = { systemFunctions: SystemFunction[]; strategies: Strategy[]; programs: CallableProgram[] }
 
-export const fixtureCatalog: Catalog = { systemFunctions, strategies, programs }
+/** Read by the Blockly blocks when they render; filled from the API by `loadEditorCatalog()` before an editor opens. */
+export const editorCatalog: Catalog = { systemFunctions: [], strategies: [], programs: [] }

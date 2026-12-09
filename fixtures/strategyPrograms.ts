@@ -1,15 +1,15 @@
-// Mock of the strategy programs API (graph-v2 plan tasks 23, 24, 25, 34): in memory, writes are lost on restart.
+// Mock of the graph-v2 strategy programs API, same contract as the real one: in memory, writes are lost on restart.
 // The evaluator and validator below are stand-ins for the backend ones; they cover the corpus programs, not the whole spec.
 import { readFileSync, readdirSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Action, Block, Expr, If, Program, ProgramCall } from '../src/strategyLanguage/ast.ts'
-import type { Diagnostic, StrategyProgram, Trace } from '../src/strategyLanguage/programs.ts'
+import type { Decision, Diagnostic, DiagnosticLogEntry, ProgramCard, ProgramEvaluation, StrategyProgram, TypedValue, Validation } from '../src/strategyLanguage/programs.ts'
 import type { Value } from '../src/strategyLanguage/describe.ts'
 import type { SystemFunction } from '../src/strategyLanguage/catalog.ts'
 
 type Row = Record<string, any>
 export type Helpers = {
-  send: (res: ServerResponse, status: number, body?: unknown) => void
+  send: (res: ServerResponse, status: number, body?: unknown, headers?: Record<string, string>) => void
   error: (res: ServerResponse, status: number, message: string) => void
   invalid: (res: ServerResponse, field: string, message: string) => void
   readBody: (req: IncomingMessage) => Promise<Row>
@@ -22,44 +22,20 @@ const corpusAst = (name: string): Program => json(`strategy-language/corpus/vali
 
 const functions: SystemFunction[] = json('strategy-language/system-functions.json')
 
-// Fixture story: v1 is the current version (engine parameter), v2 is being prepared. v2 drops `mapped_margin_ratio`,
-// deprecated in v1 (spec §12.5), so the v2 copy of the program that uses it is marked "needs fix" (spec U15, U19).
+// Fixture story: v1 is the current version (engine parameter), v2 is being prepared. v2 drops `mapped_markup_ratio`,
+// deprecated in v1, so the v2 copy of the program that uses it is marked "needs fix".
 export const CURRENT_VERSION = 1
-const REMOVED_IN_V2 = 'mapped_margin_ratio'
+const REMOVED_IN_V2 = 'mapped_markup_ratio'
 export const functionsOf = (version: number): SystemFunction[] =>
   version === 1
-    ? functions.map((fn) => (fn.name === REMOVED_IN_V2 ? { ...fn, deprecation: { since: 1, note: 'the mapped purchase price can differ from what we actually paid', replacement: 'real_margin_ratio' } } : fn))
+    ? functions.map((fn) =>
+        fn.name === REMOVED_IN_V2 ? { ...fn, deprecatedSinceVersion: 1, deprecationNote: 'the mapped purchase price can differ from what we actually paid', replacement: 'real_markup_ratio' } : fn,
+      )
     : version === 2
       ? functions.filter((fn) => fn.name !== REMOVED_IN_V2)
       : []
 const strategies: { direction: string; name: string; worksWithoutFreeChanges: boolean }[] = json('strategy-language/strategies.json')
-const segments: { id: number; name: string | null }[] = json('segments.json')
 const offers: { id: string; name: string; segment: number; functions: Record<string, Value> }[] = json('strategy-language/offers.json')
-const assignments: { offerId: string; productName: string | null; segment: { id: number } }[] = json('assignments.json')
-
-/** The scripted offers, or any offer of the clustering fixtures: its market facts are derived from the id, the same on every run. */
-function offerOf(id: string): (typeof offers)[number] | undefined {
-  const scripted = offers.find((candidate) => candidate.id === id)
-  const row = scripted ? undefined : assignments.find((candidate) => candidate.offerId === id)
-  if (!row) return scripted
-  let hash = 0
-  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
-  const price = 999 + (hash % 40) * 100
-  return {
-    id,
-    name: row.productName ?? `Offer ${id}`,
-    segment: row.segment.id,
-    functions: {
-      my_price_in_cents: price,
-      floor_in_cents: Math.round(price * 0.75),
-      ceiling_in_cents: Math.round(price * 1.3),
-      cheapest_competitor_price_in_cents: price + (((hash >>> 3) % 9) - 4) * 25,
-      competitors_in_reach: (hash >>> 5) % 8,
-      free_price_changes: (hash >>> 7) % 4,
-      since_last_change_in_seconds: 300 + ((hash >>> 9) % 48) * 300,
-    },
-  }
-}
 
 const num = (value: string): Expr => ({ type: 'literal', kind: 'int', value })
 const call = (name: string): Expr => ({ type: 'sys_call', name, args: [] })
@@ -161,6 +137,27 @@ for (const file of readdirSync(corpus).filter((name) => name.endsWith('.ast.json
   texts.set(JSON.stringify(json(`strategy-language/corpus/valid/${file}`)), readFileSync(new URL(file.replace('.ast.json', '.canonical.sl'), corpus), 'utf8'))
 }
 const textOf = (ast: Program) => texts.get(JSON.stringify(ast)) ?? null
+const astOf = (source: string): Program | null => {
+  for (const [ast, text] of texts) if (text.trim() === source.trim()) return JSON.parse(ast)
+  return null
+}
+/** shortcut: the mock has no parser or printer; an AST it cannot print gets a placeholder text that maps back to it. */
+const sourceOf = (ast: Program): string => {
+  const known = textOf(ast)
+  if (known !== null) return known
+  const placeholder = `version v${ast.version}\n\n# mock printer: program #${texts.size + 1}\n`
+  texts.set(JSON.stringify(ast), placeholder)
+  return placeholder
+}
+const caseName = (name: string) => name.replace(/(^|_)([a-z])/g, (_, __, c: string) => c.toUpperCase())
+const typed = (value: number | boolean | string): TypedValue =>
+  typeof value === 'boolean' ? { type: 'bool', value } : { type: Number.isInteger(Number(value)) && !String(value).includes('.') ? 'int' : 'decimal', value: String(value) }
+const hashOf = (text: string) => {
+  let hash = 0
+  for (const char of text) hash = (hash * 31 + char.charCodeAt(0)) >>> 0
+  return hash.toString(16).padStart(8, '0').repeat(8)
+}
+
 
 const DEFAULT_FUNCTIONS: Record<string, Value> = {
   my_price_in_cents: 1999,
@@ -180,10 +177,10 @@ const DEFAULT_FUNCTIONS: Record<string, Value> = {
   is_competitor_behind_vat_seller: false,
   has_mapped_margin: true,
   mapped_margin_in_cents: 210,
-  mapped_margin_ratio: '0.105',
+  mapped_markup_ratio: '0.105',
   has_real_margin: true,
   real_margin_in_cents: 180,
-  real_margin_ratio: '0.09',
+  real_markup_ratio: '0.09',
   my_price_changes_in_short_period: 1,
   competitor_price_changes_in_short_period: 4,
   my_average_daily_price_changes: '6.5',
@@ -191,28 +188,59 @@ const DEFAULT_FUNCTIONS: Record<string, Value> = {
   has_price_change_statistics: true,
 }
 
+/** The scripted offers by Graph offer id, or any other id: its market facts are derived from the id, the same on every run. */
+function offerOf(id: number): (typeof offers)[number] {
+  const scripted = offers.find((candidate) => candidate.id === String(id))
+  if (scripted) return scripted
+  const hash = Number.parseInt(hashOf(String(id)).slice(0, 8), 16)
+  const price = 999 + (hash % 40) * 100
+  return {
+    id: String(id),
+    name: `Offer ${id}`,
+    segment: 0,
+    functions: {
+      my_price_in_cents: price,
+      floor_in_cents: Math.round(price * 0.75),
+      ceiling_in_cents: Math.round(price * 1.3),
+      cheapest_competitor_price_in_cents: price + (((hash >>> 3) % 9) - 4) * 25,
+      competitors_in_reach: (hash >>> 5) % 8,
+      free_price_changes: (hash >>> 7) % 4,
+      since_last_change_in_seconds: 300 + ((hash >>> 9) % 48) * 300,
+    },
+  }
+}
+
 const now = () => new Date().toISOString().replace(/\.\d{3}Z$/, '+00:00')
-const SEED: [string, string, Program, number[]][] = [
-  ['standard', 'Standard', STANDARD_SEED, [6, 8]],
-  ['segment_busy', 'Busy auctions', corpusAst('10-program-call'), [7]],
-  ['night_pause', 'Night pause', NIGHT_PAUSE, [9]],
-  ['competitor_ladder', 'Competitor ladder', corpusAst('03-nested-blocks'), [10]],
-  ['cooldown_and_margin', 'Cooldown and margin guard', corpusAst('04-constants'), []],
+const SEED: [string, string, Program, number[], boolean][] = [
+  ['standard', 'Standard', STANDARD_SEED, [6, 8], false],
+  ['segment_busy', 'Busy auctions', corpusAst('10-program-call'), [7], true],
+  ['night_pause', 'Night pause', NIGHT_PAUSE, [9], false],
+  ['competitor_ladder', 'Competitor ladder', corpusAst('03-nested-blocks'), [10], false],
+  ['markup_guard', 'Markup guard', corpusAst('17-literal-bounds'), [], false],
+]
+export const CONFIG: Row[] = [
+  { id: 75, slug: 'price_engine.strategy_programs_enabled', type: 'Boolean', value: true, note: null },
+  { id: 76, slug: 'price_engine.over_budget_changes_enabled', type: 'Boolean', value: true, note: null },
+  { id: 78, slug: 'price_engine.default_strategy_program', type: 'Integer', value: 1, note: null },
 ]
 
-export function createStore() {
-  const programs: Row[] = SEED.map(([slug, name, ast, segmentIds], index) => ({
+/** `mappings` = the segment strategy rows of the clustering mock: a program is pinned through their `strategyProgram`. */
+export function createStore(mappings: Row[] = []) {
+  const programs: Row[] = SEED.map(([slug, name, ast, , paid], index) => ({
     id: index + 1,
     slug,
     name,
     description: null,
     languageVersion: 1,
-    needsFix: false,
+    fixRequired: false,
+    paidChangesAllowed: paid,
     ast,
-    segmentIds,
+    duplicatedFrom: null,
     createdAt: now(),
     updatedAt: now(),
   }))
+  const log: DiagnosticLogEntry[] = []
+  const config = structuredClone(CONFIG)
   const bySlug = (slug: string, version: number) => programs.find((program) => program.slug === slug && program.languageVersion === version)
 
   const callsOf = (ast: Program): string[] => {
@@ -220,29 +248,70 @@ export function createStore() {
     walk(ast, (node) => node.type === 'program_call' && found.add(node.slug))
     return [...found]
   }
-
-  const view = (row: Row): StrategyProgram => ({
+  const usesDeprecated = (row: Row) => {
+    let found = false
+    walk(row.ast, (node) => {
+      if (node.type === 'sys_call' && functionsOf(row.languageVersion).find((fn) => fn.name === node.name)?.deprecatedSinceVersion != null) found = true
+    })
+    return found
+  }
+  const card = (row: Row): ProgramCard => ({
     id: row.id,
     slug: row.slug,
     name: row.name,
-    description: row.description,
     languageVersion: row.languageVersion,
-    needsFix: row.needsFix,
-    source: textOf(row.ast),
-    ast: row.ast,
-    segments: row.segmentIds.map((id: number) => ({ id, name: segments.find((segment) => segment.id === id)?.name ?? null })),
-    calls: callsOf(row.ast),
-    calledBy: programs.filter((other) => other.languageVersion === row.languageVersion && callsOf(other.ast).includes(row.slug)).map((other) => other.slug),
+    fixRequired: row.fixRequired,
+    paidChangesAllowed: row.paidChangesAllowed,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   })
+  const pinnedTo = (row: Row) => mappings.filter((mapping) => mapping.strategyProgram?.id === row.id)
+  const callersOf = (row: Row) => programs.filter((other) => other.languageVersion === row.languageVersion && callsOf(other.ast).includes(row.slug))
+  const constantsOf = (ast: Program) =>
+    ast.constants.map((constant) => {
+      const value = constant.value
+      return value.type === 'literal' ? { name: constant.name, ...typed(value.kind === 'bool' ? value.value : String(value.value)) } : { name: constant.name, type: 'int', value: '?' }
+    })
 
-  // ------------------------------------------------------------------ validation (spec §11.2 codes)
+  const view = (row: Row): StrategyProgram => {
+    const source = sourceOf(row.ast)
+    return {
+      ...card(row),
+      description: row.description,
+      source,
+      sourceHash: hashOf(source),
+      duplicatedFrom: row.duplicatedFrom ? card(programs.find((p) => p.id === row.duplicatedFrom) ?? row) : null,
+      callees: callsOf(row.ast).flatMap((slug) => {
+        const callee = bySlug(slug, row.languageVersion)
+        return callee ? [card(callee)] : []
+      }),
+      callers: callersOf(row).map(card),
+      segmentStrategies: pinnedTo(row).map(({ id, segment, cutStrategy, hikeStrategy, lastFreeChangeCutStrategy, lastFreeChangeHikeStrategy, enabled }) => ({
+        id,
+        segment,
+        cutStrategy,
+        hikeStrategy,
+        lastFreeChangeCutStrategy,
+        lastFreeChangeHikeStrategy,
+        enabled,
+      })),
+      constants: constantsOf(row.ast) as StrategyProgram['constants'],
+    }
+  }
+
+  for (const [slug, , , segmentIds] of SEED) {
+    for (const mapping of mappings.filter((candidate) => segmentIds.includes(candidate.segment.id))) {
+      const row = bySlug(slug, CURRENT_VERSION)!
+      mapping.strategyProgram = { id: row.id, slug: row.slug, name: row.name }
+    }
+  }
+
+  // ------------------------------------------------------------------ validation
   function validate(ast: Program, self: string | null, version: number): Diagnostic[] {
     const diagnostics: Diagnostic[] = []
     const available = functionsOf(version)
     const error = (code: string, message: string, path: string, help: string[] = [], severity: 'error' | 'warning' = 'error') =>
-      diagnostics.push({ code, severity, category: severity === 'error' ? 'reference' : 'deprecation', message, label: null, help, path, span: null })
+      diagnostics.push({ code, severity, category: severity === 'error' ? 'reference' : 'deprecation', message, template: message, parameters: {}, label: null, help, path, span: null, secondary: [], notes: [] })
     const reaches = (from: string, target: string, seen = new Set<string>()): boolean => {
       if (from === target) return true
       if (seen.has(from)) return false
@@ -254,9 +323,9 @@ export function createStore() {
       if (node.type === 'sys_call') {
         const fn = available.find((candidate) => candidate.name === node.name)
         const removed = !fn && functionsOf(version - 1).find((candidate) => candidate.name === node.name)
-        if (removed) error('E0408', `function \`${node.name}\` does not exist in language version ${version}`, path, removed.deprecation?.replacement ? [`use \`${removed.deprecation.replacement}()\``] : [])
+        if (removed) error('E0408', `function \`${node.name}\` does not exist in language version ${version}`, path, removed.replacement ? [`use \`${removed.replacement}()\``] : [])
         else if (!fn) error('E0401', `unknown function \`${node.name}\``, path)
-        else if (fn.deprecation) error('W1001', `function \`${node.name}\` is deprecated`, path, fn.deprecation.replacement ? [`use \`${fn.deprecation.replacement}()\` instead`] : [], 'warning')
+        else if (fn.deprecatedSinceVersion != null) error('W1001', `function \`${node.name}\` is deprecated`, path, fn.replacement ? [`use \`${fn.replacement}()\` instead`] : [], 'warning')
       }
       if (node.type === 'action') {
         for (const direction of ['cut', 'hike'] as const) {
@@ -275,38 +344,75 @@ export function createStore() {
     return diagnostics
   }
 
-  // ------------------------------------------------------------------ evaluation (spec §9, §10.9)
-  class Stop {
-    reason: 'no_data' | 'arithmetic_error' | 'invalid_program'
-    at = where
-    constructor(reason: 'no_data' | 'arithmetic_error' | 'invalid_program') {
-      this.reason = reason
+  /** The body's program: `ast` as sent, or `source` looked up among the texts the mock knows. */
+  function compile(body: Row, self: string | null): Validation {
+    const ast: Program | null = body.ast ?? (typeof body.source === 'string' ? astOf(body.source) : null)
+    const diagnostics: Diagnostic[] = ast
+      ? validate(ast, self, ast.version)
+      : [{ code: 'E0201', severity: 'error', category: 'syntax', message: 'the mock parses only texts it printed itself; edit the blocks instead', template: '', parameters: {}, label: null, help: [], path: null, span: { line: 1, column: 1, start: 0, length: 1 }, secondary: [], notes: [] }]
+    return {
+      languageVersion: ast?.version ?? CURRENT_VERSION,
+      ast,
+      canonical: ast ? sourceOf(ast) : null,
+      diagnostics,
+      total: diagnostics.length,
+      rendering: diagnostics.map((d) => `${d.severity}[${d.code}]: ${d.message}\n${d.help.map((help) => `  = help: ${help}\n`).join('')}`).join('\n'),
+      truncated: false,
+      valid: !diagnostics.some((d) => d.severity === 'error'),
     }
   }
 
-  type Entry = { slug: string; ast: Program; id: number; name: string; languageVersion: number }
+  function record(event: DiagnosticLogEntry['event'], row: Row | null, validation: Validation) {
+    const source = validation.canonical ?? ''
+    for (const d of validation.diagnostics) {
+      log.unshift({
+        id: log.length + 1,
+        user: { id: 1, email: 'fixtures@example.test' },
+        createdAt: now(),
+        event,
+        program: row ? { id: row.id, slug: row.slug, name: row.name } : null,
+        sourceHash: hashOf(source),
+        sourceLength: source.length,
+        code: d.code,
+        severity: d.severity,
+        category: d.category,
+        message: d.message,
+        line: d.span?.line ?? null,
+        column: d.span?.column ?? null,
+        start: d.span?.start ?? null,
+        length: d.span?.length ?? null,
+        path: d.path,
+        total: validation.total,
+      } as DiagnosticLogEntry)
+    }
+  }
+
+  // ------------------------------------------------------------------ evaluation
+  class Stop {
+    kind: 'NoData' | 'ArithmeticError' | 'InvalidProgram'
+    at = where
+    fn: string | null
+    constructor(kind: 'NoData' | 'ArithmeticError' | 'InvalidProgram', fn: string | null = null) {
+      this.kind = kind
+      this.fn = fn
+    }
+  }
+
+  type Entry = { id: number | null; slug: string; ast: Program; languageVersion: number; paidChangesAllowed: boolean }
   // the expression being evaluated, so an interruption knows where it happened
-  let where: { program: string; path: string } | undefined
-  function evaluate(offerId: string, entry: Entry): Trace | null {
+  let where: { program: string; path: string } = { program: '', path: '' }
+  function evaluate(offerId: number, entry: Entry): ProgramEvaluation {
     const offer = offerOf(offerId)
-    if (!offer) return null
     const values: Record<string, Value> = { ...DEFAULT_FUNCTIONS, ...offer.functions }
     const price = Number(values.my_price_in_cents)
+    const floor = Number(values.floor_in_cents)
+    const ceiling = Number(values.ceiling_in_cents)
     const cheapest = values.cheapest_competitor_price_in_cents === null ? null : Number(values.cheapest_competitor_price_in_cents)
-    const direction = cheapest !== null && price > cheapest ? 'cut' : 'hike'
-    const trace: Trace = {
-      offer: { id: offer.id, name: offer.name, segment: segments.find((s) => s.id === offer.segment)?.name ?? `Segment ${offer.segment}`, priceInCents: price, cheapestCompetitorInCents: cheapest },
-      direction,
-      at: now(),
-      programs: [],
-      functions: {},
-      conditions: [],
-      decision: null,
-      outcome: { reason: 'stay' },
-    }
+    const action = cheapest === null || cheapest - price > 1 ? 'Hike' : price >= cheapest ? 'Cut' : 'None'
+    const trace: Decision = { action: null, return: null, interruption: null, programs: [], functionCalls: [], conditions: [] }
 
     const run = (program: Entry, overrides: Map<string, number | boolean>, depth: number): Action => {
-      if (depth > 8) throw new Stop('invalid_program')
+      if (depth > 8) throw new Stop('InvalidProgram')
       const constants = new Map<string, number | boolean>()
       const expr = (node: Expr): number | boolean => {
         switch (node.type) {
@@ -316,8 +422,8 @@ export function createStore() {
             return constants.get(node.name) ?? 0
           case 'sys_call': {
             const value = values[node.name] ?? null
-            trace.functions[node.name] = value
-            if (value === null) throw new Stop('no_data')
+            trace.functionCalls.push({ function: caseName(node.name), arguments: [], value: value === null ? null : typed(value) })
+            if (value === null) throw new Stop('NoData', caseName(node.name))
             return typeof value === 'string' ? Number(value) : value
           }
           case 'unary':
@@ -338,7 +444,7 @@ export function createStore() {
               case '-': return a - b
               case '*': return a * b
               default:
-                if (b === 0) throw new Stop('arithmetic_error')
+                if (b === 0) throw new Stop('ArithmeticError')
                 return a / b
             }
           }
@@ -348,8 +454,10 @@ export function createStore() {
         where = { program: program.slug, path: `/constants/${index}/value` }
         constants.set(constant.name, overrides.get(constant.name) ?? expr(constant.value))
       }
-      const entry: Trace['programs'][number] = { id: program.id, slug: program.slug, name: program.name, constants: Object.fromEntries(constants), overridden: [...overrides.keys()], exit: null, languageVersion: program.languageVersion }
-      trace.programs.push(entry)
+      trace.programs.push({
+        program: { id: program.id, slug: program.slug, languageVersion: program.languageVersion, sourceHash: hashOf(sourceOf(program.ast)) },
+        constants: Object.fromEntries([...constants].map(([name, value]) => [name, typed(value)])),
+      })
 
       type Found = { value: Action | ProgramCall; path: string }
       const block = (node: Block, path: string): Found | null => {
@@ -361,107 +469,123 @@ export function createStore() {
       }
       const ifStatement = (node: If, path: string): Found | null => {
         for (const [index, branch] of node.branches.entries()) {
-          where = { program: program.slug, path: `${path}/branches/${index}/condition` }
+          where = { program: program.slug, path: `${path}/branches/${index}` }
           const result = Boolean(expr(branch.condition))
-          trace.conditions.push({ program: program.slug, path: `${path}/branches/${index}/condition`, result })
+          trace.conditions.push({ program: program.slug, path: `${path}/branches/${index}`, span: null, result })
           if (result) return block(branch.block, `${path}/branches/${index}/block`)
         }
         return node.else ? block(node.else, `${path}/else`) : null
       }
       const found = block({ type: 'block', statements: program.ast.statements, result: program.ast.result }, '')!
-      entry.exit = found.path
       if (found.value.type === 'action') {
-        trace.decision = { program: program.slug, path: found.path, action: found.value }
+        trace.return = { program: program.slug, path: found.path, span: null }
         return found.value
       }
       const callee = bySlug(found.value.slug, program.languageVersion)
-      if (!callee) throw new Stop('invalid_program')
       where = { program: program.slug, path: found.path }
+      if (!callee) throw new Stop('InvalidProgram')
       return run(callee as Entry, new Map(found.value.overrides.map((override) => [override.name, expr(override.value)])), depth + 1)
     }
 
+    const result: ProgramEvaluation = { action, currentPrice: price, targetPrice: null, lowerPrice: floor, upperPrice: ceiling, competitorPrice: cheapest, strategy: null, paid: false, trace }
     try {
-      const action = run(entry, new Map(), 0)
-      const strategy = action[direction]
-      const free = Number(values.free_price_changes)
-      if (!action.cut && !action.hike) trace.outcome = { reason: 'stay' }
-      else if (!strategy) trace.outcome = { reason: 'direction_not_in_action' }
-      else if (free === 0) {
-        // the paid-changes limit defaults to 0 (spec §10.6)
-        trace.outcome = { reason: strategies.find((s) => s.direction === direction && s.name === strategy)?.worksWithoutFreeChanges ? 'paid_limit' : 'not_without_free_changes' }
-      } else {
-        // shortcut: every strategy targets one cent below the cheapest rival within the corridor; real formulas live in graph-v2
-        const target = direction === 'cut' ? Math.max(Number(values.floor_in_cents), (cheapest ?? price) - 1) : Math.min(Number(values.ceiling_in_cents), (cheapest ?? Number(values.ceiling_in_cents) + 1) - 1)
-        trace.outcome = target === price ? { reason: 'strategy_declined' } : { strategy, targetPriceInCents: target, paid: false }
-      }
+      const decided = run(entry, new Map(), 0)
+      trace.action = { cut: decided.cut, hike: decided.hike }
+      const strategy = action === 'Cut' ? decided.cut : action === 'Hike' ? decided.hike : null
+      if (!strategy) return result
+      result.strategy = caseName(strategy)
+      const paid = Number(values.free_price_changes) === 0
+      if (paid && !entry.paidChangesAllowed) return result
+      // shortcut: every strategy targets one cent below the cheapest rival within the corridor; real formulas live in graph-v2
+      const target = action === 'Cut' ? Math.max(floor, (cheapest ?? price) - 1) : Math.min(ceiling, (cheapest ?? ceiling + 1) - 1)
+      if (target !== price) Object.assign(result, { targetPrice: target, paid })
     } catch (caught) {
       if (!(caught instanceof Stop)) throw caught
-      trace.outcome = { reason: caught.reason, at: caught.at }
+      trace.interruption = { kind: caught.kind, program: caught.at.program, path: caught.at.path, span: null, function: caught.fn }
     }
-    return trace
-  }
-
-  function assign(segmentId: number, programId: number | null) {
-    for (const program of programs) program.segmentIds = program.segmentIds.filter((id: number) => id !== segmentId)
-    programs.find((program) => program.id === programId)?.segmentIds.push(segmentId)
+    return result
   }
 
   // ------------------------------------------------------------------ routes
+  const filterOf = (url: URL): Row => (url.searchParams.get('filter') ? JSON.parse(url.searchParams.get('filter')!) : {})
+  const page = <T,>(rows: T[], url: URL, res: ServerResponse, h: Helpers) => {
+    const perPage = Number(url.searchParams.get('per-page') ?? 20)
+    const index = Number(url.searchParams.get('page') ?? 0)
+    return h.send(res, 200, rows.slice(index * perPage, (index + 1) * perPage), {
+      'X-Pagination-Total-Count': String(rows.length),
+      'X-Pagination-Page-Count': String(Math.max(1, Math.ceil(rows.length / perPage))),
+      'X-Pagination-Current-Page': String(index + 1),
+      'X-Pagination-Per-Page': String(perPage),
+    })
+  }
+
   async function handle(req: IncomingMessage, url: URL, res: ServerResponse, h: Helpers) {
     const [resource, idPart, action] = url.pathname.split('/').slice(3)
     const method = req.method ?? 'GET'
-    const row = idPart ? programs.find((program) => program.id === Number(idPart)) : undefined
+    const row = idPart && /^\d+$/.test(idPart) ? programs.find((program) => program.id === Number(idPart)) : undefined
 
+    if (resource === 'config') {
+      const parameter = config.find((candidate) => candidate.id === Number(idPart))
+      if (!idPart && method === 'GET') return h.send(res, 200, config.filter((candidate) => candidate.slug.includes(url.searchParams.get('search') ?? '')))
+      if (!parameter) return h.error(res, 404, `No config parameter with id ${idPart}.`)
+      if (method !== 'PUT') return h.error(res, 405, 'Method not allowed.')
+      const body = await h.readBody(req)
+      Object.assign(parameter, { value: body.value, note: body.note ?? null })
+      return h.send(res, 200, parameter)
+    }
     if (resource === 'strategy-language' && method === 'GET' && idPart === 'versions') {
-      return h.send(res, 200, [1, 2].map((version) => {
-        const own = programs.filter((program) => program.languageVersion === version)
-        return { version, current: version === CURRENT_VERSION, programs: own.length, needsFix: own.filter((program) => program.needsFix).length }
-      }))
+      return h.send(res, 200, [1, 2].map((number) => ({ number, current: number === CURRENT_VERSION })))
     }
     if (resource === 'strategy-language' && method === 'GET' && idPart === 'system-functions') {
-      const filter = url.searchParams.get('filter') ? JSON.parse(url.searchParams.get('filter')!) : {}
-      return h.send(res, 200, functionsOf(Number(filter.languageVersion ?? CURRENT_VERSION)))
+      return h.send(res, 200, functionsOf(Number(filterOf(url).languageVersion ?? CURRENT_VERSION)))
     }
-    if (resource === 'strategy-programs' && idPart && !row) return h.error(res, 404, `No strategy program with id ${idPart}.`)
+    if (resource === 'strategy-language' && method === 'GET' && idPart === 'strategies') return h.send(res, 200, strategies)
 
     if (resource === 'strategy-program-validations' && method === 'POST') {
       const body = await h.readBody(req)
-      if (body.ast?.type !== 'program') return h.invalid(res, 'ast', 'This value should be a program AST.')
-      const diagnostics = validate(body.ast, programs.find((program) => program.id === body.program)?.slug ?? null, body.ast.version)
-      return h.send(res, 200, { ast: body.ast, text: textOf(body.ast), diagnostics, total: diagnostics.length, truncated: false })
+      const owner = programs.find((program) => program.id === body.program) ?? null
+      const validation = compile(body, owner?.slug ?? null)
+      if (body.mode === 'Check') record('Check', owner, validation)
+      return h.send(res, 200, validation)
     }
 
-    if (resource === 'strategy-program-evaluations' && method === 'POST') {
-      const body = await h.readBody(req)
-      const offer = offerOf(String(body.offerId ?? '').trim())
-      if (!offer) return h.invalid(res, 'offerId', `No offer ${body.offerId}.`)
-      // the engine runs programs of the current language version only
-      const saved = body.program ? programs.find((program) => program.id === body.program) : programs.find((program) => program.languageVersion === CURRENT_VERSION && program.segmentIds.includes(offer.segment))
-      if (!saved && !body.ast) return h.error(res, 409, `Offer ${offer.id} has no program assigned to its segment.`)
-      const entry = { ...(saved ?? { id: 0, slug: 'draft', name: 'Draft', languageVersion: body.ast.version }), ...(body.ast ? { ast: body.ast } : {}) } as Row
-      return h.send(res, 200, evaluate(offer.id, entry as never))
-    }
-
-    // provisional (graph-v2 task 35): one program per segment, among the programs the engine runs
-    if (resource === 'strategy-program-assignments' && method === 'PUT') {
-      const body = await h.readBody(req)
-      const target = body.program === null ? null : programs.find((program) => program.id === body.program && program.languageVersion === CURRENT_VERSION)
-      if (target === undefined) return h.invalid(res, 'program', 'Choose a program of the current language version, or null.')
-      assign(Number(idPart), target?.id ?? null)
-      return h.send(res, 200, { segment: Number(idPart), program: target?.id ?? null })
+    if (resource === 'strategy-program-diagnostics' && method === 'GET') {
+      const filter = filterOf(url)
+      const search = url.searchParams.get('search')?.toLowerCase()
+      const rows = log
+        .filter((entry) => !filter.program || entry.program?.id === Number(filter.program))
+        .filter((entry) => !filter.severity || entry.severity === filter.severity)
+        .filter((entry) => !filter.category || entry.category === filter.category)
+        .filter((entry) => !filter.code || entry.code === filter.code)
+        .filter((entry) => !filter.createdAtFrom || entry.createdAt >= filter.createdAtFrom)
+        .filter((entry) => !filter.createdAtTo || entry.createdAt <= filter.createdAtTo)
+        .filter((entry) => !search || entry.message.toLowerCase().includes(search) || !!entry.program?.name.toLowerCase().includes(search))
+      return page(rows, url, res, h)
     }
 
     if (resource !== 'strategy-programs') return h.error(res, 404, 'No route found.')
 
+    if ((idPart === 'evaluations' || (row && action === 'evaluations')) && method === 'POST') {
+      const body = await h.readBody(req)
+      if (!Number.isInteger(body.offer) || body.offer <= 0) return h.invalid(res, 'offer', 'Offer not found.')
+      const draft = body.source !== undefined || body.ast !== undefined ? compile(body, row?.slug ?? null) : null
+      if (draft && !draft.valid) return h.send(res, 422, draft.diagnostics.filter((d) => d.severity === 'error').map((d) => ({ field: body.ast ? 'ast' : 'source', message: `${d.message} [${d.code}]` })))
+      const entry = { ...(row ?? { id: null, slug: 'draft', languageVersion: draft!.languageVersion, paidChangesAllowed: false }), ...(draft ? { ast: draft.ast } : {}) }
+      return h.send(res, 200, evaluate(body.offer, entry as Entry))
+    }
+    if (idPart && !row) return h.error(res, 404, `No strategy program with id ${idPart}.`)
+
     if (!row && method === 'GET') {
-      const filter = url.searchParams.get('filter') ? JSON.parse(url.searchParams.get('filter')!) : {}
+      const filter = filterOf(url)
       const search = url.searchParams.get('search')?.toLowerCase()
       const rows = programs
         .filter((program) => !filter.languageVersion || program.languageVersion === Number(filter.languageVersion))
-        .filter((program) => !filter.needsFix || program.needsFix)
+        .filter((program) => filter.fixRequired === undefined || program.fixRequired === Boolean(Number(filter.fixRequired)))
+        .filter((program) => filter.paidChangesAllowed === undefined || program.paidChangesAllowed === Boolean(Number(filter.paidChangesAllowed)))
+        .filter((program) => filter.usesDeprecatedFunction === undefined || usesDeprecated(program) === Boolean(Number(filter.usesDeprecatedFunction)))
         .filter((program) => !search || program.name.toLowerCase().includes(search) || program.slug.includes(search))
         .sort((a, b) => a.name.localeCompare(b.name))
-      return h.send(res, 200, rows.map(view))
+      return page(rows.map(card), url, res, h)
     }
 
     if (!row && method === 'POST') {
@@ -469,24 +593,26 @@ export function createStore() {
       if (!/^[a-z][a-z0-9_]{0,63}$/.test(body.slug ?? '')) return h.invalid(res, 'slug', 'Use lowercase letters, digits and _, starting with a letter.')
       const version = Number(body.ast?.version ?? CURRENT_VERSION)
       if (bySlug(body.slug, version)) return h.invalid(res, 'slug', `A program \`${body.slug}\` already exists in language version ${version}.`)
-      return save({ id: Math.max(0, ...programs.map((p) => p.id)) + 1, slug: body.slug, languageVersion: version, needsFix: false, segmentIds: [], createdAt: now() }, body, res, h, true)
+      return save({ id: Math.max(0, ...programs.map((p) => p.id)) + 1, slug: body.slug, languageVersion: version, fixRequired: false, duplicatedFrom: null, createdAt: now() }, body, res, h, true)
     }
 
     if (row && !action && method === 'GET') return h.send(res, 200, view(row))
     if (row && !action && method === 'PUT') return save(row, await h.readBody(req), res, h, false)
 
     if (row && !action && method === 'DELETE') {
-      const callers = programs.filter((other) => other.languageVersion === row.languageVersion && callsOf(other.ast).includes(row.slug))
-      if (callers.length) return h.error(res, 409, `Program \`${row.slug}\` is called by ${callers.map((c) => `\`${c.slug}\``).join(', ')}.`)
-      if (row.segmentIds.length) return h.error(res, 409, `Program \`${row.slug}\` is assigned to ${row.segmentIds.length} segment(s).`)
+      const callers = callersOf(row)
+      if (callers.length) return h.error(res, 409, `The program is called by: ${callers.map((c) => c.slug).join(', ')}.`)
+      if (pinnedTo(row).length) return h.error(res, 409, `The program is pinned to ${pinnedTo(row).length} segment(s).`)
       programs.splice(programs.indexOf(row), 1)
       return h.send(res, 204)
     }
 
     if (row && action === 'copies' && method === 'POST') {
-      let slug = `${row.slug}_copy`
-      for (let n = 2; bySlug(slug, row.languageVersion); n++) slug = `${row.slug}_copy_${n}`
-      const copy = { ...structuredClone(row), id: Math.max(0, ...programs.map((p) => p.id)) + 1, slug, name: `${row.name} (copy)`, segmentIds: [], duplicatedFrom: row.id, createdAt: now(), updatedAt: now() }
+      const body = await h.readBody(req)
+      if (!/^[a-z][a-z0-9_]{0,63}$/.test(body.slug ?? '')) return h.invalid(res, 'slug', 'Use lowercase letters, digits and _, starting with a letter.')
+      if (bySlug(body.slug, row.languageVersion)) return h.invalid(res, 'slug', `A program \`${body.slug}\` already exists in language version ${row.languageVersion}.`)
+      if (!String(body.name ?? '').trim()) return h.invalid(res, 'name', 'This value should not be blank.')
+      const copy = { ...structuredClone(row), id: Math.max(0, ...programs.map((p) => p.id)) + 1, slug: body.slug, name: body.name.trim(), duplicatedFrom: row.id, createdAt: now(), updatedAt: now() }
       programs.push(copy)
       return h.send(res, 201, view(copy))
     }
@@ -495,28 +621,77 @@ export function createStore() {
 
   function save(row: Row, body: Row, res: ServerResponse, h: Helpers, created: boolean) {
     if (!String(body.name ?? '').trim()) return h.invalid(res, 'name', 'This value should not be blank.')
-    if (body.ast?.type !== 'program') return h.invalid(res, 'source', 'This value should be a program AST.')
-    const errors = validate(body.ast, row.slug, row.languageVersion).filter((d) => d.severity === 'error')
-    if (errors.length) return h.send(res, 422, errors.map((d) => ({ field: 'source', message: `${d.code}: ${d.message}` })))
-    // a copy that compiles again is no longer "needs fix" (spec U15)
-    Object.assign(row, { name: body.name.trim(), description: body.description ?? null, ast: { ...body.ast, version: row.languageVersion }, needsFix: false, updatedAt: now() })
+    const validation = compile(body, row.slug)
+    if (!validation.valid) {
+      record('Save', created ? null : row, validation)
+      const field = body.ast ? 'ast' : 'source'
+      return h.send(res, 422, validation.diagnostics.filter((d) => d.severity === 'error').map((d) => ({ field, message: `${d.message} [${d.code}]` })))
+    }
+    Object.assign(row, {
+      name: body.name.trim(),
+      description: body.description ?? null,
+      paidChangesAllowed: body.paidChangesAllowed ?? row.paidChangesAllowed ?? false,
+      ast: { ...validation.ast!, version: row.languageVersion },
+      fixRequired: false,
+      updatedAt: now(),
+    })
     if (created) programs.push(row)
     h.send(res, created ? 201 : 200, view(row))
   }
 
-  // v2 = what the copy command (graph-v2 task 37) leaves: every v1 program copied, unassigned, "needs fix" when it does not compile
+  // v2 = what the version copy command leaves: every v1 program copied, unpinned, "needs fix" when it does not compile
   for (const original of programs.filter((program) => program.languageVersion === 1)) {
     const ast = { ...structuredClone(original.ast), version: 2 }
-    programs.push({ ...original, id: programs.length + 1, languageVersion: 2, ast, segmentIds: [], duplicatedFrom: original.id, needsFix: false })
+    programs.push({ ...original, id: programs.length + 1, languageVersion: 2, ast, duplicatedFrom: original.id, fixRequired: false })
   }
   for (const copy of programs.filter((program) => program.languageVersion === 2)) {
-    copy.needsFix = validate(copy.ast, copy.slug, 2).some((d) => d.severity === 'error')
+    copy.fixRequired = validate(copy.ast, copy.slug, 2).some((d) => d.severity === 'error')
   }
 
-  return { handle, evaluate: (offerId: string, slug: string, version = CURRENT_VERSION) => evaluate(offerId, bySlug(slug, version) as never), validate, assign, segmentsOf: (slug: string) => bySlug(slug, CURRENT_VERSION)?.segmentIds as number[] }
+  /** For the segment strategy mock: the pin a program id gives, or why it cannot be pinned. */
+  const pin = (id: number): Row | string => {
+    const program = programs.find((candidate) => candidate.id === id)
+    if (!program) return 'This strategy program does not exist.'
+    if (program.fixRequired) return 'This program needs a fix before it can be pinned.'
+    return { id: program.id, slug: program.slug, name: program.name }
+  }
+
+  /** `GET …/clustering/products/{id}/offer-segments` over the given auctions: the segment's enabled pin, else the default program; `graphOffer` maps an auction to its Graph offer. */
+  function offerSegments(rows: Row[], graphOffer: (offerId: string) => number | null) {
+    const fallback = programs.find((program) => program.id === Number(config.find((parameter) => parameter.slug === 'price_engine.default_strategy_program')?.value)) ?? null
+    return rows.map((row) => {
+      const pinned = mappings.find((mapping) => mapping.enabled !== false && mapping.segment.id === row.segment.id)?.strategyProgram ?? null
+      const program = pinned ? (programs.find((candidate) => candidate.id === pinned.id) ?? null) : fallback
+      const id = graphOffer(row.offerId)
+      return {
+        offerId: row.offerId,
+        productName: row.productName ?? null,
+        clusterId: row.cluster.id,
+        segment: { id: row.segment.id, name: row.segment.name },
+        strategyProgram: program && { id: program.id, slug: program.slug, name: program.name, languageVersion: program.languageVersion },
+        programSource: program ? (pinned ? 'Pinned' : 'Default') : null,
+        platformOffer: id === null ? null : { platform: 'Eneba', id },
+      }
+    })
+  }
+
+  /** Graph v1 `GET /eneba-offers?search=` over the scripted offers: search matches the offer id or words of the product name. */
+  function graphOffers(search: string) {
+    const words = search.trim().toLowerCase().split(/\s+/).filter(Boolean)
+    return offers
+      .filter((offer) => offer.id === search.trim() || words.every((word) => offer.name.toLowerCase().includes(word)))
+      .map((offer) => ({
+        id: Number(offer.id),
+        price: Number({ ...DEFAULT_FUNCTIONS, ...offer.functions }.my_price_in_cents) / 100,
+        enebaProducts: { name: offer.name },
+        enebaSellers: { name: 'Digital Imperium' },
+      }))
+  }
+
+  return { handle, pin, graphOffers, offerSegments, evaluate: (offerId: number, slug: string, version = CURRENT_VERSION) => evaluate(offerId, bySlug(slug, version) as never), validate }
 }
 
-/** Calls `visit` on every AST node with its JSON Pointer (spec §6.2). */
+/** Calls `visit` on every AST node with its JSON Pointer. */
 function walk(node: unknown, visit: (node: Row, path: string) => unknown, path = ''): void {
   if (Array.isArray(node)) return node.forEach((item, index) => walk(item, visit, `${path}/${index}`))
   if (!node || typeof node !== 'object') return

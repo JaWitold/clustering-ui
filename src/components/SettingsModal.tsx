@@ -32,7 +32,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, isConnecte
 
   if (!isOpen) return null
 
-  const dirty = config.baseUrl.trim() !== initial.baseUrl.trim() || config.token.trim() !== initial.token.trim()
+  const dirty =
+    config.baseUrl.trim() !== initial.baseUrl.trim() ||
+    config.v1BaseUrl.trim() !== initial.v1BaseUrl.trim() ||
+    config.token.trim() !== initial.token.trim()
 
   const handleTestConnection = async () => {
     setTestStatus({ loading: true })
@@ -93,7 +96,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, isConnecte
           {/* Base URL */}
           <div>
             <label htmlFor="settings-base-url" className="block text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">
-              API Base URL
+              API Base URL (v2.0)
             </label>
             <Input
               id="settings-base-url"
@@ -101,6 +104,21 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, isConnecte
               value={config.baseUrl}
               onChange={(e) => setConfig({ ...config, baseUrl: e.target.value })}
               placeholder="http://localhost:2080/v2.0"
+              className="h-9 px-3.5 font-mono text-xs"
+            />
+          </div>
+
+          {/* Main Panel Base URL (v1.0) */}
+          <div>
+            <label htmlFor="settings-v1-base-url" className="block text-[11px] font-semibold text-muted-foreground uppercase tracking-wider mb-1.5">
+              Main Panel API URL (v1.0)
+            </label>
+            <Input
+              id="settings-v1-base-url"
+              type="text"
+              value={config.v1BaseUrl}
+              onChange={(e) => setConfig({ ...config, v1BaseUrl: e.target.value })}
+              placeholder="http://localhost/v1.0"
               className="h-9 px-3.5 font-mono text-xs"
             />
           </div>
@@ -161,14 +179,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, isConnecte
                   <span className="text-muted-foreground">Presets:</span>
                   <button
                     type="button"
-                    onClick={() => setConfig({ ...config, baseUrl: 'http://localhost:2080/v2.0' })}
+                    onClick={() => setConfig({ ...config, baseUrl: 'http://localhost:2080/v2.0', v1BaseUrl: 'http://localhost/v1.0' })}
                     className="text-primary hover:underline"
                   >
                     Local API
                   </button>
                   <button
                     type="button"
-                    onClick={() => setConfig({ ...config, baseUrl: '/v2.0' })}
+                    onClick={() => setConfig({ ...config, baseUrl: '/v2.0', v1BaseUrl: '/v1.0' })}
                     className="text-primary hover:underline"
                   >
                     Vite Proxy

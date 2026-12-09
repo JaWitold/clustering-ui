@@ -3,27 +3,44 @@ import { ArrowLeft, ArrowRight, ChevronDown, RefreshCw } from 'lucide-react'
 import type { AssignmentChange, AuctionDynamics, AuctionSegment, Cluster, ClusterAssignment, ClusterMembership, FeatureVectorRow } from '../types/clustering'
 import { FEATURE_GROUPS } from '../types/clustering'
 import { ApiError, api } from '../api/client'
-import { programsApi, type Trace } from '../api/strategyPrograms'
-import { href } from '../router'
+import { programsApi, type OfferSegment, type ProgramCard, type ProgramEvaluation, type StrategyProgram } from '../api/strategyPrograms'
+import type { Program } from '../strategyLanguage/ast'
+import type { SystemFunction } from '../strategyLanguage/catalog'
+import { runOf } from '../strategyLanguage/programs'
+import { programAst } from '../utils/pricing'
+import { href, navigate, useRoute } from '../router'
 import { addDays, errorMessage, segmentColor, segmentName, signed, yesterday } from '../utils/drift'
 import { money } from '../utils/featureFormat'
 import { compareCategoryFingerprints, extractOfferVectorArrays } from '../utils/fingerprint'
 import { extractScalerScales } from '../utils/vectorProjection'
 import { OfferOutlook, TRAIL_DAYS } from './OfferOutlook'
-import { Verdict } from './ProgramOutline'
+import { ProgramOutline, Verdict } from './ProgramOutline'
 import { SegmentFingerprintRadar } from './SegmentFingerprintRadar'
-import { Badge, Button, CopyUuid, ErrorBox, SegmentChip } from './ui'
+import { Badge, Button, CopyUuid, ErrorBox, SegmentChip, SelectField } from './ui'
+import { OfferTestForm } from './pricingShared'
 import { Card } from './ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible'
 
-type Decision = { trace: Trace } | { none: string }
+type Decision = { evaluation: ProgramEvaluation } | { none: string }
 
 const CARD = 'bg-card/85 p-5'
 const LABEL = 'text-[11px] uppercase tracking-wider text-muted-foreground'
 
 /** One offer: price decision focal point, integrated segment & stability summary, restrained 30-day outlook, and historical sales baseline. */
 export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
+  const { query } = useRoute()
+  const typedGraphOffer = query.graphOffer && /^\d+$/.test(query.graphOffer) ? Number(query.graphOffer) : null
+  const clusterId = query.cluster && /^\d+$/.test(query.cluster) ? Number(query.cluster) : undefined
+  const [clusters, setClusters] = useState<Cluster[]>([])
+  const [programs, setPrograms] = useState<ProgramCard[]>([])
   const [assignment, setAssignment] = useState<ClusterAssignment | null | undefined>()
+  const [offerSegment, setOfferSegment] = useState<OfferSegment | null | string | undefined>()
+  const deciding = typeof offerSegment === 'object' && offerSegment !== null ? offerSegment : null
+  const programId = query.program && /^\d+$/.test(query.program) ? Number(query.program) : (deciding?.strategyProgram?.id ?? null)
+  const graphOffer = typedGraphOffer ?? deciding?.platformOffer?.id ?? null
+  const [rules, setRules] = useState<{ program: StrategyProgram; ast: Program | null; functions: SystemFunction[] } | null>(null)
+  const [rulesOpen, setRulesOpen] = useState(false)
+  const [evaluating, setEvaluating] = useState(false)
   const [membership, setMembership] = useState<ClusterMembership | null>(null)
   const [vectorData, setVectorData] = useState<{ offerId: string; cluster: Cluster | null; vectors: FeatureVectorRow[] }>({
     offerId,
@@ -81,28 +98,90 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
     // The outlook and the decision are extras: when one is missing the rest of the page still answers.
     api.offerAuctionDynamics(offerId, { from: addDays(day, -(TRAIL_DAYS - 1)), to: day }).then(guard(setTrail)).catch(guard(() => setTrail([])))
     api.listAssignmentChanges({ offerId, 'per-page': 100 }).then(guard((res) => setChanges(res.changes))).catch(console.error)
-    programsApi
-      .evaluate({ offerId })
-      .then(guard((trace) => setDecision({ trace })))
-      .catch(
-        guard((err) =>
-          setDecision({
-            none:
-              err instanceof ApiError && err.status === 409
-                ? 'default'
-                : err instanceof ApiError && err.status === 404
-                  ? 'This backend cannot preview price decisions yet.'
-                  : err instanceof Error
-                    ? err.message
-                    : 'The decision could not be loaded.',
-          }),
-        ),
-      )
-
     return () => {
       stale = true
     }
   }, [offerId])
+
+  useEffect(() => {
+    let stale = false
+    api
+      .listClusters({ 'per-page': 50 })
+      .then((list) => !stale && setClusters(list.filter((cluster) => cluster.marking !== 'Retired')))
+      .catch(console.error)
+    programsApi
+      .versions()
+      .then(async (versions) => {
+        const current = versions.find((v) => v.current)?.number ?? versions[0]?.number
+        const list = current ? await programsApi.list({ languageVersion: current }) : []
+        if (!stale) setPrograms(list)
+      })
+      .catch(console.error)
+    return () => {
+      stale = true
+    }
+  }, [])
+
+  const productId = assignment?.productId
+  useEffect(() => {
+    if (!productId) return
+    const controller = new AbortController()
+    Promise.resolve().then(() => setOfferSegment(undefined))
+    programsApi
+      .offerSegments(productId, clusterId, controller.signal)
+      .then((rows) => setOfferSegment(rows.find((row) => row.offerId === offerId) ?? null))
+      .catch((err) => !controller.signal.aborted && setOfferSegment(errorMessage(err)))
+    return () => controller.abort()
+  }, [productId, clusterId, offerId])
+
+  useEffect(() => {
+    if (programId === null) return
+    let stale = false
+    programsApi
+      .get(programId)
+      .then(async (program) => {
+        const [ast, functions] = await Promise.all([programAst(program), programsApi.systemFunctions(program.languageVersion)])
+        if (!stale) setRules({ program, ast, functions })
+      })
+      .catch(console.error)
+    return () => {
+      stale = true
+    }
+  }, [programId])
+
+  useEffect(() => {
+    Promise.resolve().then(() => setDecision(null))
+  }, [graphOffer, programId, clusterId])
+
+  const evaluate = (id: number) => {
+    if (programId === null) return
+    if (id !== graphOffer) setDecisionQuery({ graphOffer: id })
+    setEvaluating(true)
+    programsApi
+      .evaluate(programId, id)
+      .then((evaluation) => setDecision({ evaluation }))
+      .catch((err) =>
+        setDecision({
+          none:
+            err instanceof ApiError && err.status === 409
+              ? 'The price engine does not price this offer: nothing on sale, or the price rules exclude it.'
+              : err instanceof ApiError && err.status === 422
+                ? `Graph offer ${id} not found.`
+                : errorMessage(err),
+        }),
+      )
+      .finally(() => setEvaluating(false))
+  }
+
+  const setDecisionQuery = (next: { graphOffer?: number; program?: number; cluster?: number | null }) =>
+    navigate(
+      href(['offers', offerId], {
+        graphOffer: next.graphOffer ?? typedGraphOffer ?? undefined,
+        program: next.program ?? query.program,
+        cluster: next.cluster === undefined ? clusterId : (next.cluster ?? undefined),
+      }),
+      true,
+    )
 
   const offerComparison = useMemo(() => {
     if (!assignment || vectorData.offerId !== offerId || !vectorData.cluster || vectorData.vectors.length === 0) {
@@ -132,13 +211,8 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
   }, [assignment, offerId, vectorData])
 
   const corridor = useMemo(() => {
-    if (decision && 'trace' in decision) {
-      const trace = decision.trace
-      const fn = trace.functions ?? {}
-      const us = trace.offer.priceInCents
-      const rival = trace.offer.cheapestCompetitorInCents
-      const rawFloor = typeof fn.floor_in_cents === 'number' ? fn.floor_in_cents : undefined
-      const rawCeiling = typeof fn.ceiling_in_cents === 'number' ? fn.ceiling_in_cents : undefined
+    if (decision && 'evaluation' in decision) {
+      const { currentPrice: us, competitorPrice: rival, lowerPrice: rawFloor, upperPrice: rawCeiling } = decision.evaluation
       const minRef = Math.min(us, rival ?? us)
       const maxRef = Math.max(us, rival ?? us)
       const floor = rawFloor ?? Math.round(minRef * 0.82)
@@ -147,7 +221,7 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
         us,
         rival,
         floor,
-        ceiling: Math.max(ceiling, floor + 200),
+        ceiling,
       }
     }
     return null
@@ -175,7 +249,7 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
   }
 
   const latest = trail && trail.length > 0 ? trail[trail.length - 1] : null
-  const program = decision && 'trace' in decision ? decision.trace.programs[0] : null
+  const program = programs.find((candidate) => candidate.id === programId) ?? null
   const hasSales = !!membership && (membership.unitsSold !== 0 || membership.revenue !== 0 || membership.profit !== 0 || membership.priceChanges !== 0)
   const corridorBounds = corridor
     ? (() => {
@@ -204,14 +278,86 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
 
       <div className={`grid grid-cols-1 lg:grid-cols-12 gap-4 ${profileOpen ? 'lg:items-start' : ''}`}>
         {/* Primary focal element: current price decision & single primary CTA */}
-        <Card role="region" className="lg:col-span-7 bg-card/85 p-5 flex flex-col justify-between gap-4" aria-label="Price decision">
+        <Card role="region" className="lg:col-span-7 bg-card/85 p-5 flex flex-col justify-between gap-4" aria-label="Pricing now">
           <div>
-            <div className={`${LABEL} mb-2`}>Price decision now</div>
-            {decision === null ? (
-              <p className="text-sm text-muted-foreground">Loading…</p>
-            ) : 'trace' in decision ? (
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className={LABEL}>Pricing now</div>
+              {clusters.length > 1 && (
+                <SelectField
+                  value={clusterId === undefined ? '' : String(clusterId)}
+                  ariaLabel="Cluster"
+                  onChange={(value) => setDecisionQuery({ cluster: value === '' ? null : Number(value) })}
+                  options={clusters.map((cluster) => ({
+                    value: cluster.marking === 'Promoted' ? '' : String(cluster.id),
+                    label: `Cluster #${cluster.id} · ${cluster.marking.toLowerCase()}`,
+                  }))}
+                />
+              )}
+            </div>
+            <div className="mb-3 flex flex-col gap-3">
+              {offerSegment === undefined ? (
+                <p className="text-sm text-muted-foreground">Loading the segment…</p>
+              ) : typeof offerSegment === 'string' ? (
+                <p className="text-sm text-muted-foreground">Segment unknown: {offerSegment}</p>
+              ) : offerSegment === null ? (
+                <p className="text-sm text-muted-foreground">Not in this cluster.</p>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                  <SegmentChip id={offerSegment.segment.id} segments={segments} />
+                  {offerSegment.strategyProgram ? (
+                    <>
+                      <span className="text-muted-foreground">runs</span>
+                      <a href={href(['pricing', offerSegment.strategyProgram.id])} className="font-medium text-foreground hover:underline">
+                        {offerSegment.strategyProgram.name}
+                      </a>
+                      <Badge>{offerSegment.programSource === 'Pinned' ? 'Pinned' : 'Default'}</Badge>
+                    </>
+                  ) : (
+                    <span className="text-muted-foreground">No program decides this segment.</span>
+                  )}
+                </div>
+              )}
+              {deciding && !deciding.platformOffer && typedGraphOffer === null && (
+                <p className="text-sm text-muted-foreground">No Eneba offer found for this auction. Pick one to evaluate.</p>
+              )}
+              {programId !== null && (
+                <OfferTestForm key={graphOffer ?? ''} initial={graphOffer} busy={evaluating} label="Evaluate" onSubmit={evaluate} />
+              )}
+              {programs.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <span>Test another program</span>
+                  <SelectField
+                    value={programId === null ? '' : String(programId)}
+                    ariaLabel="Program to evaluate"
+                    onChange={(value) => setDecisionQuery({ program: Number(value) })}
+                    options={programs.map((candidate) => ({
+                      value: String(candidate.id),
+                      label: `${candidate.name}${candidate.id === deciding?.strategyProgram?.id ? ' · runs this segment' : ''}`,
+                    }))}
+                  />
+                </div>
+              )}
+              {rules && rules.program.id === programId && rules.ast && (
+                <Collapsible open={rulesOpen} onOpenChange={setRulesOpen}>
+                  <CollapsibleTrigger asChild>
+                    <button type="button" className="group flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground">
+                      <ChevronDown className="size-3.5 transition-transform duration-150 group-data-[state=open]:rotate-180 motion-reduce:transition-none" />
+                      <span>Rules of {rules.program.name}</span>
+                    </button>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent className="pt-3">
+                    <ProgramOutline
+                      ast={rules.ast}
+                      run={decision && 'evaluation' in decision ? runOf(decision.evaluation.trace, rules.program.slug) : null}
+                      functions={rules.functions}
+                    />
+                  </CollapsibleContent>
+                </Collapsible>
+              )}
+            </div>
+            {decision === null ? null : 'evaluation' in decision ? (
               <>
-                <Verdict trace={decision.trace} compact embedded />
+                <Verdict evaluation={decision.evaluation} compact embedded />
                 {corridor && corridorBounds ? (
                   <div className="mt-4 pt-3 border-t border-border/60">
                     <div className="relative h-20 px-4">
@@ -246,7 +392,9 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
                         className="absolute top-[calc(50%+10px)] text-[10px] font-mono text-muted-foreground whitespace-nowrap"
                         style={{ left: `${Math.max(3, corridorBounds.pct(corridor.floor) - 2)}%` }}
                       >
-                        Floor {money(corridor.floor)}
+                        {corridorBounds.pct(corridor.ceiling) - corridorBounds.pct(corridor.floor) < 20
+                          ? `Allowed ${money(corridor.floor)}–${money(corridor.ceiling)}`
+                          : `Floor ${money(corridor.floor)}`}
                       </span>
 
                       <div
@@ -255,12 +403,14 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
                       >
                         <div className="w-px h-4 bg-muted-foreground/60" />
                       </div>
-                      <span
-                        className="absolute top-[calc(50%+10px)] -translate-x-full text-[10px] font-mono text-muted-foreground whitespace-nowrap"
-                        style={{ left: `${Math.min(97, corridorBounds.pct(corridor.ceiling) + 2)}%` }}
-                      >
-                        Ceiling {money(corridor.ceiling)}
-                      </span>
+                      {corridorBounds.pct(corridor.ceiling) - corridorBounds.pct(corridor.floor) >= 20 && (
+                        <span
+                          className="absolute top-[calc(50%+10px)] -translate-x-full text-[10px] font-mono text-muted-foreground whitespace-nowrap"
+                          style={{ left: `${Math.min(97, corridorBounds.pct(corridor.ceiling) + 2)}%` }}
+                        >
+                          Ceiling {money(corridor.ceiling)}
+                        </span>
+                      )}
 
                       {corridor.rival !== null && (
                         <div
@@ -285,17 +435,12 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
                   </div>
                 ) : (
                   <p className="text-xs text-muted-foreground mt-3">
-                    our price <span className="text-foreground font-mono">{money(decision.trace.offer.priceInCents)}</span> · cheapest rival{' '}
+                    our price <span className="text-foreground font-mono">{money(decision.evaluation.currentPrice)}</span> · cheapest rival{' '}
                     <span className="text-foreground font-mono">
-                      {decision.trace.offer.cheapestCompetitorInCents === null ? 'none' : money(decision.trace.offer.cheapestCompetitorInCents)}
+                      {decision.evaluation.competitorPrice === null ? 'none' : money(decision.evaluation.competitorPrice)}
                     </span>
                   </p>
                 )}
-              </>
-            ) : decision.none === 'default' ? (
-              <>
-                <p className="text-lg font-semibold text-foreground">Global default applies</p>
-                <p className="text-sm text-muted-foreground mt-1">No pricing program is assigned to this segment.</p>
               </>
             ) : (
               <p className="text-sm text-muted-foreground">{decision.none}</p>
@@ -304,17 +449,12 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
 
           {decision !== null && (
             <div className="pt-3 border-t border-border/70 flex flex-wrap items-center justify-between gap-3">
-              {program ? (
-                <Button href={href(['pricing', program.id], { offer: offerId })} variant="default">
-                  <span>Inspect rules in “{program.name}”</span>
+              {program && 'evaluation' in decision && (
+                <Button href={href(['pricing', program.id], { offer: graphOffer ?? undefined })} variant="ghost">
+                  <span>Open “{program.name}”</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Button>
-              ) : 'none' in decision && decision.none === 'default' ? (
-                <Button href={href(['segments', assignment.segment.id])} variant="secondary">
-                  <span>Assign rule on segment</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Button>
-              ) : null}
+              )}
             </div>
           )}
         </Card>

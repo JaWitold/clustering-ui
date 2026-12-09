@@ -1,62 +1,140 @@
-// Strategy programs API (graph-v2 plan tasks 23, 24, 25, 34). Served by fixtures/strategyPrograms.ts until the backend exists.
-import { apiFetch } from './client'
+// graph-v2 strategy programs API (price-engine/strategy-programs*, strategy-language/*, strategy-program-diagnostics, the paid-changes switch).
+// Served by fixtures/strategyPrograms.ts in `dev:fixtures` mode.
+import { apiFetch, v1ApiFetch } from './client'
 import type { Program } from '../strategyLanguage/ast'
-import type { LanguageVersion, StrategyProgram, Trace, Validation } from '../strategyLanguage/programs'
-import type { SystemFunction } from '../strategyLanguage/catalog'
+import type { DiagnosticLogEntry, LanguageVersion, OfferSegment, ProgramCard, ProgramEvaluation, StrategyProgram, Validation } from '../strategyLanguage/programs'
+import type { Strategy, SystemFunction } from '../strategyLanguage/catalog'
+import type { SegmentStrategy } from '../types/clustering'
 
-export type { Diagnostic, LanguageVersion, StrategyProgram, Trace, Validation } from '../strategyLanguage/programs'
+export type * from '../strategyLanguage/programs'
 
 const BASE = '/price-engine'
+/** The engine's emergency stop for paid price changes (config parameter). */
+export const PAID_CHANGES_SLUG = 'price_engine.over_budget_changes_enabled'
+/** Program id that decides segments without a pinned program. */
+export const DEFAULT_PROGRAM_SLUG = 'price_engine.default_strategy_program'
+
+/** One program body: canonical text or a tree, never both. */
+export type ProgramBody = { source: string } | { ast: Program }
+
+export type ProgramFilter = { search?: string; languageVersion?: number; fixRequired?: boolean; paidChangesAllowed?: boolean; usesDeprecatedFunction?: boolean }
+
+export type DiagnosticFilter = { program?: number; severity?: string; category?: string; code?: string; createdAtFrom?: string; createdAtTo?: string; search?: string }
+
+export type Page<T> = { rows: T[]; totalCount: number; pageCount: number }
+
+/** Graph v1 `eneba_offers` row, expanded with its product and seller. Price in euros. */
+export type GraphOffer = { id: number; price: number | null; enebaProducts?: { name: string; uuid: string } | null; enebaSellers?: { name: string } | null }
+
+export type ConfigParameter = { id: number; slug: string; value: unknown; note: string | null }
+
+const pageOf = <T>(res: { data: T[]; headers: Headers }): Page<T> => ({
+  rows: res.data,
+  totalCount: Number(res.headers.get('X-Pagination-Total-Count') ?? res.data.length),
+  pageCount: Number(res.headers.get('X-Pagination-Page-Count') ?? 1),
+})
+
+/** Yii filter: only the set flags, booleans as 1. */
+export function programFilterParams({ search, ...flags }: ProgramFilter): Record<string, unknown> {
+  const filter = Object.fromEntries(Object.entries(flags).filter(([, value]) => value !== undefined && value !== false).map(([key, value]) => [key, value === true ? 1 : value]))
+  return { filter: Object.keys(filter).length ? filter : undefined, search: search?.trim() || undefined }
+}
+
+const post = (body: unknown) => ({ method: 'POST', body: JSON.stringify(body) })
 
 export const programsApi = {
-  /** graph-v2 task 26; `current` is the version the engine runs. */
+  /** `current` is the version the engine runs. */
   async versions(): Promise<LanguageVersion[]> {
     return (await apiFetch<LanguageVersion[]>(`${BASE}/strategy-language/versions`)).data
   },
 
-  /** System functions of one language version, deprecation included (graph-v2 task 26). */
   async systemFunctions(languageVersion: number): Promise<SystemFunction[]> {
     return (await apiFetch<SystemFunction[]>(`${BASE}/strategy-language/system-functions`, { params: { filter: { languageVersion }, 'per-page': 100 } })).data
   },
 
-  async list(params: { search?: string; languageVersion?: number; needsFix?: boolean } = {}): Promise<StrategyProgram[]> {
-    const filter: Record<string, unknown> = {}
-    if (params.languageVersion) filter.languageVersion = params.languageVersion
-    if (params.needsFix) filter.needsFix = 1
-    const res = await apiFetch<StrategyProgram[]>(`${BASE}/strategy-programs`, {
-      params: { filter: Object.keys(filter).length ? filter : undefined, search: params.search, sort: 'name', 'per-page': 100 },
-    })
-    return res.data
+  async strategies(): Promise<Strategy[]> {
+    return (await apiFetch<Strategy[]>(`${BASE}/strategy-language/strategies`)).data
   },
 
-  async create(body: { slug: string; name: string; description: string | null; ast: Program }): Promise<StrategyProgram> {
-    return (await apiFetch<StrategyProgram>(`${BASE}/strategy-programs`, { method: 'POST', body: JSON.stringify(body) })).data
+  // shortcut: first 100 programs only, add a pager once a version holds more
+  async list(filter: ProgramFilter = {}): Promise<ProgramCard[]> {
+    return (await apiFetch<ProgramCard[]>(`${BASE}/strategy-programs`, { params: { ...programFilterParams(filter), sort: 'name', 'per-page': 100 } })).data
   },
 
-  async update(id: number, body: { name: string; description: string | null; ast: Program }): Promise<StrategyProgram> {
+  /** Without a cluster: the promoted one, from the live assignments. */
+  async offerSegments(productId: string, cluster?: number, signal?: AbortSignal): Promise<OfferSegment[]> {
+    return (await apiFetch<OfferSegment[]>(`${BASE}/clustering/products/${productId}/offer-segments`, { params: { cluster }, signal })).data
+  },
+
+  async get(id: number): Promise<StrategyProgram> {
+    return (await apiFetch<StrategyProgram>(`${BASE}/strategy-programs/${id}`)).data
+  },
+
+  async create(body: { slug: string; name: string; description: string | null } & ProgramBody): Promise<StrategyProgram> {
+    return (await apiFetch<StrategyProgram>(`${BASE}/strategy-programs`, post(body))).data
+  },
+
+  async update(id: number, body: { name: string; description: string | null } & ProgramBody): Promise<StrategyProgram> {
     return (await apiFetch<StrategyProgram>(`${BASE}/strategy-programs/${id}`, { method: 'PUT', body: JSON.stringify(body) })).data
   },
 
+  /** 409 while a segment pins it or another program calls it. */
   async remove(id: number): Promise<void> {
     await apiFetch(`${BASE}/strategy-programs/${id}`, { method: 'DELETE' })
   },
 
-  async copy(id: number): Promise<StrategyProgram> {
-    return (await apiFetch<StrategyProgram>(`${BASE}/strategy-programs/${id}/copies`, { method: 'POST', body: '{}' })).data
+  async copy(id: number, body: { slug: string; name: string }): Promise<StrategyProgram> {
+    return (await apiFetch<StrategyProgram>(`${BASE}/strategy-programs/${id}/copies`, post(body))).data
   },
 
-  /** Nothing is saved; `check` writes the diagnostics to the error log, `live` does not (spec §11.7). */
-  async validate(body: { ast: Program; program: number | null; mode: 'live' | 'check' }): Promise<Validation> {
-    return (await apiFetch<Validation>(`${BASE}/strategy-program-validations`, { method: 'POST', body: JSON.stringify(body) })).data
+  /** Nothing is saved; `Check` writes the diagnostics to the log, `Live` does not. `program`: the edited program, so it may call itself. */
+  async validate(body: ProgramBody & { program?: number | null; mode: 'Live' | 'Check' }): Promise<Validation> {
+    return (await apiFetch<Validation>(`${BASE}/strategy-program-validations`, post(body))).data
   },
 
-  /** Provisional until graph-v2 task 35 defines it: the program a segment runs, `null` for none (cut/hike mapping or global default apply). */
-  async assign(segmentId: number, program: number | null): Promise<void> {
-    await apiFetch(`${BASE}/strategy-program-assignments/${segmentId}`, { method: 'PUT', body: JSON.stringify({ program }) })
+  /** What the saved program decides for a Graph offer now; nothing is saved or sent. 409: the engine does not price the offer. */
+  async evaluate(program: number, offer: number): Promise<ProgramEvaluation> {
+    return (await apiFetch<ProgramEvaluation>(`${BASE}/strategy-programs/${program}/evaluations`, post({ offer }))).data
   },
 
-  /** Decision for the offer now. No program and no AST: the program assigned to the offer's segment. Nothing is saved or sent. */
-  async evaluate(body: { offerId: string; program?: number; ast?: Program }): Promise<Trace> {
-    return (await apiFetch<Trace>(`${BASE}/strategy-program-evaluations`, { method: 'POST', body: JSON.stringify(body) })).data
+  /** Same for unsaved text or blocks. */
+  async evaluateDraft(offer: number, body: ProgramBody): Promise<ProgramEvaluation> {
+    return (await apiFetch<ProgramEvaluation>(`${BASE}/strategy-programs/evaluations`, post({ offer, ...body }))).data
+  },
+
+  async diagnostics(filter: DiagnosticFilter, page: number, perPage = 20): Promise<Page<DiagnosticLogEntry>> {
+    const { search, ...fields } = filter
+    const set = Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined && value !== ''))
+    return pageOf(
+      await apiFetch<DiagnosticLogEntry[]>(`${BASE}/strategy-program-diagnostics`, {
+        params: { filter: Object.keys(set).length ? set : undefined, search: search?.trim() || undefined, sort: '-createdAt', page, 'per-page': perPage },
+      }),
+    )
+  },
+
+  /** Pin `program` to a segment's strategy mapping, `null` unpins. PUT replaces the mapping, so it is re-read first. 422 when the program needs a fix. */
+  async pin(mappingId: number, program: number | null): Promise<SegmentStrategy> {
+    const { cutStrategy, hikeStrategy, lastFreeChangeCutStrategy, lastFreeChangeHikeStrategy, enabled, note } = (await apiFetch<SegmentStrategy>(`${BASE}/clustering/segment-strategies/${mappingId}`)).data
+    const body = { cutStrategy, hikeStrategy, lastFreeChangeCutStrategy, lastFreeChangeHikeStrategy, enabled, note, ...(program === null ? {} : { strategyProgram: program }) }
+    return (await apiFetch<SegmentStrategy>(`${BASE}/clustering/segment-strategies/${mappingId}`, { method: 'PUT', body: JSON.stringify(body) })).data
+  },
+
+  /** Graph v1 offers matching a product name or an offer id: the offers evaluations take. */
+  async offers(search: string, signal?: AbortSignal): Promise<GraphOffer[]> {
+    return (await v1ApiFetch<GraphOffer[]>('/eneba-offers', { params: { search: search.trim() || undefined, expand: 'enebaProducts,enebaSellers', 'per-page': 20 }, signal })).data
+  },
+
+  async offer(id: number, signal?: AbortSignal): Promise<GraphOffer> {
+    return (await v1ApiFetch<GraphOffer>(`/eneba-offers/${id}`, { params: { expand: 'enebaProducts,enebaSellers' }, signal })).data
+  },
+
+  async config(slug: string): Promise<ConfigParameter | null> {
+    // the API searches the group and the name apart: `price_engine.x` finds nothing, `x` does
+    const rows = (await apiFetch<ConfigParameter[]>('/settings/config', { params: { search: slug.split('.').pop() } })).data
+    return rows.find((row) => row.slug === slug) ?? null
+  },
+
+  async setConfig(id: number, value: unknown, note: string | null): Promise<ConfigParameter> {
+    return (await apiFetch<ConfigParameter>(`/settings/config/${id}`, { method: 'PUT', body: JSON.stringify({ value, note }) })).data
   },
 }

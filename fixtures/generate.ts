@@ -445,7 +445,161 @@ PROFILE_NAMES.forEach((name) => {
   }
 })
 
+const PRODUCT_REQUEST_OPTIONS = {
+  eneba: {
+    regions: [
+      { name: 'Global' },
+      { name: 'Europe' },
+      { name: 'North America' },
+      { name: 'United Kingdom' },
+      { name: 'Poland' },
+      { name: 'Germany' },
+      { name: 'LATAM' },
+      { name: 'Asia' },
+    ],
+    drms: [
+      { slug: 'steam', name: 'Steam' },
+      { slug: 'gog', name: 'GOG.com' },
+      { slug: 'epic', name: 'Epic Games' },
+      { slug: 'origin', name: 'EA App / Origin' },
+      { slug: 'uplay', name: 'Ubisoft Connect' },
+      { slug: 'xbox-live', name: 'Xbox Live' },
+      { slug: 'psn', name: 'PlayStation Network' },
+      { slug: 'nintendo', name: 'Nintendo eShop' },
+      { slug: 'rockstar', name: 'Rockstar Games Launcher' },
+      { slug: 'other', name: 'Other' },
+    ],
+  },
+  g2a: {
+    drms: ['Steam', 'Epic Games', 'GOG.com', 'EA App', 'Ubisoft Connect', 'Xbox Live', 'PSN', 'Nintendo eShop', 'Battle.net', 'Rockstar'],
+    devices: ['PC', 'Mac', 'PlayStation 5', 'PlayStation 4', 'Xbox Series X/S', 'Xbox One', 'Nintendo Switch'],
+    productKinds: ['Key', 'Gift', 'Account', 'DLC', 'Subscription', 'Gift Card'],
+    regions: ['GLOBAL', 'EUROPE', 'UNITED STATES', 'UNITED KINGDOM', 'POLAND', 'GERMANY', 'ROW'],
+    amounts: ['5 EUR', '10 EUR', '20 EUR', '25 EUR', '50 EUR', '100 EUR', '10 USD', '20 USD', '50 USD'],
+    durations: ['7 Days', '14 Days', '1 Month', '3 Months', '6 Months', '12 Months'],
+    licenceTypes: ['Lifetime', 'Subscription', 'Trial', 'OEM'],
+  },
+  kinguin: {
+    activationDetails: [
+      { id: '101', name: 'Steam Key — activate via Steam client' },
+      { id: '102', name: 'Steam Gift — accept gift link in browser' },
+      { id: '103', name: 'GOG.com Key — redeem on gog.com/redeem' },
+      { id: '104', name: 'EA App Key — redeem in EA Desktop client' },
+      { id: '105', name: 'Xbox Live Key — redeem on microsoft.com/redeem' },
+      { id: '106', name: 'Ubisoft Connect Key — activate in Ubisoft Connect' },
+    ],
+    regions: [
+      { id: '1', name: 'Region Free (GLOBAL)' },
+      { id: '2', name: 'Europe' },
+      { id: '3', name: 'North America' },
+      { id: '4', name: 'United Kingdom' },
+      { id: '5', name: 'Poland' },
+      { id: '6', name: 'Germany' },
+      { id: '7', name: 'LATAM' },
+      { id: '8', name: 'Asia' },
+    ],
+    notes: [
+      { id: '201', name: 'Requires base game to activate' },
+      { id: '202', name: 'Cannot be activated in Germany' },
+      { id: '203', name: 'Region locked to EU countries' },
+      { id: '204', name: 'Valid for new accounts only' },
+      { id: '205', name: 'Pre-order bonus included while stocks last' },
+    ],
+  },
+}
+
+const REQUEST_TITLES = [
+  'Cyberpunk 2077: Phantom Liberty (PC)',
+  'Hades II (PC) Steam Key GLOBAL',
+  'Xbox Game Pass Ultimate 1 Month',
+  'Elden Ring: Shadow of the Erdtree',
+  'Balatro (PC) Steam Key GLOBAL',
+  'Steam Gift Card 50 EUR EUROPE',
+  'Hollow Knight: Silksong (PC)',
+  'Factorio: Space Age (PC)',
+  'Satisfactory 1.0 (PC) Steam Key',
+  'Microsoft Office 365 Personal 1 Year',
+  'PlayStation Network Card 25 EUR (PL)',
+  'Stardew Valley (PC) GOG Key GLOBAL',
+  'Red Dead Redemption 2 (PC) Rockstar Key',
+  'Frostpunk 2 Deluxe Edition (PC)',
+  'Monster Hunter Wilds (PC) Steam Key',
+  'EA SPORTS FC 26 (PC) EA App Key',
+  'Kingdom Come: Deliverance II (PC)',
+  'Civilization VII (PC) Steam Key EUROPE',
+  'Adobe Creative Cloud 3 Months',
+  'Nintendo eShop Card 25 EUR EUROPE',
+  'Lies of P: Overture (PC)',
+  'Doom: The Dark Ages (PC)',
+  'Subnautica 2 (PC) Steam Key GLOBAL',
+  'Clair Obscur: Expedition 33 (PC)',
+  'The Witcher 3: Wild Hunt Complete (PC)',
+]
+
+const REQUEST_AUTHORS = [
+  { id: 12, forename: 'Anna', surname: 'Nowak' },
+  { id: 18, forename: 'Jan', surname: 'Kowalski' },
+  { id: 24, forename: 'Maria', surname: 'Zielinska' },
+]
+
+const PRODUCT_REQUESTS = REQUEST_TITLES.map((title, idx) => {
+  const id = 425 - idx
+  const productId = 18500 - idx * 17
+  const createdAt = iso(at(Math.floor(idx / 2), 18 - (idx % 9), (idx * 13) % 60))
+  const updatedAt = iso(at(Math.floor(idx / 2), 18 - (idx % 9), ((idx * 13) % 60) + 1))
+  const patterns: ('Eneba' | 'G2a' | 'Kinguin')[][] = [
+    ['Eneba', 'G2a', 'Kinguin'],
+    ['Eneba', 'Kinguin'],
+    ['G2a'],
+    ['Eneba', 'G2a'],
+    ['Kinguin'],
+  ]
+  const platforms = patterns[idx % patterns.length]
+  const submissions = platforms.map((platform, sIdx) => {
+    const isQueued = idx === 0 || (idx === 1 && sIdx === 0)
+    const isFailed = !isQueued && ((idx === 2 && platform === 'G2a') || (idx === 4 && platform === 'Kinguin') || (idx === 7 && platform === 'Eneba'))
+    const status = isQueued ? 'Queued' : isFailed ? 'Failed' : 'Sent'
+    return {
+      id: id * 10 + sIdx + 1,
+      platform,
+      status,
+      requestId: status === 'Sent' ? `${platform.toLowerCase()}-req-${id}${sIdx + 1}` : null,
+      failureMessage:
+        status === 'Failed'
+          ? platform === 'Kinguin'
+            ? 'Kinguin API rejected submission (422): regionId "2" conflicts with selected Steam App ID restriction.'
+            : platform === 'G2a'
+              ? 'G2A validation error: product name exceeds partner category limit or duplicates an existing SKU.'
+              : 'Eneba catalog service returned 422: DRM slug is not enabled for selected region.'
+          : null,
+      createdAt,
+      updatedAt: status === 'Queued' ? createdAt : updatedAt,
+      name: title,
+      ...(platform === 'Eneba'
+        ? { drmSlug: 'steam', region: 'Global' }
+        : platform === 'G2a'
+          ? { productType: title.includes('Card') ? 'GiftCards' : title.includes('Pass') || title.includes('3 Months') ? 'Subscriptions' : 'GamesDlc', region: 'GLOBAL' }
+          : {
+              regionId: status === 'Failed' ? '2' : '1',
+              deliveryType: 'Instant',
+              platforms: ['2'],
+              languages: ['en_US', 'pl_PL'],
+              ...(status === 'Failed' ? { steamAppId: '2379780' } : {}),
+            }),
+    }
+  })
+
+  return {
+    id,
+    product: { id: productId, name: title },
+    requestedBy: idx === 1 ? null : REQUEST_AUTHORS[idx % REQUEST_AUTHORS.length],
+    createdAt,
+    submissions,
+  }
+})
+
 mkdirSync(OUT, { recursive: true })
-const files = { clusters, runs, assignments, segments, 'segment-strategies': strategies }
+const files = { clusters, runs, assignments, segments, 'segment-strategies': strategies, 'product-requests': PRODUCT_REQUESTS }
 for (const [file, rows] of Object.entries(files)) writeFileSync(join(OUT, `${file}.json`), JSON.stringify(rows, null, 2) + '\n')
+writeFileSync(join(OUT, 'product-request-options.json'), JSON.stringify(PRODUCT_REQUEST_OPTIONS, null, 2) + '\n')
 console.log(`fixtures for ${TODAY}: ${Object.entries(files).map(([f, r]) => `${f}=${r.length}`).join(' ')}`)

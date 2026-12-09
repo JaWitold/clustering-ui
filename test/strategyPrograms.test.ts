@@ -1,49 +1,71 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createStore, functionsOf } from '../fixtures/strategyPrograms.ts'
-import { actionText, formatValue, humanize, unitOf, unitOfExpr } from '../src/strategyLanguage/describe.ts'
+import { actionText, formatValue, humanize, noChangeText, unitOf, unitOfExpr } from '../src/strategyLanguage/describe.ts'
+import { functionsOf as calledFunctions, languageName, offerSegmentState, runOf, valueOf, type ProgramEvaluation } from '../src/strategyLanguage/programs.ts'
 
 const store = createStore()
 
-test('fixture offers decide through their programs as the spec says', () => {
-  const busy = store.evaluate('1001', 'segment_busy')!
-  assert.deepEqual(busy.programs.map((p) => p.slug), ['segment_busy', 'standard'])
-  assert.equal(busy.programs[1].constants.hike_cooldown_in_seconds, 600, 'override from the calling program')
-  assert.deepEqual(busy.programs[1].overridden, ['hike_cooldown_in_seconds'])
-  assert.equal(busy.programs[0].exit, '/statements/0/branches/0/block/result', 'the call that handed over')
-  assert.deepEqual(busy.decision, { program: 'standard', path: '/statements/1/branches/0/block/result', action: { type: 'action', cut: 'proportional', hike: null } })
-  assert.deepEqual(busy.outcome, { strategy: 'proportional', targetPriceInCents: 1948, paid: false })
+test('fixture offers decide through their programs, in the API evaluation shape', () => {
+  const busy = store.evaluate(1001, 'segment_busy')
+  assert.deepEqual(busy.trace!.programs.map((p) => p.program.slug), ['segment_busy', 'standard'])
+  assert.deepEqual(busy.trace!.programs[1].constants.hike_cooldown_in_seconds, { type: 'int', value: '600' }, 'override from the calling program')
+  assert.deepEqual(busy.trace!.return, { program: 'standard', path: '/statements/1/branches/0/block/result', span: null })
+  assert.deepEqual(
+    [busy.action, busy.strategy, busy.targetPrice, busy.currentPrice, busy.competitorPrice, busy.paid],
+    ['Cut', 'Proportional', 1948, 1999, 1949, false],
+  )
+  assert.equal(busy.trace!.functionCalls[0].function, 'CompetitorsInReach', 'functions by enum case name')
 
-  assert.equal(store.evaluate('1002', 'standard')!.decision?.path, '/statements/2/branches/0/block/result')
-  assert.equal(store.evaluate('1002', 'standard')!.outcome.strategy, 'proportional_max_safe')
-  assert.deepEqual(store.evaluate('1003', 'standard')!.outcome, { reason: 'stay' })
-  assert.deepEqual(store.evaluate('1006', 'night_pause')!.outcome, { reason: 'direction_not_in_action' })
+  assert.equal(store.evaluate(1002, 'standard').strategy, 'ProportionalMaxSafe')
+  assert.deepEqual(store.evaluate(1003, 'standard').trace!.action, { cut: null, hike: null })
 })
 
-test('any offer of the clustering fixtures gets a decision, the same on every run', () => {
-  const id = '00000000-0000-4000-9000-000000000000'
-  const first = store.evaluate(id, 'standard')!
-  assert.equal(first.offer.segment, 'Bestsellery · duży zysk przy niskiej marży', 'segment of its assignment')
-  assert.deepEqual(store.evaluate(id, 'standard')!.outcome, first.outcome)
-  assert.equal(store.evaluate('no-such-offer', 'standard'), null)
+test('any other Graph offer id gets a decision, the same on every run', () => {
+  assert.deepEqual(store.evaluate(276, 'standard'), store.evaluate(276, 'standard'))
 })
 
-test('a segment runs one program: assigning another moves it, null clears it', () => {
-  const own = createStore()
-  assert.deepEqual(own.segmentsOf('standard'), [6, 8])
-  own.assign(6, 2)
-  assert.deepEqual(own.segmentsOf('standard'), [8])
-  assert.deepEqual(own.segmentsOf('segment_busy'), [7, 6])
-  own.assign(6, null)
-  assert.deepEqual(own.segmentsOf('segment_busy'), [7])
+test('missing data interrupts the program and records which condition got that far', () => {
+  const { targetPrice, trace } = store.evaluate(1005, 'competitor_ladder')
+  assert.equal(targetPrice, null)
+  assert.deepEqual(trace!.interruption, {
+    kind: 'NoData',
+    program: 'competitor_ladder',
+    path: '/statements/0/branches/0/block/statements/0/branches/0',
+    span: null,
+    function: 'CheapestCompetitorPriceInCents',
+  })
+  assert.deepEqual(trace!.conditions, [{ program: 'competitor_ladder', path: '/statements/0/branches/0', span: null, result: true }])
 })
 
-test('missing data stops the program safely and records which condition got that far', () => {
-  const trace = store.evaluate('1005', 'competitor_ladder')!
-  assert.deepEqual(trace.outcome, { reason: 'no_data', at: { program: 'competitor_ladder', path: '/statements/0/branches/0/block/statements/0/branches/0/condition' } })
-  assert.equal(trace.decision, null)
-  assert.equal(trace.functions.cheapest_competitor_price_in_cents, null)
-  assert.deepEqual(trace.conditions, [{ program: 'competitor_ladder', path: '/statements/0/branches/0/condition', result: true }])
+test('a trace reads back per program, with values in their own types', () => {
+  const run = runOf(store.evaluate(1001, 'segment_busy').trace, 'standard')!
+  assert.equal(run.decided, true)
+  assert.equal(run.constants!.hike_cooldown_in_seconds, 600)
+  assert.equal(run.functions.free_price_changes, 3)
+  assert.equal(runOf(store.evaluate(1001, 'segment_busy').trace, 'segment_busy')!.decided, false)
+  assert.equal(runOf(null, 'standard'), null)
+  assert.equal(languageName('CheapestCompetitorPriceInCents'), 'cheapest_competitor_price_in_cents')
+  assert.deepEqual([valueOf({ type: 'decimal', value: '0.10' }), valueOf({ type: 'int', value: '7' }), valueOf({ type: 'bool', value: false }), valueOf(null)], ['0.10', 7, false, null])
+  assert.deepEqual(calledFunctions({ action: null, return: null, interruption: null, programs: [], conditions: [], functionCalls: [{ function: 'HourOfDay', arguments: [], value: null }] }), { hour_of_day: null })
+})
+
+test('a decision without a new price says why in plain words', () => {
+  const base: ProgramEvaluation = { action: 'Cut', currentPrice: 100, targetPrice: null, lowerPrice: 90, upperPrice: 120, competitorPrice: 99, strategy: null, paid: false, trace: null }
+  const trace = { action: { cut: null, hike: null }, return: null, interruption: null, programs: [], functionCalls: [], conditions: [] }
+  assert.equal(noChangeText({ ...base, targetPrice: 98 }), null)
+  assert.match(noChangeText({ ...base, trace: { ...trace, interruption: { kind: 'NoData', program: 'p', path: '', span: null, function: 'FloorInCents' } } })!, /\(floor_in_cents\)$/)
+  assert.match(noChangeText({ ...base, action: 'None' })!, /needs no change/)
+  assert.match(noChangeText(base)!, /without running a program/)
+  assert.match(noChangeText({ ...base, trace })!, /stay/)
+  assert.match(noChangeText({ ...base, trace: { ...trace, action: { cut: null, hike: 'max_safe' } } })!, /no strategy/)
+  assert.match(noChangeText({ ...base, strategy: 'MinimalUndercut', trace: { ...trace, action: { cut: 'minimal_undercut', hike: null } } })!, /declined/)
+})
+
+test('a segment strategy pins only a program that compiles', () => {
+  const own = createStore([{ id: 1, segment: { id: 6 } }])
+  assert.deepEqual(own.pin(2), { id: 2, slug: 'segment_busy', name: 'Busy auctions' })
+  assert.equal(typeof own.pin(999), 'string')
 })
 
 test('validation reports unknown names with the AST path of the node', () => {
@@ -56,7 +78,7 @@ test('validation reports unknown names with the AST path of the node', () => {
 test('operator wording: names without units, values with units', () => {
   assert.equal(humanize('since_last_change_in_seconds'), 'Since last change')
   assert.equal(humanize('my_price_in_cents'), 'My price')
-  assert.equal(unitOf('mapped_margin_ratio'), 'ratio')
+  assert.equal(unitOf('mapped_markup_ratio'), 'ratio')
   assert.equal(formatValue(3600, 'duration'), '1h')
   assert.equal(formatValue(5430, 'duration'), '1h 30m 30s')
   assert.equal(formatValue(45, 'duration'), '45s')
@@ -73,16 +95,51 @@ test('operator wording: names without units, values with units', () => {
 test('a function removed in the next version is an error there and a deprecation warning in the current one', () => {
   const ast = {
     type: 'program', version: 2, constants: [], result: { type: 'return', value: { type: 'action', cut: null, hike: null }, comment: null },
-    statements: [{ type: 'if', comment: null, else: null, branches: [{ type: 'branch', condition: { type: 'binary', op: '<', left: { type: 'sys_call', name: 'mapped_margin_ratio', args: [] }, right: { type: 'literal', kind: 'decimal', value: '0.1' } }, block: { type: 'block', statements: [], result: { type: 'return', value: { type: 'action', cut: null, hike: null }, comment: null } } }] }],
+    statements: [{ type: 'if', comment: null, else: null, branches: [{ type: 'branch', condition: { type: 'binary', op: '<', left: { type: 'sys_call', name: 'mapped_markup_ratio', args: [] }, right: { type: 'literal', kind: 'decimal', value: '0.1' } }, block: { type: 'block', statements: [], result: { type: 'return', value: { type: 'action', cut: null, hike: null }, comment: null } } }] }],
   }
   const [removed] = store.validate(ast as never, null, 2)
-  assert.deepEqual([removed.code, removed.severity, removed.path, removed.help], ['E0408', 'error', '/statements/0/branches/0/condition/left', ['use `real_margin_ratio()`']])
+  assert.deepEqual([removed.code, removed.severity, removed.path, removed.help], ['E0408', 'error', '/statements/0/branches/0/condition/left', ['use `real_markup_ratio()`']])
   const [deprecated] = store.validate({ ...ast, version: 1 } as never, null, 1)
   assert.deepEqual([deprecated.code, deprecated.severity], ['W1001', 'warning'])
-  assert.equal(functionsOf(2).some((fn) => fn.name === 'mapped_margin_ratio'), false)
-  assert.equal(functionsOf(1).find((fn) => fn.name === 'mapped_margin_ratio')?.deprecation?.replacement, 'real_margin_ratio')
+  assert.equal(functionsOf(2).some((fn) => fn.name === 'mapped_markup_ratio'), false)
+  assert.equal(functionsOf(1).find((fn) => fn.name === 'mapped_markup_ratio')?.replacement, 'real_markup_ratio')
 })
 
 test('programs call programs of their own language version', () => {
-  assert.equal(store.evaluate('1001', 'segment_busy', 2)!.programs.every((p) => p.languageVersion === 2), true)
+  assert.equal(store.evaluate(1001, 'segment_busy', 2).trace!.programs.every((p) => p.program.languageVersion === 2), true)
+})
+
+test('graph v1 offer search matches the offer id or every word of the product name', () => {
+  const store = createStore()
+  assert.deepEqual(store.graphOffers('1002').map((offer) => offer.id), [1002])
+  assert.deepEqual(store.graphOffers('elden ring').map((offer) => [offer.id, offer.enebaProducts.name]), [[1002, 'Elden Ring · Steam key']])
+  assert.equal(store.graphOffers('ring cyberpunk').length, 0)
+  assert.equal(store.graphOffers('').length, 6)
+})
+
+test('offer segments: the pinned program, else the default one, with the Graph offer of the auction', () => {
+  const store = createStore([{ id: 1, segment: { id: 7, name: 'war' }, enabled: true, strategyProgram: { id: 2 } }])
+  const auction = (offerId: string, segment: number) => ({ offerId, productName: 'P', cluster: { id: 16 }, segment: { id: segment, name: `s${segment}` } })
+  const [pinned, fallback] = store.offerSegments([auction('a', 7), auction('b', 8)], (offerId) => (offerId === 'a' ? 276 : null))
+  assert.deepEqual([pinned.strategyProgram?.id, pinned.programSource, pinned.platformOffer], [2, 'Pinned', { platform: 'Eneba', id: 276 }])
+  assert.deepEqual([fallback.strategyProgram?.id, fallback.programSource, fallback.platformOffer], [1, 'Default', null])
+})
+
+test('offer segment line: in this program, outside it, or not in the live grouping', () => {
+  const row = (id: number, program: number | null) =>
+    ({
+      offerId: `o${id}`,
+      productName: null,
+      clusterId: 16,
+      segment: { id: 3, name: 'war' },
+      strategyProgram: program === null ? null : { id: program, slug: 's', name: 'S', languageVersion: 1 },
+      programSource: program === null ? null : 'Pinned',
+      platformOffer: { platform: 'Eneba', id },
+    }) as const
+  const rows = [row(276, 5), row(277, null)]
+  assert.equal(offerSegmentState(rows, 276, 5).kind, 'in')
+  assert.equal(offerSegmentState(rows, 276, 6).kind, 'out')
+  assert.equal(offerSegmentState(rows, 277, 5).kind, 'out', 'a segment no program decides is outside every program')
+  assert.equal(offerSegmentState(rows, 999, 5).kind, 'unassigned')
+  assert.equal(offerSegmentState([], 276, 5).kind, 'unassigned')
 })

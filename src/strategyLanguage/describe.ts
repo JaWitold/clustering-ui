@@ -1,5 +1,6 @@
 // Plain-language view of program parts for operators: names without snake_case, values with their units.
 import type { Action, Expr, ProgramCall } from './ast.ts'
+import { languageName, type InterruptionKind, type ProgramEvaluation } from './programs.ts'
 import { money } from '../utils/featureFormat.ts'
 
 export type Unit = 'money' | 'duration' | 'ratio' | 'utc' | null
@@ -67,27 +68,25 @@ export function actionText(value: Action | ProgramCall): string {
   return parts.length ? parts.join(' · ') : 'stay (no change)'
 }
 
-export type NoChangeReason =
-  | 'stay'
-  | 'direction_not_in_action'
-  | 'strategy_declined'
-  | 'not_without_free_changes'
-  | 'paid_limit'
-  | 'no_data'
-  | 'arithmetic_error'
-  | 'function_failure'
-  | 'invalid_program'
-
-// spec §10.9: every reason the price does not change, in the operator's words
-const REASONS: Record<NoChangeReason, string> = {
-  stay: 'The program returned "stay".',
-  direction_not_in_action: 'The program chose no strategy for this direction.',
-  strategy_declined: 'The strategy declined: its own guards, or the target equals the current price.',
-  not_without_free_changes: 'No free price changes left and this strategy does not work without them.',
-  paid_limit: 'No free price changes left and the daily limit of paid changes is reached.',
-  no_data: 'A function had no data for this auction, so the program stopped safely.',
-  arithmetic_error: 'A calculation failed (e.g. division by zero), so the program stopped safely.',
-  function_failure: 'A function failed, so the program stopped safely.',
-  invalid_program: 'The program does not compile in its language version.',
+const INTERRUPTIONS: Record<InterruptionKind, string> = {
+  NoData: 'A function had no data for this auction, so the program stopped safely.',
+  ArithmeticError: 'A calculation failed (e.g. division by zero), so the program stopped safely.',
+  FunctionFailure: 'A function failed, so the program stopped safely.',
+  InvalidProgram: 'The program does not compile in its language version.',
+  MissingProgram: 'A program it calls does not exist in this language version.',
 }
-export const reasonText = (reason: NoChangeReason): string => REASONS[reason] ?? reason
+
+/** Why an evaluation leaves the price as it is, in the operator's words; null when the price changes. */
+export function noChangeText(evaluation: ProgramEvaluation): string | null {
+  if (evaluation.targetPrice !== null) return null
+  const { action, strategy, trace } = evaluation
+  if (trace?.interruption) {
+    const fn = trace.interruption.function ? ` (${languageName(trace.interruption.function)})` : ''
+    return INTERRUPTIONS[trace.interruption.kind] + fn
+  }
+  if (action === 'None') return 'The engine needs no change now: the offer is placed as well as it can be, waits for a cooldown, or has no free changes left.'
+  if (!trace) return 'The engine handled the offer without running a program.'
+  if (trace.action && !trace.action.cut && !trace.action.hike) return 'The program returned "stay".'
+  if (!strategy) return 'The program chose no strategy for this direction.'
+  return 'The strategy declined: its own guards, or the target equals the current price.'
+}

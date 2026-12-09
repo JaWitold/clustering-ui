@@ -1,7 +1,7 @@
 import { ApiError } from '../api/client'
-import type { StrategyProgram } from '../api/strategyPrograms'
+import { programsApi, type StrategyProgram } from '../api/strategyPrograms'
 import type { Program } from '../strategyLanguage/ast'
-import { fixtureCatalog, type SystemFunction } from '../strategyLanguage/catalog'
+import { editorCatalog, type Catalog, type SystemFunction } from '../strategyLanguage/catalog'
 import { unitOf } from '../strategyLanguage/describe'
 import type { Hole } from '../strategyLanguage/mapping'
 
@@ -31,18 +31,31 @@ export const sameJson = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.s
 
 const KINDS: Record<string, string> = { money: '€', duration: 'seconds', ratio: 'ratio', utc: 'UTC' }
 export const kindOfFunction = (fn: SystemFunction) =>
-  KINDS[unitOf(fn.name) ?? ''] ?? (fn.returnType === 'bool' ? 'yes / no' : fn.returnType === 'decimal' ? 'decimal' : 'number')
+  KINDS[unitOf(fn.name) ?? ''] ?? (fn.resultType === 'bool' ? 'yes / no' : fn.resultType === 'decimal' ? 'decimal' : 'number')
 
-/** Syncs callable programs into the Blockly editor palette until the catalogue API exists (graph-v2 task 26). */
-export function publishCallable(programs: StrategyProgram[]) {
-  fixtureCatalog.programs = programs.map((program) => ({
-    slug: program.slug,
-    name: program.name,
-    languageVersion: program.languageVersion,
-    constants: program.ast.constants.map((constant) => ({
-      name: constant.name,
-      type: constant.value.type === 'literal' ? (constant.value.kind === 'bool' ? 'bool' : constant.value.kind) : 'int',
-      value: constant.value.type === 'literal' ? constant.value.value : '',
-    })),
-  }))
+/** Fills the editor palette for one language version: functions, strategies and the programs it may call, with their constants. */
+export async function loadEditorCatalog(languageVersion: number, functions?: SystemFunction[]): Promise<Catalog> {
+  const [systemFunctions, strategies, cards] = await Promise.all([
+    functions ?? programsApi.systemFunctions(languageVersion),
+    programsApi.strategies(),
+    programsApi.list({ languageVersion }),
+  ])
+  // shortcut: one detail request per program for its constants; fine for tens of programs, add a constants view to the list if it grows
+  const programs = await Promise.all(cards.map((card) => programsApi.get(card.id)))
+  Object.assign(editorCatalog, {
+    systemFunctions,
+    strategies,
+    programs: programs.map(({ slug, name, languageVersion: version, constants }) => ({ slug, name, languageVersion: version, constants })),
+  })
+  return editorCatalog
+}
+
+/** API trees carry source spans; the blocks do not. */
+export const withoutSpans = <T,>(node: T): T =>
+  JSON.parse(JSON.stringify(node, (key, value) => (key === 'span' ? undefined : value)))
+
+/** The saved program as a tree: the detail carries only its text. Null when the text no longer parses. */
+export async function programAst(program: StrategyProgram): Promise<Program | null> {
+  const { ast } = await programsApi.validate({ source: program.source, program: program.id, mode: 'Live' })
+  return ast && withoutSpans(ast)
 }

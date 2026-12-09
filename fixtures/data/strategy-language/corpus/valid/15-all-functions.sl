@@ -24,11 +24,11 @@ if has_competitor_behind() and is_competitor_behind_vat_seller() then
     return stay
 end
 
-if has_mapped_margin() and mapped_margin_in_cents() > 0 and mapped_margin_ratio() > 0.0 then
+if has_mapped_margin() and mapped_margin_in_cents() > 0 and mapped_markup_ratio() > 0.0 then
     return stay
 end
 
-if has_real_margin() and real_margin_in_cents() > 0 and real_margin_ratio() > 0.0 then
+if has_real_margin() and real_margin_in_cents() > 0 and real_markup_ratio() > 0.0 then
     return stay
 end
 

@@ -1,79 +1,180 @@
-// Shapes of the strategy programs API (graph-v2 plan tasks 23, 24, 34), shared by the client and the fixture backend, and a reader of the trace.
-import type { Action, Program } from './ast.ts'
-import type { NoChangeReason, Value } from './describe.ts'
+// Shapes of the graph-v2 strategy programs API, shared by the client and the fixture backend, and a reader of the evaluation trace.
+import type { Program } from './ast.ts'
+import type { Value } from './describe.ts'
 
-export type StrategyProgram = {
+export type Span = { line: number; column: number; start: number; length: number }
+
+/** Row of `GET /strategy-programs`. */
+export type ProgramCard = {
   id: number
   slug: string
   name: string
-  description: string | null
   languageVersion: number
-  needsFix: boolean
-  /** Canonical text printed by the backend. */
-  source: string | null
-  ast: Program
-  segments: { id: number; name: string | null }[]
-  calls: string[]
-  calledBy: string[]
+  fixRequired: boolean
+  paidChangesAllowed: boolean
   createdAt: string
   updatedAt: string
 }
 
-/** spec §11.1 */
+export type ProgramConstant = { name: string; type: string; value: string }
+
+export type PinnedSegmentStrategy = {
+  id: number
+  segment: { id: number; name: string | null }
+  cutStrategy: string
+  hikeStrategy: string
+  lastFreeChangeCutStrategy: string
+  lastFreeChangeHikeStrategy: string
+  enabled: boolean
+}
+
+/** `GET /strategy-programs/{id}`: no AST, the views get it from a Live validation of `source`. */
+export type StrategyProgram = ProgramCard & {
+  description: string | null
+  source: string
+  sourceHash: string
+  duplicatedFrom: ProgramCard | null
+  callees: ProgramCard[]
+  callers: ProgramCard[]
+  segmentStrategies: PinnedSegmentStrategy[]
+  constants: ProgramConstant[]
+}
+
 export type Diagnostic = {
   code: string
   severity: 'error' | 'warning'
   category: string
   message: string
+  template: string
+  parameters: Record<string, string>
   label: string | null
   help: string[]
   path: string | null
-  span: { line: number; column: number; length: number } | null
+  span: Span | null
+  secondary: { span: Span; label: string }[]
+  notes: string[]
 }
 
-/** A language version; `current` is the one the engine runs (parameter `price_engine.strategy_language_version`). */
-export type LanguageVersion = { version: number; current: boolean; programs: number; needsFix: number }
+export type LanguageVersion = { number: number; current: boolean }
 
-export type Validation = { ast: Program | null; text: string | null; diagnostics: Diagnostic[]; total: number; truncated: boolean }
-
-/** spec §10.9 */
-export type Trace = {
-  offer: { id: string; name: string; segment: string | null; priceInCents: number; cheapestCompetitorInCents: number | null }
-  /** The engine decides the direction before the program runs (spec U1). */
-  direction: 'cut' | 'hike'
-  at: string
-  /** Call chain: the program that ran first, then every program it delegated to. */
-  programs: { id: number; slug: string; name: string; languageVersion: number; constants: Record<string, Value>; overridden: string[]; exit: string | null }[]
-  functions: Record<string, Value>
-  conditions: { program: string; path: string; result: boolean }[]
-  decision: { program: string; path: string; action: Action } | null
-  outcome: { strategy: string; targetPriceInCents: number; paid: boolean; reason?: undefined; at?: undefined } | { reason: NoChangeReason; strategy?: undefined; at?: { program: string; path: string } }
+export type Validation = {
+  languageVersion: number
+  ast: Program | null
+  canonical: string | null
+  diagnostics: Diagnostic[]
+  total: number
+  /** rustc-style printout of the diagnostics. */
+  rendering: string
+  truncated: boolean
+  valid: boolean
 }
+
+/** Runtime value: decimals and ints as text, booleans as booleans. */
+export type TypedValue = { type: string; value: string | boolean }
+
+export type InterruptionKind = 'NoData' | 'ArithmeticError' | 'FunctionFailure' | 'InvalidProgram' | 'MissingProgram'
+
+export type Decision = {
+  action: { cut: string | null; hike: string | null } | null
+  return: { program: string; path: string; span: Span | null } | null
+  interruption: { kind: InterruptionKind; program: string; path: string; span: Span | null; function: string | null } | null
+  /** Call chain: the program that ran first, then every program it delegated to. `id` is null for a draft. */
+  programs: { program: { id: number | null; slug: string; languageVersion: number; sourceHash: string }; constants: Record<string, TypedValue> }[]
+  /** `function` is the enum case name (`CompetitorsInReach`); `languageName()` gives `competitors_in_reach`. `value` null: no data. */
+  functionCalls: { function: string; arguments: TypedValue[]; value: TypedValue | null }[]
+  conditions: { program: string; path: string; span: Span | null; result: boolean }[]
+}
+
+export type EngineAction = 'Cut' | 'Hike' | 'RecoverToFloor' | 'ProbeFloor' | 'ReturnFromProbe' | 'None'
+
+/** `POST /strategy-programs/{id}/evaluations` and `/strategy-programs/evaluations`: prices in cents, `strategy` a case name. */
+export type ProgramEvaluation = {
+  action: EngineAction
+  currentPrice: number
+  targetPrice: number | null
+  lowerPrice: number | null
+  upperPrice: number | null
+  competitorPrice: number | null
+  strategy: string | null
+  paid: boolean
+  /** null when the engine decided without running a program (e.g. recover to floor). */
+  trace: Decision | null
+}
+
+export type DiagnosticEvent = 'Save' | 'Check' | 'Copy'
+
+export type DiagnosticLogEntry = {
+  id: number
+  user: { id: number; email: string } | null
+  createdAt: string
+  event: DiagnosticEvent
+  program: { id: number; slug: string; name: string } | null
+  sourceHash: string
+  sourceLength: number
+  code: string
+  severity: 'error' | 'warning'
+  category: string
+  message: string
+  line: number | null
+  column: number | null
+  start: number | null
+  length: number | null
+  path: string | null
+  total: number
+}
+
+/** `CompetitorsInReach` → `competitors_in_reach`: the API's case names are the language names in PascalCase. */
+/** One own auction of a product in a cluster, with the program that decides its segment and our offer on the platform. */
+export type OfferSegment = {
+  offerId: string
+  productName: string | null
+  clusterId: number
+  segment: { id: number; name: string }
+  strategyProgram: Pick<ProgramCard, 'id' | 'slug' | 'name' | 'languageVersion'> | null
+  programSource: 'Pinned' | 'Default' | null
+  platformOffer: { platform: string; id: number } | null
+}
+
+export type OfferSegmentState = { kind: 'in' | 'out'; row: OfferSegment } | { kind: 'unassigned' }
+
+/** Whether the given program is the one the engine runs for this Graph offer, read from the product's offer segments. */
+export const offerSegmentState = (rows: OfferSegment[], graphOffer: number, programId: number): OfferSegmentState => {
+  const row = rows.find((candidate) => candidate.platformOffer?.id === graphOffer)
+  if (!row) return { kind: 'unassigned' }
+  return { kind: row.strategyProgram?.id === programId ? 'in' : 'out', row }
+}
+
+export const languageName = (caseName: string): string => caseName.replace(/(?<!^)(?=[A-Z])/g, '_').toLowerCase()
+
+export const valueOf = (typed: TypedValue | null | undefined): Value =>
+  !typed ? null : typeof typed.value === 'boolean' ? typed.value : typed.type === 'int' ? Number(typed.value) : typed.value
+
+/** Functions called without arguments, by language name. */
+export const functionsOf = (trace: Decision): Record<string, Value> =>
+  Object.fromEntries(trace.functionCalls.filter((call) => call.arguments.length === 0).map((call) => [languageName(call.function), valueOf(call.value)]))
 
 /** What one program's run looked like: its slice of the trace. */
 export type Run = {
   conditions: Map<string, boolean>
-  /** Path of the `return` that ended this program, and whether it decided (or handed over to the next program). */
+  /** Path of the `return` that decided, when this program decided. */
   exit: string | null
   decided: boolean
-  /** Where an interrupted run stopped (spec §9.6, §10.9). */
+  /** Where an interrupted run stopped. */
   stoppedAt: string | null
   constants: Record<string, Value> | null
-  overridden: string[]
   functions: Record<string, Value>
 }
 
-export function runOf(trace: Trace | null | undefined, slug: string): Run | null {
-  if (!trace) return null
-  const program = trace.programs.find((candidate) => candidate.slug === slug)
-  if (!program) return null
+export function runOf(trace: Decision | null | undefined, slug: string): Run | null {
+  const program = trace?.programs.find((candidate) => candidate.program.slug === slug)
+  if (!trace || !program) return null
+  const exit = trace.return?.program === slug ? trace.return.path : null
   return {
     conditions: new Map(trace.conditions.filter((c) => c.program === slug).map((c) => [c.path, c.result])),
-    exit: program.exit,
-    decided: trace.decision?.program === slug,
-    stoppedAt: trace.outcome.at?.program === slug ? trace.outcome.at.path : null,
-    constants: program.constants,
-    overridden: program.overridden,
-    functions: trace.functions,
+    exit,
+    decided: exit !== null,
+    stoppedAt: trace.interruption?.program === slug ? trace.interruption.path : null,
+    constants: Object.fromEntries(Object.entries(program.constants).map(([name, typed]) => [name, valueOf(typed)])),
+    functions: functionsOf(trace),
   }
 }

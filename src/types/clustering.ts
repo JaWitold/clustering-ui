@@ -65,6 +65,7 @@ export interface ClusterAssignment {
   offerId: string
   productId: string
   productName: string | null
+  /** Our Graph (Eneba) offer of this auction: the id price evaluations take. Null until the daily assignment links it. */
   segment: AuctionSegment
   candidateSegment: AuctionSegment | null
   cluster: { id: number }
@@ -142,6 +143,8 @@ export interface SegmentDailyMembershipTotals {
 export interface SegmentStrategy {
   id: number
   segment: AuctionSegment
+  /** Program pinned to the segment; it decides instead of the strategies below. */
+  strategyProgram?: { id: number; slug: string; name: string } | null
   cutStrategy: string
   hikeStrategy: string
   lastFreeChangeCutStrategy: string

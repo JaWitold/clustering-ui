@@ -12,11 +12,15 @@ import { ProgramPage } from './components/ProgramPage'
 import { ProgramEdit } from './components/ProgramEdit'
 import { SystemView } from './components/SystemView'
 import { GroupingReview } from './components/GroupingReview'
+import { ProductRequestsView } from './components/ProductRequestsView'
+import { ProductRequestCreateView } from './components/ProductRequestCreateView'
+import { ProductRequestDetailView } from './components/ProductRequestDetailView'
 import { api } from './api/client'
 import { useRoute } from './router'
+import { extractInitialProductId } from './utils/productRequests'
 
 export const App: React.FC = () => {
-  const { path } = useRoute()
+  const { path, query } = useRoute()
   const [place = 'segments', id, sub] = path
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [isConnected, setIsConnected] = useState<boolean | null>(null)
@@ -46,6 +50,12 @@ export const App: React.FC = () => {
     if (place === 'pricing' && id && /^\d+$/.test(id) && sub === 'edit') return <ProgramEdit key={id} programId={Number(id)} />
     if (place === 'pricing' && id && /^\d+$/.test(id)) return <ProgramPage key={id} programId={Number(id)} />
     if (place === 'pricing') return <PricingView />
+    if (place === 'requests' && id === 'new') {
+      const createKey = query.fromRequest ? `from-${query.fromRequest}` : extractInitialProductId(query) || 'blank'
+      return <ProductRequestCreateView key={createKey} />
+    }
+    if (place === 'requests' && id && /^\d+$/.test(id)) return <ProductRequestDetailView key={id} requestId={Number(id)} />
+    if (place === 'requests') return <ProductRequestsView />
     if (place === 'system' && id === 'logs') return <SystemView tab="logs" />
     if (place === 'system' && id === 'groupings' && sub && /^\d+$/.test(sub)) return <GroupingReview key={sub} groupingId={Number(sub)} />
     if (place === 'system') return <SystemView tab="overview" />
@@ -56,7 +66,7 @@ export const App: React.FC = () => {
   return (
     <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
       <TooltipProvider delayDuration={200}>
-        <div className="min-h-screen bg-background text-foreground flex flex-col selection:bg-purple-500/30 overflow-x-hidden w-full">
+        <div className="min-h-screen bg-background text-foreground flex flex-col selection:bg-purple-500/30 overflow-x-clip w-full">
           <Header
             place={place}
             onOpenSettings={() => setSettingsOpen(true)}

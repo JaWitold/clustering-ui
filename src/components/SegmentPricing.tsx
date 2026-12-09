@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { ArrowRight, Check, Loader2, X } from 'lucide-react'
 import { CUT_STRATEGY_NAMES, HIKE_STRATEGY_NAMES, type AuctionSegment, type SegmentStrategy } from '../types/clustering'
 import { api } from '../api/client'
-import { programsApi, type StrategyProgram } from '../api/strategyPrograms'
+import { programsApi, type ProgramCard } from '../api/strategyPrograms'
 import { href } from '../router'
 import { errorMessage } from '../utils/drift'
 import { formatStrategyPair } from '../utils/featureFormat'
@@ -15,7 +15,7 @@ interface SegmentPricingProps {
   segment: AuctionSegment
   strategy: SegmentStrategy | null
   /** `null` when the backend does not expose strategy programs yet. */
-  programs: StrategyProgram[] | null
+  programs: ProgramCard[] | null
   currentVersion: number | null
   onChanged: () => Promise<void>
 }
@@ -33,7 +33,8 @@ const segmentLabel = (segment: AuctionSegment) => segment.name || `Segment #${se
 
 /** Segment pricing card: assigned strategy program, else cut/hike fallback mapping, else Global default. */
 export const SegmentPricing: React.FC<SegmentPricingProps> = ({ segment, strategy, programs, currentVersion, onChanged }) => {
-  const assigned = programs?.find((p) => p.segments.some((s) => s.id === segment.id)) ?? null
+  const pinned = strategy?.strategyProgram ?? null
+  const assigned = pinned && { ...pinned, fixRequired: programs?.find((p) => p.id === pinned.id)?.fixRequired ?? false }
 
   const [pickingProgram, setPickingProgram] = useState(false)
   const [selectedProgramId, setSelectedProgramId] = useState<string>('')
@@ -56,10 +57,10 @@ export const SegmentPricing: React.FC<SegmentPricingProps> = ({ segment, strateg
     setNotice(null)
     try {
       const nextId = selectedProgramId === '' ? null : Number(selectedProgramId)
-      await programsApi.assign(segment.id, nextId)
+      await programsApi.pin(strategy!.id, nextId)
       await onChanged()
       setPickingProgram(false)
-      setNotice(nextId === null ? 'Program unassigned. Fallback rules apply.' : 'Pricing program assigned.')
+      setNotice(nextId === null ? 'Program unpinned. The cut/hike mapping applies.' : 'Program pinned: it decides this segment from now on.')
     } catch (err) {
       setError(errorMessage(err))
     } finally {
@@ -73,7 +74,7 @@ export const SegmentPricing: React.FC<SegmentPricingProps> = ({ segment, strateg
     setNotice(null)
     try {
       if (strategy) {
-        await api.updateSegmentStrategy(strategy.id, form)
+        await api.updateSegmentStrategy(strategy.id, { ...form, strategyProgram: strategy.strategyProgram?.id })
       } else {
         await api.createSegmentStrategy({ ...form, segment: segment.id })
       }
@@ -123,7 +124,7 @@ export const SegmentPricing: React.FC<SegmentPricingProps> = ({ segment, strateg
                 <span>{assigned.name}</span>
                 <ArrowRight className="size-3.5 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
               </a>
-              {assigned.needsFix && <Badge variant="warning">Needs fix</Badge>}
+              {assigned.fixRequired && <Badge variant="destructive">Needs fix</Badge>}
             </>
           ) : strategy ? (
             <>
@@ -141,9 +142,9 @@ export const SegmentPricing: React.FC<SegmentPricingProps> = ({ segment, strateg
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
-          {programs !== null && !pickingProgram && (
+          {programs !== null && strategy && !pickingProgram && (
             <Button onClick={openProgramPicker} variant={needsProgram ? 'default' : 'outline'} className="px-3 py-1.5">
-              {assigned ? 'Change' : 'Assign program'}
+              {assigned ? 'Change' : 'Pin program'}
             </Button>
           )}
           {!assigned && !pickingProgram && (
@@ -193,7 +194,7 @@ export const SegmentPricing: React.FC<SegmentPricingProps> = ({ segment, strateg
                 { value: '', label: 'None (fall back to cut/hike or global default)' },
                 ...programs.map((p) => ({
                   value: String(p.id),
-                  label: `${p.name}${(nameCounts.get(p.name) ?? 0) > 1 ? ` (${p.slug})` : ''}${p.needsFix ? ' · needs fix' : ''}`,
+                  label: `${p.name}${(nameCounts.get(p.name) ?? 0) > 1 ? ` (${p.slug})` : ''}${p.fixRequired ? ' · needs fix, cannot be pinned' : ''}`,
                 })),
               ]}
             />

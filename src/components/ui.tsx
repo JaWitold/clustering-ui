@@ -120,7 +120,8 @@ export function UnderlineTabs<T extends string>({
           )
           if (tab.href) {
             return (
-              <TabsTrigger key={tab.id} value={tab.id} asChild>
+              // preventDefault skips Radix's mousedown focus(), which Chrome paints as a keyboard focus ring on links
+              <TabsTrigger key={tab.id} value={tab.id} asChild onMouseDown={(event) => event.button === 0 && event.preventDefault()}>
                 <a href={tab.href}>{inner}</a>
               </TabsTrigger>
             )
@@ -168,7 +169,18 @@ export const SegmentChip: React.FC<{ id: number; segments: AuctionSegment[]; ful
 )
 
 /** Truncated UUID with click-to-copy button so raw 36-char IDs never clutter rows. */
-export const CopyUuid: React.FC<{ id: string; prefix?: string; className?: string }> = ({ id, prefix, className = '' }) => {
+export const CopyUuid: React.FC<{ id: string; prefix?: string; className?: string }> = ({ id, prefix, className = '' }) => (
+  <CopyIdButton value={id} displayValue={shortUuid(id)} prefix={prefix} className={className} />
+)
+
+/** Inline monospace ID with click-to-copy feedback tooltip. */
+export const CopyIdButton: React.FC<{
+  value: string
+  displayValue?: string
+  prefix?: string
+  ariaLabel?: string
+  className?: string
+}> = ({ value, displayValue, prefix, ariaLabel, className = '' }) => {
   const [copied, setCopied] = useState(false)
   const timer = useRef<number | null>(null)
   useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current) }, [])
@@ -176,23 +188,23 @@ export const CopyUuid: React.FC<{ id: string; prefix?: string; className?: strin
   const copy = (event: React.MouseEvent) => {
     event.preventDefault()
     event.stopPropagation()
-    navigator.clipboard?.writeText(id).catch(() => {})
+    navigator.clipboard?.writeText(value).catch(() => {})
     setCopied(true)
     if (timer.current) window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => setCopied(false), 1500)
   }
 
   return (
-    <span className={`inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground ${className}`}>
+    <span className={cn('inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground', className)}>
       {prefix && <span>{prefix}</span>}
-      <span title={id}>{shortUuid(id)}</span>
+      <span title={value}>{displayValue ?? value}</span>
       <Tooltip open={copied ? true : undefined}>
         <TooltipTrigger asChild>
           <button
             type="button"
             onClick={copy}
             data-copied={copied || undefined}
-            aria-label={copied ? 'Copied' : `Copy ID ${id}`}
+            aria-label={copied ? 'Copied' : (ariaLabel ?? `Copy ID ${value}`)}
             className="relative inline-flex items-center justify-center w-5 h-5 rounded hover:bg-muted text-muted-foreground hover:text-foreground transition-colors active:scale-95 motion-reduce:active:scale-100"
           >
             {copied ? (

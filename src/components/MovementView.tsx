@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, ChevronRight } from 'lucide-react'
 import type { AuctionDynamics, AuctionSegment, SegmentStrategy } from '../types/clustering'
 import { api } from '../api/client'
-import { programsApi, type StrategyProgram } from '../api/strategyPrograms'
 import { href, navigate, useRoute } from '../router'
 import { errorMessage, segmentName, signed, yesterday } from '../utils/drift'
 import { formatStrategyPair } from '../utils/featureFormat'
@@ -31,7 +30,6 @@ export const MovementView: React.FC = () => {
   const page = query.page && /^\d+$/.test(query.page) ? Number(query.page) : 0
 
   const [segments, setSegments] = useState<AuctionSegment[]>([])
-  const [programs, setPrograms] = useState<StrategyProgram[]>([])
   const [strategies, setStrategies] = useState<SegmentStrategy[]>([])
   const [searchDraft, setSearchDraft] = useState<{ url: string; value: string }>({ url: searchQuery, value: searchQuery })
   const searchInput = searchDraft.url === searchQuery ? searchDraft.value : searchQuery
@@ -75,14 +73,6 @@ export const MovementView: React.FC = () => {
   useEffect(() => {
     api.listAllSegments().then(setSegments).catch(console.error)
     api.listSegmentStrategies().then(setStrategies).catch(() => setStrategies([]))
-    programsApi
-      .versions()
-      .then((versions) => {
-        const current = versions.find((v) => v.current)?.version ?? versions[0]?.version
-        return current ? programsApi.list({ languageVersion: current }) : []
-      })
-      .then(setPrograms)
-      .catch(() => setPrograms([]))
   }, [])
 
   // Fetch soonest switching offers (up to 3 pages of 100) for summary counts and the default triage scope
@@ -156,13 +146,10 @@ export const MovementView: React.FC = () => {
   const pricingLabelOf = useMemo(() => {
     const bySeg = new Map<number, string>()
     for (const s of strategies) {
-      bySeg.set(s.segment.id, s.enabled ? formatStrategyPair(s.cutStrategy, s.hikeStrategy) : 'Global default')
-    }
-    for (const p of programs) {
-      for (const s of p.segments) bySeg.set(s.id, p.name)
+      bySeg.set(s.segment.id, s.strategyProgram ? s.strategyProgram.name : s.enabled ? formatStrategyPair(s.cutStrategy, s.hikeStrategy) : 'Global default')
     }
     return (segId: number) => bySeg.get(segId) ?? 'Global default'
-  }, [programs, strategies])
+  }, [strategies])
 
   const filteredSwitching = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()

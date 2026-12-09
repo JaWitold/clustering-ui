@@ -6,7 +6,7 @@ const c = 5
 const d = -0.5
 const e = 3 - -2
 
-if my_price_in_cents() > a + b + c + e and has_mapped_margin() and mapped_margin_ratio() > d then
+if my_price_in_cents() > a + b + c + e and has_mapped_margin() and mapped_markup_ratio() > d then
     return stay
 end
 

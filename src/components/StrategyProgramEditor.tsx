@@ -1,7 +1,7 @@
 import React, { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import * as Blockly from 'blockly'
 import { Crosshair, Trash2, ZoomIn, ZoomOut } from 'lucide-react'
-import { fixtureCatalog, type SystemFunction } from '../strategyLanguage/catalog'
+import { editorCatalog, type SystemFunction } from '../strategyLanguage/catalog'
 import { BLOCK_THEME, CONNECTION_CHECKER, WORKSPACE_THEME, defineBlocks, defineFunctionBlocks, defineMissingFunctionBlocks, foldNegations, toolbox } from '../strategyLanguage/blocks'
 import { astToState, blockAt, functionNames, stateToAst, type BlockMap, type Hole, type WorkspaceState } from '../strategyLanguage/mapping'
 import type { Program } from '../strategyLanguage/ast'
@@ -151,7 +151,7 @@ export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onC
 
   useEffect(() => {
     if (!container.current) return
-    defineBlocks(fixtureCatalog)
+    defineBlocks(editorCatalog)
     const injected = Blockly.inject(container.current, {
       toolbox: { kind: 'categoryToolbox', contents: [] },
       renderer: 'zelos',
@@ -232,7 +232,7 @@ export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onC
     defineFunctionBlocks(functions)
     const target = workspace.current
     if (!target) return
-    target.updateToolbox(toolbox({ ...fixtureCatalog, systemFunctions: functions }))
+    target.updateToolbox(toolbox({ ...editorCatalog, systemFunctions: functions }))
     requestAnimationFrame(() => resetViewportToProgram(target))
   }, [functions])
 

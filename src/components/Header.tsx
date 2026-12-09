@@ -12,6 +12,7 @@ const PLACES = [
   { id: 'segments', label: 'Segments' },
   { id: 'movement', label: 'Movement' },
   { id: 'pricing', label: 'Pricing' },
+  { id: 'requests', label: 'Requests' },
   { id: 'system', label: 'System' },
 ]
 

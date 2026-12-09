@@ -1,104 +1,104 @@
 [
   {
     "direction": "cut",
-    "number": 1,
     "name": "minimal_undercut",
-    "worksWithoutFreeChanges": true
-  },
-  {
-    "direction": "cut",
-    "number": 2,
-    "name": "proportional",
-    "worksWithoutFreeChanges": false
-  },
-  {
-    "direction": "cut",
-    "number": 3,
-    "name": "bisection",
-    "worksWithoutFreeChanges": true
-  },
-  {
-    "direction": "cut",
-    "number": 4,
-    "name": "hybrid",
-    "worksWithoutFreeChanges": false
-  },
-  {
-    "direction": "cut",
-    "number": 5,
-    "name": "relative_hybrid",
-    "worksWithoutFreeChanges": false
-  },
-  {
-    "direction": "cut",
-    "number": 6,
-    "name": "follower_probe",
-    "worksWithoutFreeChanges": true
-  },
-  {
-    "direction": "cut",
-    "number": 7,
-    "name": "floor_probe",
-    "worksWithoutFreeChanges": true
-  },
-  {
-    "direction": "cut",
-    "number": 8,
-    "name": "proportional_floor_probe",
-    "worksWithoutFreeChanges": false
-  },
-  {
-    "direction": "cut",
-    "number": 9,
-    "name": "proportional_bisection",
-    "worksWithoutFreeChanges": false
-  },
-  {
-    "direction": "hike",
     "number": 1,
-    "name": "max_safe",
     "worksWithoutFreeChanges": true
   },
   {
-    "direction": "hike",
-    "number": 2,
+    "direction": "cut",
     "name": "proportional",
+    "number": 2,
     "worksWithoutFreeChanges": false
   },
   {
-    "direction": "hike",
-    "number": 3,
+    "direction": "cut",
     "name": "bisection",
+    "number": 3,
     "worksWithoutFreeChanges": true
   },
   {
-    "direction": "hike",
-    "number": 4,
+    "direction": "cut",
     "name": "hybrid",
-    "worksWithoutFreeChanges": true
+    "number": 4,
+    "worksWithoutFreeChanges": false
   },
   {
-    "direction": "hike",
-    "number": 5,
+    "direction": "cut",
     "name": "relative_hybrid",
-    "worksWithoutFreeChanges": true
+    "number": 5,
+    "worksWithoutFreeChanges": false
   },
   {
-    "direction": "hike",
+    "direction": "cut",
+    "name": "follower_probe",
     "number": 6,
-    "name": "closing_bisection",
     "worksWithoutFreeChanges": true
   },
   {
-    "direction": "hike",
+    "direction": "cut",
+    "name": "floor_probe",
     "number": 7,
-    "name": "proportional_max_safe",
+    "worksWithoutFreeChanges": true
+  },
+  {
+    "direction": "cut",
+    "name": "proportional_floor_probe",
+    "number": 8,
+    "worksWithoutFreeChanges": false
+  },
+  {
+    "direction": "cut",
+    "name": "proportional_bisection",
+    "number": 9,
     "worksWithoutFreeChanges": false
   },
   {
     "direction": "hike",
-    "number": 8,
+    "name": "max_safe",
+    "number": 1,
+    "worksWithoutFreeChanges": true
+  },
+  {
+    "direction": "hike",
+    "name": "proportional",
+    "number": 2,
+    "worksWithoutFreeChanges": false
+  },
+  {
+    "direction": "hike",
+    "name": "bisection",
+    "number": 3,
+    "worksWithoutFreeChanges": true
+  },
+  {
+    "direction": "hike",
+    "name": "hybrid",
+    "number": 4,
+    "worksWithoutFreeChanges": true
+  },
+  {
+    "direction": "hike",
+    "name": "relative_hybrid",
+    "number": 5,
+    "worksWithoutFreeChanges": true
+  },
+  {
+    "direction": "hike",
+    "name": "closing_bisection",
+    "number": 6,
+    "worksWithoutFreeChanges": true
+  },
+  {
+    "direction": "hike",
+    "name": "proportional_max_safe",
+    "number": 7,
+    "worksWithoutFreeChanges": false
+  },
+  {
+    "direction": "hike",
     "name": "proportional_closing_bisection",
+    "number": 8,
     "worksWithoutFreeChanges": false
   }
 ]

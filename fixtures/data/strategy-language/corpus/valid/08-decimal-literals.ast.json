@@ -52,7 +52,7 @@
               "op": ">",
               "left": {
                 "type": "sys_call",
-                "name": "real_margin_ratio",
+                "name": "real_markup_ratio",
                 "args": []
               },
               "right": {

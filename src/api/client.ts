@@ -16,23 +16,28 @@ import type {
 } from '../types/clustering'
 
 const DEFAULT_BASE_URL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:2080/v2.0'
+const DEFAULT_V1_BASE_URL =
+  import.meta.env.VITE_V1_API_BASE_URL ?? (DEFAULT_BASE_URL.startsWith('/') ? '/v1.0' : 'http://localhost/v1.0')
 const DEFAULT_TOKEN =
   'eyJ0eXAiOiJKV1QiLCJhbGciOiJFZERTQSIsImtpZCI6ImF1dGgta2V5LTIwMjYtMDUifQ.eyJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjgwODEiLCJleHAiOjE3OTMzNTc5MTEsImlhdCI6MTc5MzM1MDcxMSwidWlkIjoxMX0._UTafhHcoQdqNl3UiIMTMUaXztDGjP09ShMmFVsfo7htkz4BveYaocC90uqXipg8pPkOiAaMTnvBX7SBqm9dBQ'
 
 export interface ApiConfig {
   baseUrl: string
+  v1BaseUrl: string
   token: string
 }
 
 export function getStoredConfig(): ApiConfig {
   return {
     baseUrl: localStorage.getItem('clustering_api_base_url') || DEFAULT_BASE_URL,
+    v1BaseUrl: localStorage.getItem('clustering_v1_api_base_url') || DEFAULT_V1_BASE_URL,
     token: localStorage.getItem('clustering_jwt_token') || DEFAULT_TOKEN,
   }
 }
 
 export function saveStoredConfig(config: ApiConfig): void {
   localStorage.setItem('clustering_api_base_url', config.baseUrl.trim().replace(/\/+$/, ''))
+  localStorage.setItem('clustering_v1_api_base_url', config.v1BaseUrl.trim().replace(/\/+$/, ''))
   localStorage.setItem('clustering_jwt_token', config.token.trim())
 }
 
@@ -53,11 +58,12 @@ export class ApiError extends Error {
   }
 }
 
-export async function apiFetch<T>(
+async function fetchWithBase<T>(
+  baseUrl: string,
+  token: string,
   endpoint: string,
   options: RequestInit & { params?: Record<string, any> } = {},
 ): Promise<{ data: T; headers: Headers; status: number }> {
-  const { baseUrl, token } = getStoredConfig()
   const cleanBase = baseUrl.trim().replace(/\/+$/, '')
   const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`
 
@@ -122,6 +128,22 @@ export async function apiFetch<T>(
     headers: response.headers,
     status: response.status,
   }
+}
+
+export async function apiFetch<T>(
+  endpoint: string,
+  options: RequestInit & { params?: Record<string, any> } = {},
+): Promise<{ data: T; headers: Headers; status: number }> {
+  const { baseUrl, token } = getStoredConfig()
+  return fetchWithBase<T>(baseUrl, token, endpoint, options)
+}
+
+export async function v1ApiFetch<T>(
+  endpoint: string,
+  options: RequestInit & { params?: Record<string, any> } = {},
+): Promise<{ data: T; headers: Headers; status: number }> {
+  const { v1BaseUrl, token } = getStoredConfig()
+  return fetchWithBase<T>(v1BaseUrl, token, endpoint, options)
 }
 
 // ---------------- API Methods ----------------
@@ -454,6 +476,8 @@ export const api = {
       lastFreeChangeHikeStrategy: string
       enabled?: boolean
       note?: string
+      /** PUT replaces the mapping: leaving the pinned program out unpins it. */
+      strategyProgram?: number
     },
   ): Promise<SegmentStrategy> {
     const res = await apiFetch<SegmentStrategy>(`/price-engine/clustering/segment-strategies/${id}`, {

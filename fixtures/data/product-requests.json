@@ -1,0 +1,1019 @@
+[
+  {
+    "id": 425,
+    "product": {
+      "id": 18500,
+      "name": "Cyberpunk 2077: Phantom Liberty (PC)"
+    },
+    "requestedBy": {
+      "id": 12,
+      "forename": "Anna",
+      "surname": "Nowak"
+    },
+    "createdAt": "2026-11-13T18:00:00+00:00",
+    "submissions": [
+      {
+        "id": 4251,
+        "platform": "Eneba",
+        "status": "Queued",
+        "requestId": null,
+        "failureMessage": null,
+        "createdAt": "2026-11-13T18:00:00+00:00",
+        "updatedAt": "2026-11-13T18:00:00+00:00",
+        "name": "Cyberpunk 2077: Phantom Liberty (PC)",
+        "drmSlug": "steam",
+        "region": "Global"
+      },
+      {
+        "id": 4252,
+        "platform": "G2a",
+        "status": "Queued",
+        "requestId": null,
+        "failureMessage": null,
+        "createdAt": "2026-11-13T18:00:00+00:00",
+        "updatedAt": "2026-11-13T18:00:00+00:00",
+        "name": "Cyberpunk 2077: Phantom Liberty (PC)",
+        "productType": "GamesDlc",
+        "region": "GLOBAL"
+      },
+      {
+        "id": 4253,
+        "platform": "Kinguin",
+        "status": "Queued",
+        "requestId": null,
+        "failureMessage": null,
+        "createdAt": "2026-11-13T18:00:00+00:00",
+        "updatedAt": "2026-11-13T18:00:00+00:00",
+        "name": "Cyberpunk 2077: Phantom Liberty (PC)",
+        "regionId": "1",
+        "deliveryType": "Instant",
+        "platforms": [
+          "2"
+        ],
+        "languages": [
+          "en_US",
+          "pl_PL"
+        ]
+      }
+    ]
+  },
+  {
+    "id": 424,
+    "product": {
+      "id": 18483,
+      "name": "Hades II (PC) Steam Key GLOBAL"
+    },
+    "requestedBy": null,
+    "createdAt": "2026-11-13T17:13:00+00:00",
+    "submissions": [
+      {
+        "id": 4241,
+        "platform": "Eneba",
+        "status": "Queued",
+        "requestId": null,
+        "failureMessage": null,
+        "createdAt": "2026-11-13T17:13:00+00:00",
+        "updatedAt": "2026-11-13T17:13:00+00:00",
+        "name": "Hades II (PC) Steam Key GLOBAL",
+        "drmSlug": "steam",
+        "region": "Global"
+      },
+      {
+        "id": 4242,
+        "platform": "Kinguin",
+        "status": "Sent",
+        "requestId": "kinguin-req-4242",
+        "failureMessage": null,
+        "createdAt": "2026-11-13T17:13:00+00:00",
+        "updatedAt": "2026-11-13T17:14:00+00:00",
+        "name": "Hades II (PC) Steam Key GLOBAL",
+        "regionId": "1",
+        "deliveryType": "Instant",
+        "platforms": [
+          "2"
+        ],
+        "languages": [
+          "en_US",
+          "pl_PL"
+        ]
+      }
+    ]
+  },
+  {
+    "id": 423,
+    "product": {
+      "id": 18466,
+      "name": "Xbox Game Pass Ultimate 1 Month"
+    },
+    "requestedBy": {
+      "id": 24,
+      "forename": "Maria",
+      "surname": "Zielinska"
+    },
+    "createdAt": "2026-11-12T16:26:00+00:00",
+    "submissions": [
+      {
+        "id": 4231,
+        "platform": "G2a",
+        "status": "Failed",
+        "requestId": null,
+        "failureMessage": "G2A validation error: product name exceeds partner category limit or duplicates an existing SKU.",
+        "createdAt": "2026-11-12T16:26:00+00:00",
+        "updatedAt": "2026-11-12T16:27:00+00:00",
+        "name": "Xbox Game Pass Ultimate 1 Month",
+        "productType": "Subscriptions",
+        "region": "GLOBAL"
+      }
+    ]
+  },
+  {
+    "id": 422,
+    "product": {
+      "id": 18449,
+      "name": "Elden Ring: Shadow of the Erdtree"
+    },
+    "requestedBy": {
+      "id": 12,
+      "forename": "Anna",
+      "surname": "Nowak"
+    },
+    "createdAt": "2026-11-12T15:39:00+00:00",
+    "submissions": [
+      {
+        "id": 4221,
+        "platform": "Eneba",
+        "status": "Sent",
+        "requestId": "eneba-req-4221",
+        "failureMessage": null,
+        "createdAt": "2026-11-12T15:39:00+00:00",
+        "updatedAt": "2026-11-12T15:40:00+00:00",
+        "name": "Elden Ring: Shadow of the Erdtree",
+        "drmSlug": "steam",
+        "region": "Global"
+      },
+      {
+        "id": 4222,
+        "platform": "G2a",
+        "status": "Sent",
+        "requestId": "g2a-req-4222",
+        "failureMessage": null,
+        "createdAt": "2026-11-12T15:39:00+00:00",
+        "updatedAt": "2026-11-12T15:40:00+00:00",
+        "name": "Elden Ring: Shadow of the Erdtree",
+        "productType": "GamesDlc",
+        "region": "GLOBAL"
+      }
+    ]
+  },
+  {
+    "id": 421,
+    "product": {
+      "id": 18432,
+      "name": "Balatro (PC) Steam Key GLOBAL"
+    },
+    "requestedBy": {
+      "id": 18,
+      "forename": "Jan",
+      "surname": "Kowalski"
+    },
+    "createdAt": "2026-11-11T14:52:00+00:00",
+    "submissions": [
+      {
+        "id": 4211,
+        "platform": "Kinguin",
+        "status": "Failed",
+        "requestId": null,
+        "failureMessage": "Kinguin API rejected submission (422): regionId \"2\" conflicts with selected Steam App ID restriction.",
+        "createdAt": "2026-11-11T14:52:00+00:00",
+        "updatedAt": "2026-11-11T14:53:00+00:00",
+        "name": "Balatro (PC) Steam Key GLOBAL",
+        "regionId": "2",
+        "deliveryType": "Instant",
+        "platforms": [
+          "2"
+        ],
+        "languages": [
+          "en_US",
+          "pl_PL"
+        ],
+        "steamAppId": "2379780"
+      }
+    ]
+  },
+  {
+    "id": 420,
+    "product": {
+      "id": 18415,
+      "name": "Steam Gift Card 50 EUR EUROPE"
+    },
+    "requestedBy": {
+      "id": 24,
+      "forename": "Maria",
+      "surname": "Zielinska"
+    },
+    "createdAt": "2026-11-11T13:05:00+00:00",
+    "submissions": [
+      {
+        "id": 4201,
+        "platform": "Eneba",
+        "status": "Sent",
+        "requestId": "eneba-req-4201",
+        "failureMessage": null,
+        "createdAt": "2026-11-11T13:05:00+00:00",
+        "updatedAt": "2026-11-11T13:06:00+00:00",
+        "name": "Steam Gift Card 50 EUR EUROPE",
+        "drmSlug": "steam",
+        "region": "Global"
+      },
+      {
+        "id": 4202,
+        "platform": "G2a",
+        "status": "Sent",
+        "requestId": "g2a-req-4202",
+        "failureMessage": null,
+        "createdAt": "2026-11-11T13:05:00+00:00",
+        "updatedAt": "2026-11-11T13:06:00+00:00",
+        "name": "Steam Gift Card 50 EUR EUROPE",
+        "productType": "GiftCards",
+        "region": "GLOBAL"
+      },
+      {
+        "id": 4203,
+        "platform": "Kinguin",
+        "status": "Sent",
+        "requestId": "kinguin-req-4203",
+        "failureMessage": null,
+        "createdAt": "2026-11-11T13:05:00+00:00",
+        "updatedAt": "2026-11-11T13:06:00+00:00",
+        "name": "Steam Gift Card 50 EUR EUROPE",
+        "regionId": "1",
+        "deliveryType": "Instant",
+        "platforms": [
+          "2"
+        ],
+        "languages": [
+          "en_US",
+          "pl_PL"
+        ]
+      }
+    ]
+  },
+  {
+    "id": 419,
+    "product": {
+      "id": 18398,
+      "name": "Hollow Knight: Silksong (PC)"
+    },
+    "requestedBy": {
+      "id": 12,
+      "forename": "Anna",
+      "surname": "Nowak"
+    },
+    "createdAt": "2026-11-10T12:18:00+00:00",
+    "submissions": [
+      {
+        "id": 4191,
+        "platform": "Eneba",
+        "status": "Sent",
+        "requestId": "eneba-req-4191",
+        "failureMessage": null,
+        "createdAt": "2026-11-10T12:18:00+00:00",
+        "updatedAt": "2026-11-10T12:19:00+00:00",
+        "name": "Hollow Knight: Silksong (PC)",
+        "drmSlug": "steam",
+        "region": "Global"
+      },
+      {
+        "id": 4192,
+        "platform": "Kinguin",
+        "status": "Sent",
+        "requestId": "kinguin-req-4192",
+        "failureMessage": null,
+        "createdAt": "2026-11-10T12:18:00+00:00",
+        "updatedAt": "2026-11-10T12:19:00+00:00",
+        "name": "Hollow Knight: Silksong (PC)",
+        "regionId": "1",
+        "deliveryType": "Instant",
+        "platforms": [
+          "2"
+        ],
+        "languages": [
+          "en_US",
+          "pl_PL"
+        ]
+      }
+    ]
+  },
+  {
+    "id": 418,
+    "product": {
+      "id": 18381,
+      "name": "Factorio: Space Age (PC)"
+    },
+    "requestedBy": {
+      "id": 18,
+      "forename": "Jan",
+      "surname": "Kowalski"
+    },
+    "createdAt": "2026-11-10T11:31:00+00:00",
+    "submissions": [
+      {
+        "id": 4181,
+        "platform": "G2a",
+        "status": "Sent",
+        "requestId": "g2a-req-4181",
+        "failureMessage": null,
+        "createdAt": "2026-11-10T11:31:00+00:00",
+        "updatedAt": "2026-11-10T11:32:00+00:00",
+        "name": "Factorio: Space Age (PC)",
+        "productType": "GamesDlc",
+        "region": "GLOBAL"
+      }
+    ]
+  },
+  {
+    "id": 417,
+    "product": {
+      "id": 18364,
+      "name": "Satisfactory 1.0 (PC) Steam Key"
+    },
+    "requestedBy": {
+      "id": 24,
+      "forename": "Maria",
+      "surname": "Zielinska"
+    },
+    "createdAt": "2026-11-09T10:44:00+00:00",
+    "submissions": [
+      {
+        "id": 4171,
+        "platform": "Eneba",
+        "status": "Sent",
+        "requestId": "eneba-req-4171",
+        "failureMessage": null,
+        "createdAt": "2026-11-09T10:44:00+00:00",
+        "updatedAt": "2026-11-09T10:45:00+00:00",
+        "name": "Satisfactory 1.0 (PC) Steam Key",
+        "drmSlug": "steam",
+        "region": "Global"
+      },
+      {
+        "id": 4172,
+        "platform": "G2a",
+        "status": "Sent",
+        "requestId": "g2a-req-4172",
+        "failureMessage": null,
+        "createdAt": "2026-11-09T10:44:00+00:00",
+        "updatedAt": "2026-11-09T10:45:00+00:00",
+        "name": "Satisfactory 1.0 (PC) Steam Key",
+        "productType": "GamesDlc",
+        "region": "GLOBAL"
+      }
+    ]
+  },
+  {
+    "id": 416,
+    "product": {
+      "id": 18347,
+      "name": "Microsoft Office 365 Personal 1 Year"
+    },
+    "requestedBy": {
+      "id": 12,
+      "forename": "Anna",
+      "surname": "Nowak"
+    },
+    "createdAt": "2026-11-09T18:57:00+00:00",
+    "submissions": [
+      {
+        "id": 4161,
+        "platform": "Kinguin",
+        "status": "Sent",
+        "requestId": "kinguin-req-4161",
+        "failureMessage": null,
+        "createdAt": "2026-11-09T18:57:00+00:00",
+        "updatedAt": "2026-11-09T18:58:00+00:00",
+        "name": "Microsoft Office 365 Personal 1 Year",
+        "regionId": "1",
+        "deliveryType": "Instant",
+        "platforms": [
+          "2"
+        ],
+        "languages": [
+          "en_US",
+          "pl_PL"
+        ]
+      }
+    ]
+  },
+  {
+    "id": 415,
+    "product": {
+      "id": 18330,
+      "name": "PlayStation Network Card 25 EUR (PL)"
+    },
+    "requestedBy": {
+      "id": 18,
+      "forename": "Jan",
+      "surname": "Kowalski"
+    },
+    "createdAt": "2026-11-08T17:10:00+00:00",
+    "submissions": [
+      {
+        "id": 4151,
+        "platform": "Eneba",
+        "status": "Sent",
+        "requestId": "eneba-req-4151",
+        "failureMessage": null,
+        "createdAt": "2026-11-08T17:10:00+00:00",
+        "updatedAt": "2026-11-08T17:11:00+00:00",
+        "name": "PlayStation Network Card 25 EUR (PL)",
+        "drmSlug": "steam",
+        "region": "Global"
+      },
+      {
+        "id": 4152,
+        "platform": "G2a",
+        "status": "Sent",
+        "requestId": "g2a-req-4152",
+        "failureMessage": null,
+        "createdAt": "2026-11-08T17:10:00+00:00",
+        "updatedAt": "2026-11-08T17:11:00+00:00",
+        "name": "PlayStation Network Card 25 EUR (PL)",
+        "productType": "GiftCards",
+        "region": "GLOBAL"
+      },
+      {
+        "id": 4153,
+        "platform": "Kinguin",
+        "status": "Sent",
+        "requestId": "kinguin-req-4153",
+        "failureMessage": null,
+        "createdAt": "2026-11-08T17:10:00+00:00",
+        "updatedAt": "2026-11-08T17:11:00+00:00",
+        "name": "PlayStation Network Card 25 EUR (PL)",
+        "regionId": "1",
+        "deliveryType": "Instant",
+        "platforms": [
+          "2"
+        ],
+        "languages": [
+          "en_US",
+          "pl_PL"
+        ]
+      }
+    ]
+  },
+  {
+    "id": 414,
+    "product": {
+      "id": 18313,
+      "name": "Stardew Valley (PC) GOG Key GLOBAL"
+    },
+    "requestedBy": {
+      "id": 24,
+      "forename": "Maria",
+      "surname": "Zielinska"
+    },
+    "createdAt": "2026-11-08T16:23:00+00:00",
+    "submissions": [
+      {
+        "id": 4141,
+        "platform": "Eneba",
+        "status": "Sent",
+        "requestId": "eneba-req-4141",
+        "failureMessage": null,
+        "createdAt": "2026-11-08T16:23:00+00:00",
+        "updatedAt": "2026-11-08T16:24:00+00:00",
+        "name": "Stardew Valley (PC) GOG Key GLOBAL",
+        "drmSlug": "steam",
+        "region": "Global"
+      },
+      {
+        "id": 4142,
+        "platform": "Kinguin",
+        "status": "Sent",
+        "requestId": "kinguin-req-4142",
+        "failureMessage": null,
+        "createdAt": "2026-11-08T16:23:00+00:00",
+        "updatedAt": "2026-11-08T16:24:00+00:00",
+        "name": "Stardew Valley (PC) GOG Key GLOBAL",
+        "regionId": "1",
+        "deliveryType": "Instant",
+        "platforms": [
+          "2"
+        ],
+        "languages": [
+          "en_US",
+          "pl_PL"
+        ]
+      }
+    ]
+  },
+  {
+    "id": 413,
+    "product": {
+      "id": 18296,
+      "name": "Red Dead Redemption 2 (PC) Rockstar Key"
+    },
+    "requestedBy": {
+      "id": 12,
+      "forename": "Anna",
+      "surname": "Nowak"
+    },
+    "createdAt": "2026-11-07T15:36:00+00:00",
+    "submissions": [
+      {
+        "id": 4131,
+        "platform": "G2a",
+        "status": "Sent",
+        "requestId": "g2a-req-4131",
+        "failureMessage": null,
+        "createdAt": "2026-11-07T15:36:00+00:00",
+        "updatedAt": "2026-11-07T15:37:00+00:00",
+        "name": "Red Dead Redemption 2 (PC) Rockstar Key",
+        "productType": "GamesDlc",
+        "region": "GLOBAL"
+      }
+    ]
+  },
+  {
+    "id": 412,
+    "product": {
+      "id": 18279,
+      "name": "Frostpunk 2 Deluxe Edition (PC)"
+    },
+    "requestedBy": {
+      "id": 18,
+      "forename": "Jan",
+      "surname": "Kowalski"
+    },
+    "createdAt": "2026-11-07T14:49:00+00:00",
+    "submissions": [
+      {
+        "id": 4121,
+        "platform": "Eneba",
+        "status": "Sent",
+        "requestId": "eneba-req-4121",
+        "failureMessage": null,
+        "createdAt": "2026-11-07T14:49:00+00:00",
+        "updatedAt": "2026-11-07T14:50:00+00:00",
+        "name": "Frostpunk 2 Deluxe Edition (PC)",
+        "drmSlug": "steam",
+        "region": "Global"
+      },
+      {
+        "id": 4122,
+        "platform": "G2a",
+        "status": "Sent",
+        "requestId": "g2a-req-4122",
+        "failureMessage": null,
+        "createdAt": "2026-11-07T14:49:00+00:00",
+        "updatedAt": "2026-11-07T14:50:00+00:00",
+        "name": "Frostpunk 2 Deluxe Edition (PC)",
+        "productType": "GamesDlc",
+        "region": "GLOBAL"
+      }
+    ]
+  },
+  {
+    "id": 411,
+    "product": {
+      "id": 18262,
+      "name": "Monster Hunter Wilds (PC) Steam Key"
+    },
+    "requestedBy": {
+      "id": 24,
+      "forename": "Maria",
+      "surname": "Zielinska"
+    },
+    "createdAt": "2026-11-06T13:02:00+00:00",
+    "submissions": [
+      {
+        "id": 4111,
+        "platform": "Kinguin",
+        "status": "Sent",
+        "requestId": "kinguin-req-4111",
+        "failureMessage": null,
+        "createdAt": "2026-11-06T13:02:00+00:00",
+        "updatedAt": "2026-11-06T13:03:00+00:00",
+        "name": "Monster Hunter Wilds (PC) Steam Key",
+        "regionId": "1",
+        "deliveryType": "Instant",
+        "platforms": [
+          "2"
+        ],
+        "languages": [
+          "en_US",
+          "pl_PL"
+        ]
+      }
+    ]
+  },
+  {
+    "id": 410,
+    "product": {
+      "id": 18245,
+      "name": "EA SPORTS FC 26 (PC) EA App Key"
+    },
+    "requestedBy": {
+      "id": 12,
+      "forename": "Anna",
+      "surname": "Nowak"
+    },
+    "createdAt": "2026-11-06T12:15:00+00:00",
+    "submissions": [
+      {
+        "id": 4101,
+        "platform": "Eneba",
+        "status": "Sent",
+        "requestId": "eneba-req-4101",
+        "failureMessage": null,
+        "createdAt": "2026-11-06T12:15:00+00:00",
+        "updatedAt": "2026-11-06T12:16:00+00:00",
+        "name": "EA SPORTS FC 26 (PC) EA App Key",
+        "drmSlug": "steam",
+        "region": "Global"
+      },
+      {
+        "id": 4102,
+        "platform": "G2a",
+        "status": "Sent",
+        "requestId": "g2a-req-4102",
+        "failureMessage": null,
+        "createdAt": "2026-11-06T12:15:00+00:00",
+        "updatedAt": "2026-11-06T12:16:00+00:00",
+        "name": "EA SPORTS FC 26 (PC) EA App Key",
+        "productType": "GamesDlc",
+        "region": "GLOBAL"
+      },
+      {
+        "id": 4103,
+        "platform": "Kinguin",
+        "status": "Sent",
+        "requestId": "kinguin-req-4103",
+        "failureMessage": null,
+        "createdAt": "2026-11-06T12:15:00+00:00",
+        "updatedAt": "2026-11-06T12:16:00+00:00",
+        "name": "EA SPORTS FC 26 (PC) EA App Key",
+        "regionId": "1",
+        "deliveryType": "Instant",
+        "platforms": [
+          "2"
+        ],
+        "languages": [
+          "en_US",
+          "pl_PL"
+        ]
+      }
+    ]
+  },
+  {
+    "id": 409,
+    "product": {
+      "id": 18228,
+      "name": "Kingdom Come: Deliverance II (PC)"
+    },
+    "requestedBy": {
+      "id": 18,
+      "forename": "Jan",
+      "surname": "Kowalski"
+    },
+    "createdAt": "2026-11-05T11:28:00+00:00",
+    "submissions": [
+      {
+        "id": 4091,
+        "platform": "Eneba",
+        "status": "Sent",
+        "requestId": "eneba-req-4091",
+        "failureMessage": null,
+        "createdAt": "2026-11-05T11:28:00+00:00",
+        "updatedAt": "2026-11-05T11:29:00+00:00",
+        "name": "Kingdom Come: Deliverance II (PC)",
+        "drmSlug": "steam",
+        "region": "Global"
+      },
+      {
+        "id": 4092,
+        "platform": "Kinguin",
+        "status": "Sent",
+        "requestId": "kinguin-req-4092",
+        "failureMessage": null,
+        "createdAt": "2026-11-05T11:28:00+00:00",
+        "updatedAt": "2026-11-05T11:29:00+00:00",
+        "name": "Kingdom Come: Deliverance II (PC)",
+        "regionId": "1",
+        "deliveryType": "Instant",
+        "platforms": [
+          "2"
+        ],
+        "languages": [
+          "en_US",
+          "pl_PL"
+        ]
+      }
+    ]
+  },
+  {
+    "id": 408,
+    "product": {
+      "id": 18211,
+      "name": "Civilization VII (PC) Steam Key EUROPE"
+    },
+    "requestedBy": {
+      "id": 24,
+      "forename": "Maria",
+      "surname": "Zielinska"
+    },
+    "createdAt": "2026-11-05T10:41:00+00:00",
+    "submissions": [
+      {
+        "id": 4081,
+        "platform": "G2a",
+        "status": "Sent",
+        "requestId": "g2a-req-4081",
+        "failureMessage": null,
+        "createdAt": "2026-11-05T10:41:00+00:00",
+        "updatedAt": "2026-11-05T10:42:00+00:00",
+        "name": "Civilization VII (PC) Steam Key EUROPE",
+        "productType": "GamesDlc",
+        "region": "GLOBAL"
+      }
+    ]
+  },
+  {
+    "id": 407,
+    "product": {
+      "id": 18194,
+      "name": "Adobe Creative Cloud 3 Months"
+    },
+    "requestedBy": {
+      "id": 12,
+      "forename": "Anna",
+      "surname": "Nowak"
+    },
+    "createdAt": "2026-11-04T18:54:00+00:00",
+    "submissions": [
+      {
+        "id": 4071,
+        "platform": "Eneba",
+        "status": "Sent",
+        "requestId": "eneba-req-4071",
+        "failureMessage": null,
+        "createdAt": "2026-11-04T18:54:00+00:00",
+        "updatedAt": "2026-11-04T18:55:00+00:00",
+        "name": "Adobe Creative Cloud 3 Months",
+        "drmSlug": "steam",
+        "region": "Global"
+      },
+      {
+        "id": 4072,
+        "platform": "G2a",
+        "status": "Sent",
+        "requestId": "g2a-req-4072",
+        "failureMessage": null,
+        "createdAt": "2026-11-04T18:54:00+00:00",
+        "updatedAt": "2026-11-04T18:55:00+00:00",
+        "name": "Adobe Creative Cloud 3 Months",
+        "productType": "Subscriptions",
+        "region": "GLOBAL"
+      }
+    ]
+  },
+  {
+    "id": 406,
+    "product": {
+      "id": 18177,
+      "name": "Nintendo eShop Card 25 EUR EUROPE"
+    },
+    "requestedBy": {
+      "id": 18,
+      "forename": "Jan",
+      "surname": "Kowalski"
+    },
+    "createdAt": "2026-11-04T17:07:00+00:00",
+    "submissions": [
+      {
+        "id": 4061,
+        "platform": "Kinguin",
+        "status": "Sent",
+        "requestId": "kinguin-req-4061",
+        "failureMessage": null,
+        "createdAt": "2026-11-04T17:07:00+00:00",
+        "updatedAt": "2026-11-04T17:08:00+00:00",
+        "name": "Nintendo eShop Card 25 EUR EUROPE",
+        "regionId": "1",
+        "deliveryType": "Instant",
+        "platforms": [
+          "2"
+        ],
+        "languages": [
+          "en_US",
+          "pl_PL"
+        ]
+      }
+    ]
+  },
+  {
+    "id": 405,
+    "product": {
+      "id": 18160,
+      "name": "Lies of P: Overture (PC)"
+    },
+    "requestedBy": {
+      "id": 24,
+      "forename": "Maria",
+      "surname": "Zielinska"
+    },
+    "createdAt": "2026-11-03T16:20:00+00:00",
+    "submissions": [
+      {
+        "id": 4051,
+        "platform": "Eneba",
+        "status": "Sent",
+        "requestId": "eneba-req-4051",
+        "failureMessage": null,
+        "createdAt": "2026-11-03T16:20:00+00:00",
+        "updatedAt": "2026-11-03T16:21:00+00:00",
+        "name": "Lies of P: Overture (PC)",
+        "drmSlug": "steam",
+        "region": "Global"
+      },
+      {
+        "id": 4052,
+        "platform": "G2a",
+        "status": "Sent",
+        "requestId": "g2a-req-4052",
+        "failureMessage": null,
+        "createdAt": "2026-11-03T16:20:00+00:00",
+        "updatedAt": "2026-11-03T16:21:00+00:00",
+        "name": "Lies of P: Overture (PC)",
+        "productType": "GamesDlc",
+        "region": "GLOBAL"
+      },
+      {
+        "id": 4053,
+        "platform": "Kinguin",
+        "status": "Sent",
+        "requestId": "kinguin-req-4053",
+        "failureMessage": null,
+        "createdAt": "2026-11-03T16:20:00+00:00",
+        "updatedAt": "2026-11-03T16:21:00+00:00",
+        "name": "Lies of P: Overture (PC)",
+        "regionId": "1",
+        "deliveryType": "Instant",
+        "platforms": [
+          "2"
+        ],
+        "languages": [
+          "en_US",
+          "pl_PL"
+        ]
+      }
+    ]
+  },
+  {
+    "id": 404,
+    "product": {
+      "id": 18143,
+      "name": "Doom: The Dark Ages (PC)"
+    },
+    "requestedBy": {
+      "id": 12,
+      "forename": "Anna",
+      "surname": "Nowak"
+    },
+    "createdAt": "2026-11-03T15:33:00+00:00",
+    "submissions": [
+      {
+        "id": 4041,
+        "platform": "Eneba",
+        "status": "Sent",
+        "requestId": "eneba-req-4041",
+        "failureMessage": null,
+        "createdAt": "2026-11-03T15:33:00+00:00",
+        "updatedAt": "2026-11-03T15:34:00+00:00",
+        "name": "Doom: The Dark Ages (PC)",
+        "drmSlug": "steam",
+        "region": "Global"
+      },
+      {
+        "id": 4042,
+        "platform": "Kinguin",
+        "status": "Sent",
+        "requestId": "kinguin-req-4042",
+        "failureMessage": null,
+        "createdAt": "2026-11-03T15:33:00+00:00",
+        "updatedAt": "2026-11-03T15:34:00+00:00",
+        "name": "Doom: The Dark Ages (PC)",
+        "regionId": "1",
+        "deliveryType": "Instant",
+        "platforms": [
+          "2"
+        ],
+        "languages": [
+          "en_US",
+          "pl_PL"
+        ]
+      }
+    ]
+  },
+  {
+    "id": 403,
+    "product": {
+      "id": 18126,
+      "name": "Subnautica 2 (PC) Steam Key GLOBAL"
+    },
+    "requestedBy": {
+      "id": 18,
+      "forename": "Jan",
+      "surname": "Kowalski"
+    },
+    "createdAt": "2026-11-02T14:46:00+00:00",
+    "submissions": [
+      {
+        "id": 4031,
+        "platform": "G2a",
+        "status": "Sent",
+        "requestId": "g2a-req-4031",
+        "failureMessage": null,
+        "createdAt": "2026-11-02T14:46:00+00:00",
+        "updatedAt": "2026-11-02T14:47:00+00:00",
+        "name": "Subnautica 2 (PC) Steam Key GLOBAL",
+        "productType": "GamesDlc",
+        "region": "GLOBAL"
+      }
+    ]
+  },
+  {
+    "id": 402,
+    "product": {
+      "id": 18109,
+      "name": "Clair Obscur: Expedition 33 (PC)"
+    },
+    "requestedBy": {
+      "id": 24,
+      "forename": "Maria",
+      "surname": "Zielinska"
+    },
+    "createdAt": "2026-11-02T13:59:00+00:00",
+    "submissions": [
+      {
+        "id": 4021,
+        "platform": "Eneba",
+        "status": "Sent",
+        "requestId": "eneba-req-4021",
+        "failureMessage": null,
+        "createdAt": "2026-11-02T13:59:00+00:00",
+        "updatedAt": "2026-11-02T14:00:00+00:00",
+        "name": "Clair Obscur: Expedition 33 (PC)",
+        "drmSlug": "steam",
+        "region": "Global"
+      },
+      {
+        "id": 4022,
+        "platform": "G2a",
+        "status": "Sent",
+        "requestId": "g2a-req-4022",
+        "failureMessage": null,
+        "createdAt": "2026-11-02T13:59:00+00:00",
+        "updatedAt": "2026-11-02T14:00:00+00:00",
+        "name": "Clair Obscur: Expedition 33 (PC)",
+        "productType": "GamesDlc",
+        "region": "GLOBAL"
+      }
+    ]
+  },
+  {
+    "id": 401,
+    "product": {
+      "id": 18092,
+      "name": "The Witcher 3: Wild Hunt Complete (PC)"
+    },
+    "requestedBy": {
+      "id": 12,
+      "forename": "Anna",
+      "surname": "Nowak"
+    },
+    "createdAt": "2026-11-01T12:12:00+00:00",
+    "submissions": [
+      {
+        "id": 4011,
+        "platform": "Kinguin",
+        "status": "Sent",
+        "requestId": "kinguin-req-4011",
+        "failureMessage": null,
+        "createdAt": "2026-11-01T12:12:00+00:00",
+        "updatedAt": "2026-11-01T12:13:00+00:00",
+        "name": "The Witcher 3: Wild Hunt Complete (PC)",
+        "regionId": "1",
+        "deliveryType": "Instant",
+        "platforms": [
+          "2"
+        ],
+        "languages": [
+          "en_US",
+          "pl_PL"
+        ]
+      }
+    ]
+  }
+]

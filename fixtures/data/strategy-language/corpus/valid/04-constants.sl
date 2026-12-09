@@ -13,7 +13,7 @@ if has_last_change() and since_last_change_in_seconds() < cooldown_in_seconds th
     return cut::proportional
 end
 
-if has_mapped_margin() and mapped_margin_ratio() < min_ratio then
+if has_mapped_margin() and mapped_markup_ratio() < min_ratio then
     return hike::max_safe
 end
 

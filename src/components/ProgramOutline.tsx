@@ -13,8 +13,7 @@ import {
   XCircle,
 } from 'lucide-react'
 import type { Action, Block, Expr, If, Program, ProgramCall } from '../strategyLanguage/ast'
-import type { Trace } from '../api/strategyPrograms'
-import type { Run } from '../strategyLanguage/programs'
+import { languageName, type ProgramEvaluation, type Run } from '../strategyLanguage/programs'
 import type { SystemFunction } from '../strategyLanguage/catalog'
 import {
   PRECEDENCE,
@@ -22,14 +21,14 @@ import {
   formatValue,
   humanize,
   operatorText,
-  reasonText,
+  noChangeText,
   strategyText,
   unitOf,
   unitOfExpr,
   type Unit,
 } from '../strategyLanguage/describe'
 import { money } from '../utils/featureFormat'
-import { CopyUuid, SegmentedControl } from './ui'
+import { SegmentedControl } from './ui'
 import { Badge } from './ui/badge'
 import { Card, CardContent, CardHeader } from './ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './ui/collapsible'
@@ -204,7 +203,7 @@ const FunctionChip: React.FC<{ name: string; run: Run | null }> = ({ name, run }
     )
   }
 
-  if (fn.deprecation) {
+  if (fn.deprecatedSinceVersion !== null) {
     return (
       <MetricPill
         tone="deprecated"
@@ -215,8 +214,8 @@ const FunctionChip: React.FC<{ name: string; run: Run | null }> = ({ name, run }
             <span className="font-mono text-[11px] font-semibold">{name}()</span>
             <span>{fn.description}</span>
             <span className="opacity-90">
-              Deprecated since v{fn.deprecation.since}: {fn.deprecation.note}
-              {fn.deprecation.replacement ? ` Use ${fn.deprecation.replacement}() instead.` : ''}
+              Deprecated since v{fn.deprecatedSinceVersion}: {fn.deprecationNote}
+              {fn.replacement ? ` Use ${fn.replacement}() instead.` : ''}
             </span>
             {value !== undefined && <span className="font-mono text-[11px] opacity-85">Live value: {value}</span>}
           </>
@@ -631,7 +630,6 @@ export const ProgramOutline: React.FC<{ ast: Program; run: Run | null; functions
               <h4 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Settings</h4>
               <div className={`grid gap-2 ${ast.constants.length > 1 ? 'sm:grid-cols-2' : 'grid-cols-1'}`}>
                 {ast.constants.map((constant) => {
-                  const overridden = run?.overridden.includes(constant.name)
                   const value = run?.constants?.[constant.name]
                   return (
                     <Card key={constant.name} size="sm" title={`const ${constant.name}`}>
@@ -643,7 +641,6 @@ export const ProgramOutline: React.FC<{ ast: Program; run: Run | null; functions
                             {value !== undefined ? formatValue(value, unitOf(constant.name)) : <Expression expr={constant.value} run={null} constants={ast.constants} unit={unitOf(constant.name)} />}
                           </span>
                         </div>
-                        {overridden && <p className="mt-1 text-xs text-primary">set by the calling program</p>}
                       </CardContent>
                     </Card>
                   )
@@ -693,48 +690,61 @@ export const ProgramOutline: React.FC<{ ast: Program; run: Run | null; functions
 
 // ---------------------------------------------------------------------------- verdict
 
-export const Verdict: React.FC<{ trace: Trace; compact?: boolean; embedded?: boolean; title?: string }> = ({ trace, compact, embedded, title }) => {
-  const { offer, outcome } = trace
-  const chain = trace.programs.map((program) => program.slug)
+const DIRECTIONS: Record<ProgramEvaluation['action'], string> = {
+  Cut: 'cut (we are above the cheapest rival)',
+  Hike: 'hike (we are at or below the cheapest rival)',
+  RecoverToFloor: 'recover to floor',
+  ProbeFloor: 'probe the floor',
+  ReturnFromProbe: 'return from a floor probe',
+  None: 'none',
+}
+
+export const Verdict: React.FC<{ evaluation: ProgramEvaluation; compact?: boolean; embedded?: boolean; title?: string }> = ({ evaluation, compact, embedded, title }) => {
+  const { currentPrice, targetPrice, competitorPrice, lowerPrice, upperPrice, strategy, trace } = evaluation
+  const chain = trace?.programs.map((entry) => entry.program.slug) ?? []
+  const reason = noChangeText(evaluation)
+  const size = compact ? 'text-lg sm:text-xl' : 'text-xl'
   return (
     <div className={embedded ? '' : 'rounded-xl border border-border bg-card p-4'}>
       {title && <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</p>}
-      {!compact && (
-        <div className="mb-3 flex flex-col sm:flex-row sm:flex-wrap sm:items-baseline gap-x-3 gap-y-1">
-          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
-            <span className="font-medium text-foreground">{offer.name}</span>
-            <CopyUuid id={offer.id} />
-            <span className="text-xs text-muted-foreground">{offer.segment}</span>
-          </div>
-          <span className="sm:ml-auto text-xs text-muted-foreground">
-            our price <span className="text-foreground font-mono">{money(offer.priceInCents)}</span> · cheapest rival{' '}
-            <span className="text-foreground font-mono">{offer.cheapestCompetitorInCents === null ? 'none' : money(offer.cheapestCompetitorInCents)}</span>
-          </span>
-        </div>
-      )}
-      {outcome.strategy !== undefined ? (
+      {reason === null ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className={`${compact ? 'text-lg sm:text-xl' : 'text-xl'} font-semibold text-foreground`}>
-            {trace.direction === 'cut' ? 'Cut' : 'Hike'} · {strategyText(outcome.strategy)}
+          <span className={`${size} font-semibold text-foreground`}>
+            {evaluation.action === 'Hike' ? 'Hike' : 'Cut'}
+            {strategy && ` · ${strategyText(languageName(strategy))}`}
           </span>
           <span className="font-mono text-sm text-muted-foreground">
-            {money(offer.priceInCents)} → <span className="text-foreground font-semibold">{money(outcome.targetPriceInCents)}</span>
+            {money(currentPrice)} → <span className="text-foreground font-semibold">{money(targetPrice!)}</span>
           </span>
-          {outcome.paid && <span className="rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-200">paid change</span>}
+          {evaluation.paid && (
+            <span className="rounded-md border border-amber-500/35 bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:text-amber-200">paid change</span>
+          )}
         </div>
       ) : (
         <div>
-          <span className={`${compact ? 'text-lg sm:text-xl' : 'text-xl'} font-semibold text-foreground`}>No price change</span>
-          <p className="mt-1 text-xs text-muted-foreground">{reasonText(outcome.reason)}</p>
+          <span className={`${size} font-semibold text-foreground`}>No price change</span>
+          <p className="mt-1 text-xs text-muted-foreground">{reason}</p>
         </div>
       )}
       {!compact && (
         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
           <span>
-            Engine direction: <span className="text-foreground">{trace.direction}</span>{' '}
-            {trace.direction === 'cut' ? '(we are above the cheapest rival)' : offer.cheapestCompetitorInCents === null ? '(no rival in reach)' : '(we are at or below the cheapest rival)'}
+            our price <span className="font-mono text-foreground">{money(currentPrice)}</span> · cheapest rival{' '}
+            <span className="font-mono text-foreground">{competitorPrice === null ? 'none' : money(competitorPrice)}</span>
+            {lowerPrice !== null && upperPrice !== null && (
+              <>
+                {' '}· allowed <span className="font-mono text-foreground">{money(lowerPrice)}–{money(upperPrice)}</span>
+              </>
+            )}
           </span>
-          {trace.decision && <span>Program said: <span className="text-foreground">{actionText(trace.decision.action)}</span></span>}
+          <span>
+            Engine direction: <span className="text-foreground">{DIRECTIONS[evaluation.action]}</span>
+          </span>
+          {trace?.action && (
+            <span>
+              Program said: <span className="text-foreground">{actionText({ type: 'action', ...trace.action })}</span>
+            </span>
+          )}
           {chain.length > 1 && (
             <span className="inline-flex items-center gap-1">
               <CornerDownRight className="h-3.5 w-3.5" /> {chain.join(' → ')}

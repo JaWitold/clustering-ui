@@ -19,6 +19,10 @@ export default defineConfig({
         target: process.env.API_TARGET ?? 'http://localhost:2080',
         changeOrigin: true,
       },
+      '/v1.0': {
+        target: process.env.V1_API_TARGET ?? 'http://localhost',
+        changeOrigin: true,
+      },
     },
   },
 })

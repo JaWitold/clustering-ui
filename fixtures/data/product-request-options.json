@@ -1,0 +1,221 @@
+{
+  "eneba": {
+    "regions": [
+      {
+        "name": "Global"
+      },
+      {
+        "name": "Europe"
+      },
+      {
+        "name": "North America"
+      },
+      {
+        "name": "United Kingdom"
+      },
+      {
+        "name": "Poland"
+      },
+      {
+        "name": "Germany"
+      },
+      {
+        "name": "LATAM"
+      },
+      {
+        "name": "Asia"
+      }
+    ],
+    "drms": [
+      {
+        "slug": "steam",
+        "name": "Steam"
+      },
+      {
+        "slug": "gog",
+        "name": "GOG.com"
+      },
+      {
+        "slug": "epic",
+        "name": "Epic Games"
+      },
+      {
+        "slug": "origin",
+        "name": "EA App / Origin"
+      },
+      {
+        "slug": "uplay",
+        "name": "Ubisoft Connect"
+      },
+      {
+        "slug": "xbox-live",
+        "name": "Xbox Live"
+      },
+      {
+        "slug": "psn",
+        "name": "PlayStation Network"
+      },
+      {
+        "slug": "nintendo",
+        "name": "Nintendo eShop"
+      },
+      {
+        "slug": "rockstar",
+        "name": "Rockstar Games Launcher"
+      },
+      {
+        "slug": "other",
+        "name": "Other"
+      }
+    ]
+  },
+  "g2a": {
+    "drms": [
+      "Steam",
+      "Epic Games",
+      "GOG.com",
+      "EA App",
+      "Ubisoft Connect",
+      "Xbox Live",
+      "PSN",
+      "Nintendo eShop",
+      "Battle.net",
+      "Rockstar"
+    ],
+    "devices": [
+      "PC",
+      "Mac",
+      "PlayStation 5",
+      "PlayStation 4",
+      "Xbox Series X/S",
+      "Xbox One",
+      "Nintendo Switch"
+    ],
+    "productKinds": [
+      "Key",
+      "Gift",
+      "Account",
+      "DLC",
+      "Subscription",
+      "Gift Card"
+    ],
+    "regions": [
+      "GLOBAL",
+      "EUROPE",
+      "UNITED STATES",
+      "UNITED KINGDOM",
+      "POLAND",
+      "GERMANY",
+      "ROW"
+    ],
+    "amounts": [
+      "5 EUR",
+      "10 EUR",
+      "20 EUR",
+      "25 EUR",
+      "50 EUR",
+      "100 EUR",
+      "10 USD",
+      "20 USD",
+      "50 USD"
+    ],
+    "durations": [
+      "7 Days",
+      "14 Days",
+      "1 Month",
+      "3 Months",
+      "6 Months",
+      "12 Months"
+    ],
+    "licenceTypes": [
+      "Lifetime",
+      "Subscription",
+      "Trial",
+      "OEM"
+    ]
+  },
+  "kinguin": {
+    "activationDetails": [
+      {
+        "id": "101",
+        "name": "Steam Key — activate via Steam client"
+      },
+      {
+        "id": "102",
+        "name": "Steam Gift — accept gift link in browser"
+      },
+      {
+        "id": "103",
+        "name": "GOG.com Key — redeem on gog.com/redeem"
+      },
+      {
+        "id": "104",
+        "name": "EA App Key — redeem in EA Desktop client"
+      },
+      {
+        "id": "105",
+        "name": "Xbox Live Key — redeem on microsoft.com/redeem"
+      },
+      {
+        "id": "106",
+        "name": "Ubisoft Connect Key — activate in Ubisoft Connect"
+      }
+    ],
+    "regions": [
+      {
+        "id": "1",
+        "name": "Region Free (GLOBAL)"
+      },
+      {
+        "id": "2",
+        "name": "Europe"
+      },
+      {
+        "id": "3",
+        "name": "North America"
+      },
+      {
+        "id": "4",
+        "name": "United Kingdom"
+      },
+      {
+        "id": "5",
+        "name": "Poland"
+      },
+      {
+        "id": "6",
+        "name": "Germany"
+      },
+      {
+        "id": "7",
+        "name": "LATAM"
+      },
+      {
+        "id": "8",
+        "name": "Asia"
+      }
+    ],
+    "notes": [
+      {
+        "id": "201",
+        "name": "Requires base game to activate"
+      },
+      {
+        "id": "202",
+        "name": "Cannot be activated in Germany"
+      },
+      {
+        "id": "203",
+        "name": "Region locked to EU countries"
+      },
+      {
+        "id": "204",
+        "name": "Valid for new accounts only"
+      },
+      {
+        "id": "205",
+        "name": "Pre-order bonus included while stocks last"
+      }
+    ]
+  }
+}

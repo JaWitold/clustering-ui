@@ -4,6 +4,13 @@ import { readFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 import { addDays, drifts, dynamicsOf, generateChanges, transitions } from './drift.ts'
+import { createProductRequestsStore } from './productRequests.ts'
+import {
+  getFixtureCatalogProduct,
+  listFixtureMarketplaceProducts,
+  searchFixtureCatalogProducts,
+  searchFixturePlatformProducts,
+} from './productRequestsProducts.ts'
 import { createStore } from './strategyPrograms.ts'
 
 type Row = Record<string, any>
@@ -18,7 +25,7 @@ const CARD: Record<string, string[]> = {
   clusters: ['id', 'segmentCount', 'featureSetVersion', 'vectorVersion', 'marking', 'inertia', 'silhouette', 'trainingRun', 'promotedAt', 'retiredAt', 'createdAt', 'updatedAt'],
   runs: ['id', 'type', 'day', 'cluster', 'marking', 'startedAt', 'finishedAt', 'createdAt', 'updatedAt'],
   segments: ['id', 'name'],
-  'segment-strategies': ['id', 'segment', 'cutStrategy', 'hikeStrategy', 'lastFreeChangeCutStrategy', 'lastFreeChangeHikeStrategy', 'enabled'],
+  'segment-strategies': ['id', 'segment', 'cutStrategy', 'hikeStrategy', 'lastFreeChangeCutStrategy', 'lastFreeChangeHikeStrategy', 'enabled', 'strategyProgram'],
   assignments: [],
   memberships: [],
 }
@@ -70,6 +77,10 @@ function sortRows(rows: Row[], sort: string | null): Row[] {
 export function fixturesApi(): Plugin {
   const load = (name: string): Row[] => JSON.parse(readFileSync(new URL(`./data/${name}.json`, import.meta.url), 'utf8'))
   const db: Record<string, Row[]> = Object.fromEntries(Object.keys(CARD).filter((name) => name !== 'memberships').map((name) => [name, load(name)]))
+  const programs = createStore(db['segment-strategies'])
+  // shortcut: the scripted Graph offers have no auction of their own; each borrows a fixture auction by id, so both flows link up in fixtures mode.
+  const auctionOf = (graphOffer: number): Row | undefined => db.assignments[graphOffer % db.assignments.length]
+  const withProduct = (offer: ReturnType<typeof programs.graphOffers>[number]) => ({ ...offer, enebaProducts: { ...offer.enebaProducts, uuid: auctionOf(offer.id)?.productId } })
 
   // Vector versions come from code in graph-v2; here v2 is the promoted default, v1 an on-demand candidate.
   const vectorVersions: Row[] = [
@@ -428,9 +439,11 @@ export function fixturesApi(): Plugin {
     const fields = ['cutStrategy', 'hikeStrategy', 'lastFreeChangeCutStrategy', 'lastFreeChangeHikeStrategy']
     const missing = fields.find((f) => !body[f])
     if (missing) return invalid(res, missing, 'This value should not be blank.')
+    const pinned = body.strategyProgram == null ? null : programs.pin(Number(body.strategyProgram))
+    if (typeof pinned === 'string') return invalid(res, 'strategyProgram', pinned)
 
     const row = existing ?? { id: Math.max(0, ...db['segment-strategies'].map((s) => s.id)) + 1, segment: { id: segment.id, name: segment.name }, createdAt: now() }
-    Object.assign(row, pick(body, fields), { enabled: body.enabled ?? true, note: body.note ?? null, updatedAt: now() })
+    Object.assign(row, pick(body, fields), { enabled: body.enabled ?? true, note: body.note ?? null, strategyProgram: pinned, updatedAt: now() })
     if (!existing) db['segment-strategies'].push(row)
     send(res, existing ? 200 : 201, row)
   }
@@ -488,10 +501,79 @@ export function fixturesApi(): Plugin {
   return {
     name: 'clustering-fixtures-api',
     configureServer(server) {
-      const programs = createStore()
+      const productRequests = createProductRequestsStore()
       server.middlewares.use((req, res, next) => {
-        if (req.url?.startsWith('/v2.0/price-engine/strategy-')) {
+        if (req.url?.startsWith('/v2.0/price-engine/strategy-') || req.url?.startsWith('/v2.0/settings/config')) {
           return programs.handle(req, new URL(req.url, 'http://fixtures'), res, { send, error, invalid, readBody }).catch((e: Error) => error(res, 500, e.message))
+        }
+        const offerSegments = req.url?.match(/^\/v2\.0\/price-engine\/clustering\/products\/([^/?]+)\/offer-segments/)
+        if (offerSegments) {
+          const cluster = new URL(req.url!, 'http://fixtures').searchParams.get('cluster')
+          const promoted = db.clusters.find((c) => c.marking === 'Promoted')
+          if (cluster !== null && !db.clusters.some((c) => c.id === Number(cluster))) return error(res, 404, 'Cluster not found.')
+          const rows =
+            cluster === null
+              ? db.assignments.filter((a) => a.productId === offerSegments[1] && a.cluster.id === promoted?.id)
+              : db.memberships.filter((m) => m.productId === offerSegments[1] && m.cluster.id === Number(cluster))
+          const graphOfferOf = (offerId: string) => programs.graphOffers('').find((offer) => auctionOf(offer.id)?.offerId === offerId)?.id ?? null
+          return send(res, 200, programs.offerSegments(rows, graphOfferOf))
+        }
+        if (req.url?.startsWith('/v1.0/')) {
+          const parsedUrl = new URL(req.url, 'http://fixtures')
+          if ((req.method ?? 'GET') !== 'GET') return error(res, 405, 'Method not allowed.')
+          if (parsedUrl.pathname === '/v1.0/products/search-platform-products') {
+            const q = parsedUrl.searchParams.get('search') ?? ''
+            if (q.trim().length < 3) {
+              return invalid(res, 'search', 'Search query must be at least 3 characters.')
+            }
+            const platform = parsedUrl.searchParams.get('platform') as 'eneba' | 'g2a' | 'kinguin' | 'k4g' | null
+            return send(res, 200, searchFixturePlatformProducts(q, platform ?? undefined))
+          }
+          if (parsedUrl.pathname === '/v1.0/eneba-offers') {
+            return send(res, 200, programs.graphOffers(parsedUrl.searchParams.get('search') ?? '').map(withProduct))
+          }
+          const graphOffer = parsedUrl.pathname.match(/^\/v1\.0\/eneba-offers\/(\d+)$/)
+          if (graphOffer) {
+            const [found] = programs.graphOffers(graphOffer[1])
+            return found ? send(res, 200, withProduct(found)) : error(res, 404, 'Offer not found.')
+          }
+          if (parsedUrl.pathname === '/v1.0/products') {
+            return send(res, 200, searchFixtureCatalogProducts(parsedUrl.searchParams.get('search') ?? ''))
+          }
+          const singleProduct = parsedUrl.pathname.match(/^\/v1\.0\/products\/(\d+)$/)
+          if (singleProduct) {
+            const product = getFixtureCatalogProduct(Number(singleProduct[1]))
+            return product ? send(res, 200, product) : error(res, 404, 'Product not found.')
+          }
+          const mpMatch = parsedUrl.pathname.match(/^\/v1\.0\/(eneba|g2a|kinguin|k4g)-products$/)
+          if (mpMatch) {
+            const platform = mpMatch[1] as 'eneba' | 'g2a' | 'kinguin' | 'k4g'
+            return send(res, 200, listFixtureMarketplaceProducts(platform, parsedUrl.searchParams))
+          }
+          return error(res, 404, 'No route found.')
+        }
+        if (
+          req.url?.startsWith('/v2.0/products') &&
+          /^\/v2\.0\/products(?:\/(\d+))?(?:\?.*)?$/.test(req.url)
+        ) {
+          const parsedUrl = new URL(req.url, 'http://fixtures')
+          if ((req.method ?? 'GET') !== 'GET') return error(res, 405, 'Method not allowed.')
+          const match = parsedUrl.pathname.match(/^\/v2\.0\/products\/(\d+)$/)
+          if (match) {
+            const product = getFixtureCatalogProduct(Number(match[1]))
+            return product ? send(res, 200, product) : error(res, 404, 'Product not found.')
+          }
+          const rows = searchFixtureCatalogProducts(parsedUrl.searchParams.get('search') ?? '')
+          return send(res, 200, rows)
+        }
+        if (
+          req.url?.startsWith('/v2.0/product-requests') ||
+          req.url?.startsWith('/v2.0/eneba/product-request-options') ||
+          req.url?.startsWith('/v2.0/g2a/product-request-options') ||
+          req.url?.startsWith('/v2.0/kinguin/product-request-options') ||
+          req.url?.startsWith('/v2.0/kinguin/steam-products/')
+        ) {
+          return productRequests.handle(req, new URL(req.url, 'http://fixtures'), res, { send, error, invalid, readBody }).catch((e: Error) => error(res, 500, e.message))
         }
         if (!req.url?.startsWith(PREFIX)) return next()
         handle(req, res).catch((e: Error) => error(res, 500, e.message))
