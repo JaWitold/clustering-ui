@@ -4,5 +4,6 @@
   { "id": "1003", "name": "EA Sports FC 26 · 2800 points", "segment": 8, "functions": { "free_price_changes": 0 } },
   { "id": "1004", "name": "Minecraft Java & Bedrock", "segment": 9, "functions": { "hour_of_day": 23 } },
   { "id": "1005", "name": "Hogwarts Legacy · Xbox", "segment": 10, "functions": { "cheapest_competitor_price_in_cents": null, "competitors_in_reach": 2 } },
-  { "id": "1006", "name": "Baldur's Gate 3 · GOG", "segment": 9, "functions": { "my_price_in_cents": 1890, "competitors_out_of_reach": 1 } }
+  { "id": "1006", "name": "Baldur's Gate 3 · GOG", "segment": 9, "functions": { "my_price_in_cents": 1890, "competitors_out_of_reach": 1 } },
+  { "id": "1007", "name": "Starfield · Steam key · off sale", "segment": 10, "priced": false, "functions": {} }
 ]

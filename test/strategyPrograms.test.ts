@@ -116,7 +116,7 @@ test('graph v1 offer search matches the offer id or every word of the product na
   assert.deepEqual(store.graphOffers('1002').map((offer) => offer.id), [1002])
   assert.deepEqual(store.graphOffers('elden ring').map((offer) => [offer.id, offer.enebaProducts.name]), [[1002, 'Elden Ring · Steam key']])
   assert.equal(store.graphOffers('ring cyberpunk').length, 0)
-  assert.equal(store.graphOffers('').length, 6)
+  assert.equal(store.graphOffers('').length, 7)
 })
 
 test('offer segments: the pinned program, else the default one, with the Graph offer of the auction', () => {
