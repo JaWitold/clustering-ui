@@ -54,8 +54,5 @@ export async function loadEditorCatalog(languageVersion: number, functions?: Sys
 export const withoutSpans = <T,>(node: T): T =>
   JSON.parse(JSON.stringify(node, (key, value) => (key === 'span' ? undefined : value)))
 
-/** The saved program as a tree: the detail carries only its text. Null when the text no longer parses. */
-export async function programAst(program: StrategyProgram): Promise<Program | null> {
-  const { ast } = await programsApi.validate({ source: program.source, program: program.id, mode: 'Live' })
-  return ast && withoutSpans(ast)
-}
+/** The saved program as a tree, without spans. Null while the program needs a fix. */
+export const programAst = (program: StrategyProgram): Program | null => program.ast && withoutSpans(program.ast)

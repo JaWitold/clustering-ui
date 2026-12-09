@@ -70,11 +70,12 @@ export const programsApi = {
     return (await apiFetch<StrategyProgram>(`${BASE}/strategy-programs/${id}`)).data
   },
 
-  async create(body: { slug: string; name: string; description: string | null } & ProgramBody): Promise<StrategyProgram> {
+  /** Saves take only a tree: text goes through `validate({ source })` first. */
+  async create(body: { slug: string; name: string; description: string | null; ast: Program }): Promise<StrategyProgram> {
     return (await apiFetch<StrategyProgram>(`${BASE}/strategy-programs`, post(body))).data
   },
 
-  async update(id: number, body: { name: string; description: string | null } & ProgramBody): Promise<StrategyProgram> {
+  async update(id: number, body: { name: string; description: string | null; ast: Program }): Promise<StrategyProgram> {
     return (await apiFetch<StrategyProgram>(`${BASE}/strategy-programs/${id}`, { method: 'PUT', body: JSON.stringify(body) })).data
   },
 
@@ -87,9 +88,9 @@ export const programsApi = {
     return (await apiFetch<StrategyProgram>(`${BASE}/strategy-programs/${id}/copies`, post(body))).data
   },
 
-  /** Nothing is saved; `Check` writes the diagnostics to the log, `Live` does not. `program`: the edited program, so it may call itself. */
+  /** Nothing is saved; `Check` writes the diagnostics to the log, `Live` does not. `program`: the edited program, so it may call itself. Text has its own endpoint. */
   async validate(body: ProgramBody & { program?: number | null; mode: 'Live' | 'Check' }): Promise<Validation> {
-    return (await apiFetch<Validation>(`${BASE}/strategy-program-validations`, post(body))).data
+    return (await apiFetch<Validation>(`${BASE}/strategy-program-validations${'source' in body ? '/source' : ''}`, post(body))).data
   },
 
   /** What the saved program decides for a Graph offer now; nothing is saved or sent. 409: the engine does not price the offer. */
@@ -97,8 +98,8 @@ export const programsApi = {
     return (await apiFetch<ProgramEvaluation>(`${BASE}/strategy-programs/${program}/evaluations`, post({ offer }))).data
   },
 
-  /** Same for unsaved text or blocks. */
-  async evaluateDraft(offer: number, body: ProgramBody): Promise<ProgramEvaluation> {
+  /** Same for an unsaved tree. */
+  async evaluateDraft(offer: number, body: { ast: Program }): Promise<ProgramEvaluation> {
     return (await apiFetch<ProgramEvaluation>(`${BASE}/strategy-programs/evaluations`, post({ offer, ...body }))).data
   },
 
@@ -115,7 +116,8 @@ export const programsApi = {
   /** Pin `program` to a segment's strategy mapping, `null` unpins. PUT replaces the mapping, so it is re-read first. 422 when the program needs a fix. */
   async pin(mappingId: number, program: number | null): Promise<SegmentStrategy> {
     const { cutStrategy, hikeStrategy, lastFreeChangeCutStrategy, lastFreeChangeHikeStrategy, enabled, note } = (await apiFetch<SegmentStrategy>(`${BASE}/clustering/segment-strategies/${mappingId}`)).data
-    const body = { cutStrategy, hikeStrategy, lastFreeChangeCutStrategy, lastFreeChangeHikeStrategy, enabled, note, ...(program === null ? {} : { strategyProgram: program }) }
+    // `note` is not nullable in the request; an absent `strategyProgram` unpins
+    const body = { cutStrategy, hikeStrategy, lastFreeChangeCutStrategy, lastFreeChangeHikeStrategy, enabled, ...(note ? { note } : {}), ...(program === null ? {} : { strategyProgram: program }) }
     return (await apiFetch<SegmentStrategy>(`${BASE}/clustering/segment-strategies/${mappingId}`, { method: 'PUT', body: JSON.stringify(body) })).data
   },
 
@@ -129,12 +131,12 @@ export const programsApi = {
   },
 
   async config(slug: string): Promise<ConfigParameter | null> {
-    // the API searches the group and the name apart: `price_engine.x` finds nothing, `x` does
-    const rows = (await apiFetch<ConfigParameter[]>('/settings/config', { params: { search: slug.split('.').pop() } })).data
-    return rows.find((row) => row.slug === slug) ?? null
+    return (await apiFetch<ConfigParameter[]>('/settings/config', { params: { filter: { slug } } })).data[0] ?? null
   },
 
+  /** The PUT answers with an empty 200, so the parameter is read back. */
   async setConfig(id: number, value: unknown, note: string | null): Promise<ConfigParameter> {
-    return (await apiFetch<ConfigParameter>(`/settings/config/${id}`, { method: 'PUT', body: JSON.stringify({ value, note }) })).data
+    await apiFetch(`/settings/config/${id}`, { method: 'PUT', body: JSON.stringify({ value, ...(note ? { note } : {}) }) })
+    return (await apiFetch<ConfigParameter>(`/settings/config/${id}`)).data
   },
 }

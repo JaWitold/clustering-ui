@@ -33,6 +33,8 @@ export type StrategyProgram = ProgramCard & {
   description: string | null
   source: string
   sourceHash: string
+  /** null while the program needs a fix: then only `source` can repair it. */
+  ast: Program | null
   duplicatedFrom: ProgramCard | null
   callees: ProgramCard[]
   callers: ProgramCard[]

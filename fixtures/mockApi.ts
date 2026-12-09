@@ -459,8 +459,9 @@ export function fixturesApi(): Plugin {
       return method === 'POST' ? send(res, 202) : error(res, 405, 'Method not allowed.')
     }
     if (resource === 'memberships' && id === null && method === 'POST') {
-      const clusterId = Number((await readBody(req)).cluster)
-      const cluster = db.clusters.find((c) => c.id === clusterId)
+      const clusterId = (await readBody(req)).cluster
+      // no cluster: the promoted one
+      const cluster = clusterId == null ? db.clusters.find((c) => c.marking === 'Promoted') : db.clusters.find((c) => c.id === Number(clusterId))
       if (!cluster) return invalid(res, 'cluster', 'This cluster does not exist.')
       recordMemberships(cluster)
       return send(res, 202)
@@ -510,7 +511,7 @@ export function fixturesApi(): Plugin {
         if (offerSegments) {
           const cluster = new URL(req.url!, 'http://fixtures').searchParams.get('cluster')
           const promoted = db.clusters.find((c) => c.marking === 'Promoted')
-          if (cluster !== null && !db.clusters.some((c) => c.id === Number(cluster))) return error(res, 404, 'Cluster not found.')
+          if (cluster !== null && !db.clusters.some((c) => c.id === Number(cluster))) return invalid(res, 'cluster', 'This cluster does not exist.')
           const rows =
             cluster === null
               ? db.assignments.filter((a) => a.productId === offerSegments[1] && a.cluster.id === promoted?.id)

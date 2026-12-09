@@ -35,7 +35,8 @@ export const functionsOf = (version: number): SystemFunction[] =>
       ? functions.filter((fn) => fn.name !== REMOVED_IN_V2)
       : []
 const strategies: { direction: string; name: string; worksWithoutFreeChanges: boolean }[] = json('strategy-language/strategies.json')
-const offers: { id: string; name: string; segment: number; functions: Record<string, Value> }[] = json('strategy-language/offers.json')
+// `priced: false`: the engine does not price the offer (off sale), so previews answer 409
+const offers: { id: string; name: string; segment: number; priced?: boolean; functions: Record<string, Value> }[] = json('strategy-language/offers.json')
 
 const num = (value: string): Expr => ({ type: 'literal', kind: 'int', value })
 const call = (name: string): Expr => ({ type: 'sys_call', name, args: [] })
@@ -217,6 +218,8 @@ const SEED: [string, string, Program, number[], boolean][] = [
   ['night_pause', 'Night pause', NIGHT_PAUSE, [9], false],
   ['competitor_ladder', 'Competitor ladder', corpusAst('03-nested-blocks'), [10], false],
   ['markup_guard', 'Markup guard', corpusAst('17-literal-bounds'), [], false],
+  // needs a fix: calls a program that no longer exists (repair through a copy, business case D4)
+  ['legacy_ladder', 'Legacy ladder', { ...STANDARD_SEED, result: { type: 'return', value: { type: 'program_call', slug: 'old_base', overrides: [] }, comment: null } }, [], false],
 ]
 export const CONFIG: Row[] = [
   { id: 75, slug: 'price_engine.strategy_programs_enabled', type: 'Boolean', value: true, note: null },
@@ -242,6 +245,9 @@ export function createStore(mappings: Row[] = []) {
   const log: DiagnosticLogEntry[] = []
   const config = structuredClone(CONFIG)
   const bySlug = (slug: string, version: number) => programs.find((program) => program.slug === slug && program.languageVersion === version)
+  const defaultProgramId = () => Number(config.find((parameter) => parameter.slug === 'price_engine.default_strategy_program')?.value)
+  const diagnostic = (code: string, category: Diagnostic['category'], message: string, path: string | null, help: string[] = [], severity: Diagnostic['severity'] = 'Error'): Diagnostic =>
+    ({ code, severity, category, message, template: message, parameters: {}, label: null, help, path, span: null, secondary: [], notes: [] })
 
   const callsOf = (ast: Program): string[] => {
     const found = new Set<string>()
@@ -280,6 +286,7 @@ export function createStore(mappings: Row[] = []) {
       description: row.description,
       source,
       sourceHash: hashOf(source),
+      ast: row.fixRequired ? null : row.ast,
       duplicatedFrom: row.duplicatedFrom ? card(programs.find((p) => p.id === row.duplicatedFrom) ?? row) : null,
       callees: callsOf(row.ast).flatMap((slug) => {
         const callee = bySlug(slug, row.languageVersion)
@@ -311,7 +318,7 @@ export function createStore(mappings: Row[] = []) {
     const diagnostics: Diagnostic[] = []
     const available = functionsOf(version)
     const error = (code: string, message: string, path: string, help: string[] = [], severity: Diagnostic['severity'] = 'Error') =>
-      diagnostics.push({ code, severity, category: severity === 'Error' ? 'Reference' : 'Deprecation', message, template: message, parameters: {}, label: null, help, path, span: null, secondary: [], notes: [] })
+      diagnostics.push(diagnostic(code, severity === 'Error' ? 'Reference' : 'Deprecation', message, path, help, severity))
     const reaches = (from: string, target: string, seen = new Set<string>()): boolean => {
       if (from === target) return true
       if (seen.has(from)) return false
@@ -349,7 +356,7 @@ export function createStore(mappings: Row[] = []) {
     const ast: Program | null = body.ast ?? (typeof body.source === 'string' ? astOf(body.source) : null)
     const diagnostics: Diagnostic[] = ast
       ? validate(ast, self, ast.version)
-      : [{ code: 'MissingVersionHeader', severity: 'Error', category: 'Syntax', message: 'the mock parses only texts it printed itself; edit the blocks instead', template: '', parameters: {}, label: null, help: [], path: null, span: { line: 1, column: 1, start: 0, length: 1 }, secondary: [], notes: [] }]
+      : [{ ...diagnostic('MissingVersionHeader', 'Syntax', 'the mock parses only texts it printed itself; edit the blocks instead', null), span: { line: 1, column: 1, start: 0, length: 1 } }]
     return {
       languageVersion: ast?.version ?? CURRENT_VERSION,
       ast,
@@ -526,12 +533,15 @@ export function createStore(mappings: Row[] = []) {
 
     if (resource === 'config') {
       const parameter = config.find((candidate) => candidate.id === Number(idPart))
-      if (!idPart && method === 'GET') return h.send(res, 200, config.filter((candidate) => candidate.slug.includes(url.searchParams.get('search') ?? '')))
+      const slug = filterOf(url).slug
+      if (!idPart && method === 'GET') return h.send(res, 200, config.filter((candidate) => (slug ? candidate.slug === slug : candidate.slug.includes(url.searchParams.get('search') ?? ''))))
       if (!parameter) return h.error(res, 404, `No config parameter with id ${idPart}.`)
+      if (method === 'GET') return h.send(res, 200, parameter)
       if (method !== 'PUT') return h.error(res, 405, 'Method not allowed.')
       const body = await h.readBody(req)
+      if (body.value === undefined || body.value === null) return h.error(res, 400, 'Missing "value" field.')
       Object.assign(parameter, { value: body.value, note: body.note ?? null })
-      return h.send(res, 200, parameter)
+      return h.send(res, 200) // the API answers with an empty body
     }
     if (resource === 'strategy-language' && method === 'GET' && idPart === 'versions') {
       return h.send(res, 200, [1, 2].map((number) => ({ number, current: number === CURRENT_VERSION })))
@@ -541,10 +551,14 @@ export function createStore(mappings: Row[] = []) {
     }
     if (resource === 'strategy-language' && method === 'GET' && idPart === 'strategies') return h.send(res, 200, strategies)
 
-    if (resource === 'strategy-program-validations' && method === 'POST') {
+    if (resource === 'strategy-program-validations' && method === 'POST' && (!idPart || idPart === 'source')) {
       const body = await h.readBody(req)
       const owner = programs.find((program) => program.id === body.program) ?? null
-      const validation = compile(body, owner?.slug ?? null)
+      if (body.program != null && !owner) return h.invalid(res, 'program', 'This strategy program does not exist.')
+      // the tree endpoint takes only `ast`, `/source` only `source`
+      if (idPart === 'source' && !(typeof body.source === 'string' && body.source.trim())) return h.invalid(res, 'source', 'This value should not be blank.')
+      if (!idPart && !body.ast) return h.invalid(res, 'ast', 'This value should not be blank.')
+      const validation = compile(idPart ? { source: body.source } : { ast: body.ast }, owner?.slug ?? null)
       if (body.mode === 'Check') record('Check', owner, validation)
       return h.send(res, 200, validation)
     }
@@ -568,8 +582,11 @@ export function createStore(mappings: Row[] = []) {
     if ((idPart === 'evaluations' || (row && action === 'evaluations')) && method === 'POST') {
       const body = await h.readBody(req)
       if (!Number.isInteger(body.offer) || body.offer <= 0) return h.invalid(res, 'offer', 'Offer not found.')
-      const draft = body.source !== undefined || body.ast !== undefined ? compile(body, row?.slug ?? null) : null
-      if (draft && !draft.valid) return h.send(res, 422, draft.diagnostics.filter((d) => d.severity === 'Error').map((d) => ({ field: body.ast ? 'ast' : 'source', message: `${d.message} [${d.code}]` })))
+      if (!row && !body.ast) return h.invalid(res, 'ast', 'This value should not be blank.')
+      // a saved program runs as saved; a draft is only a tree
+      const draft = row ? null : compile({ ast: body.ast }, null)
+      if (draft && !draft.valid) return h.send(res, 422, draft.diagnostics.filter((d) => d.severity === 'Error').map((d) => ({ field: 'ast', message: `${d.message} [${d.code}]` })))
+      if (offerOf(body.offer).priced === false) return h.error(res, 409, 'The price engine does not price the offer: nothing on sale, or the price rules exclude it.')
       const entry = { ...(row ?? { id: null, slug: 'draft', languageVersion: draft!.languageVersion, paidChangesAllowed: false }), ...(draft ? { ast: draft.ast } : {}) }
       return h.send(res, 200, evaluate(body.offer, entry as Entry))
     }
@@ -601,8 +618,13 @@ export function createStore(mappings: Row[] = []) {
 
     if (row && !action && method === 'DELETE') {
       const callers = callersOf(row)
-      if (callers.length) return h.error(res, 409, `The program is called by: ${callers.map((c) => c.slug).join(', ')}.`)
-      if (pinnedTo(row).length) return h.error(res, 409, `The program is pinned to ${pinnedTo(row).length} segment(s).`)
+      const pinned = pinnedTo(row)
+      const blockers = [
+        ...(defaultProgramId() === row.id ? ['it is the default strategy program'] : []),
+        ...(callers.length ? [`it is called by ${callers.map((c) => c.slug).join(', ')}`] : []),
+        ...(pinned.length ? [`it is pinned to ${pinned.map((m) => m.segment.name ?? `segment #${m.segment.id}`).join(', ')}`] : []),
+      ]
+      if (blockers.length) return h.error(res, 409, `The program cannot be deleted: ${blockers.join('; ')}.`)
       programs.splice(programs.indexOf(row), 1)
       return h.send(res, 204)
     }
@@ -621,11 +643,21 @@ export function createStore(mappings: Row[] = []) {
 
   function save(row: Row, body: Row, res: ServerResponse, h: Helpers, created: boolean) {
     if (!String(body.name ?? '').trim()) return h.invalid(res, 'name', 'This value should not be blank.')
-    const validation = compile(body, row.slug)
+    if (!body.ast) return h.invalid(res, 'ast', 'This value should not be blank.')
+    if (!created && Number(body.ast.version) !== row.languageVersion) return h.invalid(res, 'ast', `The program is in language version ${row.languageVersion}, the tree in ${body.ast.version}.`)
+    const validation = compile({ ast: body.ast }, row.slug)
+    // shortcut: a caller breaks only when it overrides a constant the edit removes; the backend re-checks the whole caller
+    if (!created) {
+      const kept = new Set(body.ast.constants.map((constant: Row) => constant.name))
+      for (const caller of callersOf(row)) {
+        const lost = overridesOf(caller.ast, row.slug).filter((name) => !kept.has(name))
+        if (lost.length) validation.diagnostics.push(diagnostic('BreaksCallers', 'Dependency', `program \`${caller.slug}\` overrides ${lost.map((name) => `\`${name}\``).join(', ')}, which this change removes`, null, [`fix \`${caller.slug}\` first`]))
+      }
+      Object.assign(validation, { total: validation.diagnostics.length, valid: !validation.diagnostics.some((d) => d.severity === 'Error') })
+    }
     if (!validation.valid) {
       record('Save', created ? null : row, validation)
-      const field = body.ast ? 'ast' : 'source'
-      return h.send(res, 422, validation.diagnostics.filter((d) => d.severity === 'Error').map((d) => ({ field, message: `${d.message} [${d.code}]` })))
+      return h.send(res, 422, validation.diagnostics.filter((d) => d.severity === 'Error').map((d) => ({ field: 'ast', message: `${d.message} [${d.code}]` })))
     }
     Object.assign(row, {
       name: body.name.trim(),
@@ -644,8 +676,8 @@ export function createStore(mappings: Row[] = []) {
     const ast = { ...structuredClone(original.ast), version: 2 }
     programs.push({ ...original, id: programs.length + 1, languageVersion: 2, ast, duplicatedFrom: original.id, fixRequired: false })
   }
-  for (const copy of programs.filter((program) => program.languageVersion === 2)) {
-    copy.fixRequired = validate(copy.ast, copy.slug, 2).some((d) => d.severity === 'Error')
+  for (const program of programs) {
+    program.fixRequired = validate(program.ast, program.slug, program.languageVersion).some((d) => d.severity === 'Error')
   }
 
   /** For the segment strategy mock: the pin a program id gives, or why it cannot be pinned. */
@@ -658,7 +690,7 @@ export function createStore(mappings: Row[] = []) {
 
   /** `GET …/clustering/products/{id}/offer-segments` over the given auctions: the segment's enabled pin, else the default program; `graphOffer` maps an auction to its Graph offer. */
   function offerSegments(rows: Row[], graphOffer: (offerId: string) => number | null) {
-    const fallback = programs.find((program) => program.id === Number(config.find((parameter) => parameter.slug === 'price_engine.default_strategy_program')?.value)) ?? null
+    const fallback = programs.find((program) => program.id === defaultProgramId()) ?? null
     return rows.map((row) => {
       const pinned = mappings.find((mapping) => mapping.enabled !== false && mapping.segment.id === row.segment.id)?.strategyProgram ?? null
       const program = pinned ? (programs.find((candidate) => candidate.id === pinned.id) ?? null) : fallback
@@ -689,6 +721,13 @@ export function createStore(mappings: Row[] = []) {
   }
 
   return { handle, pin, graphOffers, offerSegments, evaluate: (offerId: number, slug: string, version = CURRENT_VERSION) => evaluate(offerId, bySlug(slug, version) as never), validate }
+}
+
+/** Names of the constants `ast` overrides in its calls to `slug`. */
+function overridesOf(ast: Program, slug: string): string[] {
+  const names: string[] = []
+  walk(ast, (node) => node.type === 'program_call' && node.slug === slug && names.push(...node.overrides.map((override: Row) => override.name)))
+  return names
 }
 
 /** Calls `visit` on every AST node with its JSON Pointer. */
