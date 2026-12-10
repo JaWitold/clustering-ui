@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { AuctionSegment, SegmentDailyMembershipTotals } from '../types/clustering'
 import { api } from '../api/client'
-import { addDays, errorMessage, segmentColor, yesterday } from '../utils/drift'
+import { addDays, errorMessage, segmentColor } from '../utils/drift'
 import { money } from '../utils/featureFormat'
 import { LINE_DASHES, segmentTraces, stackedTraces, TREND_METRICS, type LineDash, type TrendMetric } from '../utils/membershipTrends'
 import { PlotlyChart } from './PlotlyChart'
@@ -33,11 +33,13 @@ interface MembershipTrendsProps {
   clusterId: number
   segments: AuctionSegment[]
   reloadKey?: number
+  /** Last day with data (the header's data day); the default range ends here. */
+  latestDay: string
 }
 
-export const MembershipTrends: React.FC<MembershipTrendsProps> = ({ clusterId, segments, reloadKey = 0 }) => {
+export const MembershipTrends: React.FC<MembershipTrendsProps> = ({ clusterId, segments, reloadKey = 0, latestDay }) => {
   const isCompact = useSyncExternalStore(subscribeCompact, getCompactSnapshot, () => false)
-  const latest = yesterday()
+  const latest = latestDay
   const oldest = addDays(latest, -(RETENTION_DAYS - 1))
   const defaultFrom = addDays(latest, -(DEFAULT_DAYS - 1))
 

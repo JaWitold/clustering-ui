@@ -124,6 +124,16 @@ type Props = {
   ref?: React.Ref<EditorHandle>
 }
 
+// zooms out until the widest rule fits; text gets small, so on desktop it is the operator's choice; phones fit on load with a higher floor
+const fitWorkspaceWidth = (target: Blockly.WorkspaceSvg, floor: number) => {
+  const box = target.getBlocksBoundingBox()
+  const width = box.right - box.left
+  if (width <= 0) return
+  const view = target.getMetricsManager().getViewMetrics()
+  target.setScale(Math.max(floor, Math.min(DEFAULT_SCALE, (view.width - 48) / width)))
+  resetViewportToProgram(target)
+}
+
 const resetViewportToProgram = (target: Blockly.WorkspaceSvg) => {
   Blockly.svgResize(target)
   const root = target.getBlocksByType('sl_program')[0]
@@ -243,7 +253,8 @@ export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onC
     Blockly.serialization.workspaces.load(astToState(program), target)
     // the program block is the program: it cannot be deleted
     target.getBlocksByType('sl_program')[0]?.setDeletable(false)
-    requestAnimationFrame(() => resetViewportToProgram(target))
+    // a phone cannot show a rule at the default scale: fit it on load, but not below a readable scale
+    requestAnimationFrame(() => (window.matchMedia('(max-width: 639px)').matches ? fitWorkspaceWidth(target, 0.5) : resetViewportToProgram(target)))
   }, [program])
 
   useEffect(() => {
@@ -307,16 +318,8 @@ export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onC
     resetViewportToProgram(target)
   }
 
-  // zooms out until the widest rule fits; text gets small, so it is the operator's choice, never automatic
   const fitWidth = () => {
-    const target = workspace.current
-    if (!target) return
-    const box = target.getBlocksBoundingBox()
-    const width = box.right - box.left
-    if (width <= 0) return
-    const view = target.getMetricsManager().getViewMetrics()
-    target.setScale(Math.max(0.3, Math.min(DEFAULT_SCALE, (view.width - 48) / width)))
-    resetViewportToProgram(target)
+    if (workspace.current) fitWorkspaceWidth(workspace.current, 0.3)
   }
 
   const deleteSelected = () => {

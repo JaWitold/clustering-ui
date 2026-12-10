@@ -41,7 +41,7 @@ import {
   CollapsibleTrigger,
 } from "./ui/collapsible";
 import { Input } from "./ui/input";
-import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
+import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 
 const SECTIONS: [SettingSection, string][] = [
   ["engine", "Engine"],
@@ -488,8 +488,9 @@ export const PricingSettings: React.FC = () => {
                   Changed
                 </span>
               )}
-              <Tooltip>
-                <TooltipTrigger asChild>
+              {/* reference help (slug + catalog text): a click-open popover, so it works on touch and the slug can be copied */}
+              <Popover>
+                <PopoverTrigger asChild>
                   <button
                     type="button"
                     className="self-center rounded text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
@@ -497,14 +498,12 @@ export const PricingSettings: React.FC = () => {
                   >
                     <CircleHelp className="size-3.5" />
                   </button>
-                </TooltipTrigger>
-                <TooltipContent side="top" className="max-w-80 text-[11px]">
-                  <span className="block font-mono">{def.slug}</span>
-                  {param?.description && (
-                    <span className="mt-1 block">{param.description}</span>
-                  )}
-                </TooltipContent>
-              </Tooltip>
+                </PopoverTrigger>
+                <PopoverContent side="top" align="start" className="flex w-auto max-w-xs flex-col gap-1.5 p-3 text-left text-xs">
+                  <span className="break-all font-mono text-[11px] text-muted-foreground select-all">{def.slug}</span>
+                  {param?.description && <span className="whitespace-normal text-foreground">{param.description}</span>}
+                </PopoverContent>
+              </Popover>
             </div>
             <p className="text-xs text-muted-foreground">{def.help}</p>
             {def.slug === SEGMENT_RULES && programsOn && (

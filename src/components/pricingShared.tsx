@@ -329,7 +329,7 @@ export const PaidChangesStrip: React.FC = () => {
           </>
         )}
       </span>
-      <Button type="button" size="sm" variant={on ? 'outline' : 'default'} onClick={() => setOpen(true)} className="h-7 px-3 text-xs font-semibold">
+      <Button type="button" size="sm" variant={on ? 'destructive' : 'default'} onClick={() => setOpen(true)} className="h-7 px-3 text-xs font-semibold">
         {on ? 'Stop paid changes' : 'Resume paid changes'}
       </Button>
       <ActionDialog

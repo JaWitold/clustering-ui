@@ -4,6 +4,7 @@ import type { AuctionSegment } from '../types/clustering'
 import { api } from '../api/client'
 import { href } from '../router'
 import { yesterday } from '../utils/drift'
+import { useDataDay } from '../hooks/useDataDay'
 import { ModeToggle } from './mode-toggle'
 import { OfferSearch } from './OfferSearch'
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from './ui/sheet'
@@ -27,23 +28,19 @@ interface HeaderProps {
 
 export const Header: React.FC<HeaderProps> = ({ place, onOpenSettings, isConnected, isChecking, onRefreshStatus }) => {
   const [segments, setSegments] = useState<AuctionSegment[]>([])
-  const [dataDay, setDataDay] = useState<string | null>(null)
+  const dataDay = useDataDay(isConnected)
   const [menuOpen, setMenuOpen] = useState(false)
 
   useEffect(() => {
     if (!isConnected) return
     api.listAllSegments().then(setSegments).catch(console.error)
-    api
-      .listRuns({ type: 'DailyAssignment', marking: 'Completed', sort: '-day', 'per-page': 10 })
-      .then((res) => setDataDay(res.runs[0]?.day ?? null))
-      .catch(console.error)
   }, [isConnected])
 
   const activePlaceLabel = PLACES.find((p) => p.id === place)?.label ?? (place === 'offers' ? 'Offer' : 'Segments')
 
   return (
     <header className="border-b border-border bg-card/95 backdrop-blur sticky top-0 z-40">
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 sm:py-2.5 flex flex-wrap items-center gap-x-1.5 sm:gap-x-4 gap-y-2">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2 sm:py-2.5 flex flex-wrap items-center gap-x-1.5 sm:gap-x-4 md:gap-x-2 lg:gap-x-4 gap-y-2">
         <a href={href(['segments'])} className="flex items-center gap-2 shrink-0" aria-label="Price engine, segments">
           <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-muted border border-border flex items-center justify-center shrink-0">
             <Network className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-foreground" />
@@ -119,8 +116,9 @@ export const Header: React.FC<HeaderProps> = ({ place, onOpenSettings, isConnect
               className="flex items-center gap-1 px-1.5 sm:px-2 py-1 rounded-md text-[11px] sm:text-xs font-medium border bg-amber-500/10 text-amber-800 dark:text-amber-200 border-amber-500/35 whitespace-nowrap hover:bg-amber-500/15"
             >
               <Clock className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 text-warning" />
-              <span className="sm:hidden">{dataDay.slice(5)} (stale)</span>
-              <span className="hidden sm:inline">Data: {dataDay} (stale)</span>
+              {/* md–lg: icon only (title and aria-label carry the day), so the nav, search and badge share one row */}
+              <span className="md:hidden lg:inline xl:hidden">{dataDay.slice(5)} (stale)</span>
+              <span className="hidden xl:inline">Data: {dataDay} (stale)</span>
             </a>
           )}
           <ModeToggle />
@@ -135,7 +133,8 @@ export const Header: React.FC<HeaderProps> = ({ place, onOpenSettings, isConnect
           </button>
         </div>
 
-        <div className="w-full md:w-auto md:ml-auto">
+        {/* between md and xl the search shrinks so the bar stays one row */}
+        <div className="w-full md:w-auto md:min-w-28 md:max-w-80 md:flex-1 md:ml-auto">
           <OfferSearch segments={segments} />
         </div>
       </div>

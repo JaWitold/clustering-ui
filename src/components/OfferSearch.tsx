@@ -87,7 +87,7 @@ export const OfferSearch: React.FC<{ segments: AuctionSegment[] }> = ({ segments
     <Command shouldFilter={false} className="overflow-visible bg-transparent p-0">
       <Popover open={open && !!shown} onOpenChange={setOpen}>
         <PopoverAnchor asChild>
-          <div className="relative w-full md:w-64 lg:w-80">
+          <div className="relative w-full">
             <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-2 pointer-events-none" />
             <CommandPrimitive.Input
               ref={input}

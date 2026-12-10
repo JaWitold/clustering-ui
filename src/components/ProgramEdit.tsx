@@ -87,8 +87,9 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
   const [busy, setBusy] = useState(false)
   const [panel, setPanel] = useState<Panel>(initialOffer ? 'test' : 'problems')
   const [mobilePane, setMobilePane] = useState<'blocks' | 'panel'>('blocks')
-  // desktop only: hiding the inspector gives the canvas its width; remembered across visits
-  const [panelHidden, setPanelHidden] = useState(() => localStorage.getItem(PANEL_KEY) === 'hidden')
+  // desktop only: hiding the inspector gives the canvas its width; remembered across visits.
+  // Hidden until first opened (the status chip counts problems, Check opens it), except for a test link.
+  const [panelHidden, setPanelHidden] = useState(() => (initialOffer ? localStorage.getItem(PANEL_KEY) === 'hidden' : localStorage.getItem(PANEL_KEY) !== 'shown'))
   const togglePanel = (hidden: boolean) => {
     setPanelHidden(hidden)
     localStorage.setItem(PANEL_KEY, hidden ? 'hidden' : 'shown')
