@@ -47,9 +47,9 @@ const pageOf = <T>(res: { data: T[]; headers: Headers }): Page<T> => ({
   pageCount: Number(res.headers.get('X-Pagination-Page-Count') ?? 1),
 })
 
-/** Yii filter: only the set flags, booleans as 1. */
+/** Yii filter: only the set flags. Booleans stay `true`: the `usesDeprecatedFunction` filter class rejects `1`. */
 export function programFilterParams({ search, ...flags }: ProgramFilter): Record<string, unknown> {
-  const filter = Object.fromEntries(Object.entries(flags).filter(([, value]) => value !== undefined && value !== false).map(([key, value]) => [key, value === true ? 1 : value]))
+  const filter = Object.fromEntries(Object.entries(flags).filter(([, value]) => value !== undefined && value !== false))
   return { filter: Object.keys(filter).length ? filter : undefined, search: search?.trim() || undefined }
 }
 

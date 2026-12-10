@@ -637,12 +637,15 @@ export function createStore(mappings: Row[] = []) {
 
     if (!row && method === 'GET') {
       const filter = filterOf(url)
+      // graph-v2's filter class takes a JSON boolean or a string, never the number 1/0 the `bool` fields take
+      const deprecated = filter.usesDeprecatedFunction
+      if (deprecated !== undefined && ![true, false, '1', '0', 'true', 'false'].includes(deprecated)) return h.error(res, 400, 'Invalid value for filter "usesDeprecatedFunction".')
       const search = url.searchParams.get('search')?.toLowerCase()
       const rows = programs
         .filter((program) => !filter.languageVersion || program.languageVersion === Number(filter.languageVersion))
         .filter((program) => filter.fixRequired === undefined || program.fixRequired === Boolean(Number(filter.fixRequired)))
         .filter((program) => filter.paidChangesAllowed === undefined || program.paidChangesAllowed === Boolean(Number(filter.paidChangesAllowed)))
-        .filter((program) => filter.usesDeprecatedFunction === undefined || usesDeprecated(program) === Boolean(Number(filter.usesDeprecatedFunction)))
+        .filter((program) => deprecated === undefined || usesDeprecated(program) === [true, '1', 'true'].includes(deprecated))
         .filter((program) => !search || program.name.toLowerCase().includes(search) || program.slug.includes(search))
         .sort((a, b) => a.name.localeCompare(b.name))
       return page(rows.map(card), url, res, h)

@@ -68,6 +68,16 @@ test('D4: a program that needs a fix has no tree, stays broken when copied and c
   assert.equal(typeof store.pin(broken[0].id), 'string')
 })
 
+test('the deprecated-function filter takes a boolean, as graph-v2 does, and refuses 1', async () => {
+  const { call } = setup()
+  const list = (value: unknown) => call('GET', `/price-engine/strategy-programs?${filter({ usesDeprecatedFunction: value })}`)
+  assert.deepEqual([(await list(1)).status, (await list(0)).status], [400, 400])
+  const using = (await list(true)).body.map((card: any) => card.id)
+  assert.deepEqual((await list('1')).body.map((card: any) => card.id), using)
+  const rest = (await list(false)).body.map((card: any) => card.id)
+  assert.ok(using.length && rest.length && !using.some((id: number) => rest.includes(id)))
+})
+
 test('F1/M5/F3: delete names every blocker, then succeeds once they are cleared', async () => {
   const { mappings, call, configOf } = setup()
   const refused = await call('DELETE', '/price-engine/strategy-programs/1')
