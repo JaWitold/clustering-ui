@@ -76,14 +76,10 @@ export interface ClusterAssignment {
   candidateSince: string | null
 }
 
-/** A feature-set version of the auction vector (v1, v2, …); versions come from code, only their lifecycle is managed. */
+/** A feature-set version of the auction vector (v1, v2, …), defined in code; `current` is the one the daily pipeline writes. */
 export interface VectorVersion {
-  id: number
   name: string
-  marking: ClusterMarking
-  createdAt: string
-  /** Detail only, not on list cards. */
-  updatedAt?: string
+  current: boolean
 }
 
 /** One auction's vector of one day under one version; feature names differ per version. */

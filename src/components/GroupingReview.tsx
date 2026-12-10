@@ -250,8 +250,7 @@ export const GroupingReview: React.FC<{ groupingId: number }> = ({ groupingId })
           if (err instanceof ApiError && err.status === 404) {
             const versions = await api.listVectorVersions()
             const fallback =
-              versions.find((v) => v.name === 'v1') ??
-              versions.find((v) => v.marking === 'Promoted') ??
+              versions.find((v) => v.current) ??
               versions[0]
             if (!fallback) throw err
             versionUsed = fallback.name

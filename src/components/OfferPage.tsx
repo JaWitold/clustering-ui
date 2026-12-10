@@ -94,8 +94,7 @@ export const OfferPage: React.FC<{ offerId: string }> = ({ offerId }) => {
               setVectorData({ offerId, cluster: loadedCluster, vectors: [] })
               const versionName =
                 versions.find((v) => v.name === loadedCluster.vectorVersion)?.name ??
-                versions.find((v) => v.name === 'v1')?.name ??
-                versions.find((v) => v.marking === 'Promoted')?.name ??
+                versions.find((v) => v.current)?.name ??
                 versions[0]?.name
               if (!versionName) return
               return api

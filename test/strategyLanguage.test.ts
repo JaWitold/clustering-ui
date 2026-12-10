@@ -25,7 +25,7 @@ const stay = { block: { type: 'sl_action' } }
 const condition = { block: { type: 'sl_boolean' } }
 
 test('the corpus has its valid cases', () => {
-  assert.equal(cases.length, 18)
+  assert.equal(cases.length, 19)
 })
 
 for (const file of cases) {

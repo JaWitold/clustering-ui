@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 import { addDays, drifts, dynamicsOf, generateChanges, transitions } from './drift.ts'
+import { filterProblem } from './filters.ts'
 import { createProductRequestsStore } from './productRequests.ts'
 import {
   getFixtureCatalogProduct,
@@ -83,9 +84,10 @@ export function fixturesApi(): Plugin {
   const withProduct = (offer: ReturnType<typeof programs.graphOffers>[number]) => ({ ...offer, enebaProducts: { ...offer.enebaProducts, uuid: auctionOf(offer.id)?.productId } })
 
   // Vector versions come from code in graph-v2; here v2 is the promoted default, v1 an on-demand candidate.
+  // graph-v2: versions are defined in code, no lifecycle; `current` is the one set in clustering.vector_version
   const vectorVersions: Row[] = [
-    { id: 1, name: 'v1', marking: 'Candidate', createdAt: now(), updatedAt: now() },
-    { id: 2, name: 'v2', marking: 'Promoted', createdAt: now(), updatedAt: now() },
+    { name: 'v1', current: false },
+    { name: 'v2', current: true },
   ]
   const promotedCluster = db.clusters.find((c) => c.marking === 'Promoted')
   const scalerScales: Record<string, { center: number; scale: number }> = promotedCluster?.scalerStats?.scales ?? {}
@@ -100,7 +102,7 @@ export function fixturesApi(): Plugin {
   // Vectors are derived on the fly: one per assignment per day (no day after today), deterministic per offer, day and version.
   const vectorOf = (version: string, a: Row, day: string): Row => {
     const seed = a.id * 31 + Number(day.replaceAll('-', '')) % 997 + (version === 'v1' ? 7 : 0)
-    const promoted = vectorVersions.find((v) => v.name === version)?.marking === 'Promoted'
+    const promoted = vectorVersions.find((v) => v.name === version)?.current === true
     const featureList = VECTOR_FEATURES[version] ?? VECTOR_FEATURES.v1
     const centroid = centroidBySegment.get(a.segment.id)
     const features = Object.fromEntries(
@@ -383,28 +385,12 @@ export function fixturesApi(): Plugin {
     const [, name, action, offerId, tail] = url.pathname.slice(PREFIX.length + 1).split('/').map(decodeURIComponent)
     const method = req.method ?? 'GET'
     const q = url.searchParams
-    if (!name) return method === 'GET' ? paginate(vectorVersions.map((v) => pick(v, ['id', 'name', 'marking', 'createdAt'])), q, res) : error(res, 405, 'Method not allowed.')
+    // the list is a plain array, not paginated; there is no detail route and no transitions
+    if (!name) return method === 'GET' ? send(res, 200, vectorVersions) : error(res, 405, 'Method not allowed.')
 
     const version = vectorVersions.find((v) => v.name === name)
     const clusterVersionKnown = action === 'vectors' && method === 'GET' && db.clusters.some((c) => c.vectorVersion === name)
     if (!version && !clusterVersionKnown) return error(res, 404, `No vector version ${name}.`)
-    if (!action && method === 'GET') return send(res, 200, version)
-
-    if (action === 'transitions' && method === 'POST') {
-      if (!version) return error(res, 404, `No vector version ${name}.`)
-      const t = (await readBody(req)).transition
-      if (t === 'Promote') {
-        if (version.marking !== 'Candidate') return error(res, 409, `Vector version ${name} is not a candidate.`)
-        for (const v of vectorVersions.filter((v) => v.marking === 'Promoted')) Object.assign(v, { marking: 'Candidate', updatedAt: now() })
-        Object.assign(version, { marking: 'Promoted', updatedAt: now() })
-      } else if (t === 'Retire') {
-        if (version.marking !== 'Candidate') return error(res, 409, `Only a candidate vector version can be retired; ${name} is ${version.marking}.`)
-        Object.assign(version, { marking: 'Retired', updatedAt: now() })
-      } else {
-        return invalid(res, 'transition', 'Choose Promote or Retire.')
-      }
-      return send(res, 200, version)
-    }
 
     if (action === 'vectors' && !offerId && method === 'GET') {
       const day = q.get('day')
@@ -504,6 +490,11 @@ export function fixturesApi(): Plugin {
     configureServer(server) {
       const productRequests = createProductRequestsStore()
       server.middlewares.use((req, res, next) => {
+        if (req.url?.startsWith('/v2.0/') && (req.method ?? 'GET') === 'GET') {
+          const parsed = new URL(req.url, 'http://fixtures')
+          const problem = filterProblem(parsed.pathname.slice('/v2.0'.length), parsed.searchParams)
+          if (problem) return error(res, 400, problem)
+        }
         if (req.url?.startsWith('/v2.0/price-engine/strategy-') || req.url?.startsWith('/v2.0/settings/config')) {
           return programs.handle(req, new URL(req.url, 'http://fixtures'), res, { send, error, invalid, readBody }).catch((e: Error) => error(res, 500, e.message))
         }

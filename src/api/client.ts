@@ -418,17 +418,9 @@ export const api = {
     })
   },
 
-  // Vector versions (feature-set versions of the auction vector; the promoted one feeds the daily pipeline)
+  // Vector versions (feature-set versions of the auction vector, all of them, unpaginated; `current` feeds the daily pipeline)
   async listVectorVersions(): Promise<VectorVersion[]> {
-    const res = await apiFetch<VectorVersion[]>('/price-engine/clustering/vector-versions', { params: { 'per-page': 100 } })
-    return res.data
-  },
-
-  async transitionVectorVersion(name: string, transition: 'Promote' | 'Retire'): Promise<VectorVersion> {
-    const res = await apiFetch<VectorVersion>(`/price-engine/clustering/vector-versions/${encodeURIComponent(name)}/transitions`, {
-      method: 'POST',
-      body: JSON.stringify({ transition }),
-    })
+    const res = await apiFetch<VectorVersion[]>('/price-engine/clustering/vector-versions')
     return res.data
   },
 
