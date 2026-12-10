@@ -5,7 +5,7 @@ import { href, navigate, useRoute } from '../router'
 import type { DiagnosticCategory } from '../strategyLanguage/programs'
 import { programErrorText } from '../utils/pricing'
 import { PricingBanner } from './pricingShared'
-import { EmptyRow, SelectField, TableCard, Toolbar } from './ui'
+import { EmptyRow, IsoDateInput, SelectField, TableCard, Toolbar } from './ui'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from './ui/dialog'
 import { Input } from './ui/input'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table'
@@ -109,8 +109,8 @@ export const DiagnosticLogView: React.FC = () => {
         >
           <Input value={code} onChange={(event) => setCode(event.target.value)} placeholder="Code, e.g. UnknownProgram" aria-label="Code" className="h-8 w-52 font-mono text-xs" />
         </form>
-        <Input type="date" value={query.createdAtFrom ?? ''} onChange={(event) => setQuery({ createdAtFrom: event.target.value, page: undefined })} aria-label="From" className="h-8 w-36 text-xs" />
-        <Input type="date" value={query.createdAtTo ?? ''} onChange={(event) => setQuery({ createdAtTo: event.target.value, page: undefined })} aria-label="To" className="h-8 w-36 text-xs" />
+        <IsoDateInput value={query.createdAtFrom ?? ''} onChange={(value) => setQuery({ createdAtFrom: value, page: undefined })} max={query.createdAtTo || undefined} placeholder="From" ariaLabel="From" className="w-36" />
+        <IsoDateInput value={query.createdAtTo ?? ''} onChange={(value) => setQuery({ createdAtTo: value, page: undefined })} min={query.createdAtFrom || undefined} placeholder="To" ariaLabel="To" className="w-36" />
       </Toolbar>
 
       {error && <PricingBanner text={error} />}

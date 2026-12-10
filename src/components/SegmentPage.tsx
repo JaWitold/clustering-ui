@@ -404,12 +404,12 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
                       <CopyUuid id={m.offerId} />
                       <span>·</span>
-                      <span className="font-mono tabular-nums">{m.unitsSold.toLocaleString('en-US')} units</span>
+                      <span className="font-mono tabular-nums">{m.unitsSold.toLocaleString('en-US')} {m.unitsSold === 1 ? 'unit' : 'units'}</span>
                       <span>·</span>
                       <span className="font-mono tabular-nums">{money(m.revenue)} rev</span>
                       <span>·</span>
                       <span className="font-mono tabular-nums">
-                        {m.priceChanges} changes ({m.paidPriceChanges} paid)
+                        {m.priceChanges} {m.priceChanges === 1 ? 'change' : 'changes'} ({m.paidPriceChanges} paid)
                       </span>
                     </div>
                   </div>

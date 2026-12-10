@@ -182,6 +182,7 @@ export const CopyIdButton: React.FC<{
   className?: string
 }> = ({ value, displayValue, prefix, ariaLabel, className = '' }) => {
   const [copied, setCopied] = useState(false)
+  const [hovered, setHovered] = useState(false)
   const timer = useRef<number | null>(null)
   useEffect(() => () => { if (timer.current) window.clearTimeout(timer.current) }, [])
 
@@ -198,7 +199,7 @@ export const CopyIdButton: React.FC<{
     <span className={cn('inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground', className)}>
       {prefix && <span>{prefix}</span>}
       <span title={value}>{displayValue ?? value}</span>
-      <Tooltip open={copied ? true : undefined}>
+      <Tooltip open={copied || hovered} onOpenChange={setHovered}>
         <TooltipTrigger asChild>
           <button
             type="button"

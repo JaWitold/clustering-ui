@@ -86,3 +86,14 @@ test('buildOfferFeatureShifts scales above 0.5 when a shift exceeds the floor', 
   assert.equal(res.movers[0].sharePct, 100)
   assert.equal(res.movers[1].sharePct, 50)
 })
+
+test('buildOfferFeatureShifts drops sign and arrow when the business-unit shift rounds to zero', () => {
+  const res = buildOfferFeatureShifts([{ feature: 'leaderChurn', value: 0.02 }], {
+    latestFeatures: { leaderChurn: Math.log1p(0.01) },
+    scales: { leaderChurn: { center: 0.4, scale: 0.3 } },
+  })
+  const [mover] = res.movers
+  assert.equal(mover.direction, 'flat')
+  assert.doesNotMatch(mover.deltaLabel, /^[+−-]/)
+  assert.doesNotMatch(mover.deltaLabel, /[1-9]/)
+})

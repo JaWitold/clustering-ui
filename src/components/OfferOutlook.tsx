@@ -422,8 +422,8 @@ const ShiftList: React.FC<{ movers: OfferFeatureShift[] }> = ({ movers }) => (
             <div className="absolute inset-y-0 left-1/2 w-px bg-border dark:bg-slate-600" />
             {mover.sharePct > 0 && (
               <div
-                className={`absolute inset-y-0 rounded-full ${neg ? 'bg-sky-500/80 dark:bg-sky-400/80' : 'bg-amber-500/80 dark:bg-amber-400/80'}`}
-                style={neg ? { right: '50%', width: halfWidth } : { left: '50%', width: halfWidth }}
+                className={`absolute inset-y-0 rounded-full ${neg ? 'bg-sky-500/80 dark:bg-sky-400/80' : pos ? 'bg-amber-500/80 dark:bg-amber-400/80' : 'bg-muted-foreground/50'}`}
+                style={neg || (!pos && mover.iqrDelta < 0) ? { right: '50%', width: halfWidth } : { left: '50%', width: halfWidth }}
               />
             )}
           </div>

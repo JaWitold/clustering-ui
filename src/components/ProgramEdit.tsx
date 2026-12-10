@@ -327,7 +327,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
         </label>
         {programId === null && (
           <label className="flex w-full flex-col gap-1 sm:w-48">
-            <span className="text-[11px] text-muted-foreground">Slug · for fn:: calls, cannot change later</span>
+            <span className="text-[11px] text-muted-foreground whitespace-nowrap" title="Used in fn::slug() calls">Slug · cannot change later</span>
             <Input
               value={slug}
               onChange={(event) => setSlug(event.target.value)}

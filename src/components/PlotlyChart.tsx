@@ -44,6 +44,8 @@ export const PlotlyChart: React.FC<PlotlyChartProps> = ({
         bgcolor: isDark ? '#1e293b' : '#ffffff',
         bordercolor: isDark ? '#64748b' : '#94a3b8',
         font: { color: isDark ? '#f8fafc' : '#0f172a', size: 12 },
+        // Plotly cuts trace names at 15 chars, so segments sharing a prefix read alike
+        namelength: -1,
       },
       ...layout,
       xaxis: {

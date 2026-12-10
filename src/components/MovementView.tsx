@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, ChevronRight } from 'lucide-react'
 import type { AuctionDynamics, AuctionSegment, SegmentStrategy } from '../types/clustering'
 import { api } from '../api/client'
-import { href, navigate, useRoute } from '../router'
+import { href, navigate, parseRoute, useRoute } from '../router'
 import { errorMessage, segmentName, signed, yesterday } from '../utils/drift'
 import { formatStrategyPair } from '../utils/featureFormat'
 import { Badge, Button, CopyUuid, EmptyRow, ErrorBox, IsoDateInput, OfferCell, SegmentChip, SegmentSelect, SegmentedControl, SelectField, SummaryStrip, TableCard, Toolbar } from './ui'
@@ -65,7 +65,9 @@ export const MovementView: React.FC = () => {
   useEffect(() => {
     if (searchInput === searchQuery) return
     const timer = setTimeout(() => {
-      patchQuery({ q: searchInput.trim() || undefined, page: undefined })
+      // read the URL now, not the render that started the timer: a filter changed meanwhile must survive
+      const current = parseRoute(window.location.hash).query
+      navigate(href(['movement'], { ...current, q: searchInput.trim() || undefined, page: undefined }), true)
     }, 250)
     return () => clearTimeout(timer)
   }, [searchInput]) // eslint-disable-line react-hooks/exhaustive-deps
