@@ -8,6 +8,7 @@ import { segmentColor, segmentName } from '../utils/drift'
 import { programErrorText } from '../utils/pricing'
 import { DiagnosticLogView } from './DiagnosticLogView'
 import { PaidChangesStrip, PricingBanner } from './pricingShared'
+import { PricingSettings } from './PricingSettings'
 import { Badge, Button, PageHeader, SelectField, Toolbar, UnderlineTabs } from './ui'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table'
 
@@ -46,7 +47,7 @@ const UsedBy: React.FC<{ pinned: AuctionSegment[]; segments: AuctionSegment[] }>
 /** Pricing: programs of one language version (flags, segments that pin them) and the diagnostic log; the paid-changes stop above both. */
 export const PricingView: React.FC = () => {
   const { query } = useRoute()
-  const tab = query.tab === 'log' ? 'log' : 'programs'
+  const tab = query.tab === 'log' || query.tab === 'settings' ? query.tab : 'programs'
   const flags = useMemo(() => new Set((query.flags ?? '').split(',').filter((flag): flag is Flag => FLAGS.some(([id]) => id === flag))), [query.flags])
   const [versions, setVersions] = useState<LanguageVersion[]>([])
   const [programs, setPrograms] = useState<ProgramCard[]>([])
@@ -62,7 +63,7 @@ export const PricingView: React.FC = () => {
   const requestedVersion = query.version && /^\d+$/.test(query.version) ? Number(query.version) : null
   const activeVersion = requestedVersion ?? currentVersion
   const setQuery = (next: Record<string, string | number | undefined>) =>
-    navigate(href(['pricing'], { tab: tab === 'log' ? 'log' : undefined, version: requestedVersion ?? undefined, flags: [...flags].join(','), search: search.trim(), ...next }), true)
+    navigate(href(['pricing'], { tab: tab === 'programs' ? undefined : tab, version: requestedVersion ?? undefined, flags: [...flags].join(','), search: search.trim(), ...next }), true)
 
   useEffect(() => {
     let stale = false
@@ -152,7 +153,8 @@ export const PricingView: React.FC = () => {
         }
       />
 
-      <PaidChangesStrip />
+      {/* the settings tab holds the same switch: one home per action */}
+      {tab !== 'settings' && <PaidChangesStrip />}
 
       <UnderlineTabs
         value={tab}
@@ -160,10 +162,13 @@ export const PricingView: React.FC = () => {
         tabs={[
           { id: 'programs', label: 'Programs', href: href(['pricing'], { version: requestedVersion ?? undefined }) },
           { id: 'log', label: 'Diagnostic log', href: href(['pricing'], { tab: 'log' }) },
+          { id: 'settings', label: 'Settings', href: href(['pricing'], { tab: 'settings' }) },
         ]}
       />
 
-      {tab === 'log' ? (
+      {tab === 'settings' ? (
+        <PricingSettings />
+      ) : tab === 'log' ? (
         <DiagnosticLogView />
       ) : (
         <>
