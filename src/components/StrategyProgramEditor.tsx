@@ -1,6 +1,6 @@
 import React, { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import * as Blockly from 'blockly'
-import { Crosshair, Trash2, ZoomIn, ZoomOut } from 'lucide-react'
+import { Crosshair, MoveHorizontal, Trash2, ZoomIn, ZoomOut } from 'lucide-react'
 import { editorCatalog, type SystemFunction } from '../strategyLanguage/catalog'
 import { BLOCK_THEME, CONNECTION_CHECKER, WORKSPACE_THEME, defineBlocks, defineFunctionBlocks, defineMissingFunctionBlocks, foldNegations, toolbox } from '../strategyLanguage/blocks'
 import { astToState, blockAt, functionNames, stateToAst, type BlockMap, type Hole, type WorkspaceState } from '../strategyLanguage/mapping'
@@ -307,6 +307,18 @@ export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onC
     resetViewportToProgram(target)
   }
 
+  // zooms out until the widest rule fits; text gets small, so it is the operator's choice, never automatic
+  const fitWidth = () => {
+    const target = workspace.current
+    if (!target) return
+    const box = target.getBlocksBoundingBox()
+    const width = box.right - box.left
+    if (width <= 0) return
+    const view = target.getMetricsManager().getViewMetrics()
+    target.setScale(Math.max(0.3, Math.min(DEFAULT_SCALE, (view.width - 48) / width)))
+    resetViewportToProgram(target)
+  }
+
   const deleteSelected = () => {
     const sel = Blockly.common.getSelected()
     if (sel instanceof Blockly.BlockSvg && sel.isDeletable()) {
@@ -319,18 +331,18 @@ export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onC
     'inline-flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary disabled:opacity-40 disabled:pointer-events-none'
 
   return (
-    <div className="relative h-full w-full">
-      <div ref={container} className={`h-full w-full ${toolboxVisible ? '' : 'sl-toolbox-hidden'}`} />
-      <div
-        role="toolbar"
-        aria-label="Workspace controls"
-        className="absolute bottom-3 right-3 z-20 flex items-center gap-0.5 rounded-lg border border-border bg-card/90 p-1 shadow-lg backdrop-blur-sm"
-      >
+    <div className="flex h-full w-full flex-col">
+      <div ref={container} className={`min-h-0 w-full flex-1 ${toolboxVisible ? '' : 'sl-toolbox-hidden'}`} />
+      {/* a strip under the canvas, not floating over it, so it never covers a block */}
+      <div role="toolbar" aria-label="Workspace controls" className="flex shrink-0 items-center justify-end gap-0.5 border-t border-border bg-card px-2 py-1">
         <button type="button" onClick={() => zoomBy(1)} title="Zoom in" aria-label="Zoom in" className={iconBtn}>
           <ZoomIn className="size-3.5" />
         </button>
         <button type="button" onClick={() => zoomBy(-1)} title="Zoom out" aria-label="Zoom out" className={iconBtn}>
           <ZoomOut className="size-3.5" />
+        </button>
+        <button type="button" onClick={fitWidth} title="Fit width" aria-label="Fit width" className={iconBtn}>
+          <MoveHorizontal className="size-3.5" />
         </button>
         <button type="button" onClick={resetView} title="Reset view" aria-label="Reset view" className={iconBtn}>
           <Crosshair className="size-3.5" />
