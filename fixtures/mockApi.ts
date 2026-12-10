@@ -312,9 +312,9 @@ export function fixturesApi(): Plugin {
     const sort = q.get('sort') ?? 'daysToSwitch'
     const field = sort.replace(/^-/, '')
     if (!DYNAMICS_SORTS.includes(field)) return invalid(res, 'sort', 'The value you selected is not a valid choice.')
-    const segment = q.get('segment')
+    const segment = q.get('filter') ? JSON.parse(q.get('filter')!).segment : undefined
     const direction = sort.startsWith('-') ? -1 : 1
-    const rows = searchRows(dynamicsDay(day).filter((r) => !segment || String(r.segment) === segment), ['offerId', 'productId', 'productName'], q)
+    const rows = searchRows(dynamicsDay(day).filter((r) => segment === undefined || String(r.segment) === String(segment)), ['offerId', 'productId', 'productName'], q)
     rows.sort((x, y) => Number(x[field] === null) - Number(y[field] === null) || direction * (x[field] < y[field] ? -1 : x[field] > y[field] ? 1 : 0) || (x.offerId < y.offerId ? -1 : 1))
     paginate(rows, q, res)
   }

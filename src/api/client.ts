@@ -603,7 +603,11 @@ export const api = {
     page?: number
     'per-page'?: number
   }): Promise<{ dynamics: AuctionDynamics[]; totalCount?: number; totalPages?: number }> {
-    const res = await apiFetch<AuctionDynamics[]>('/price-engine/clustering/auction-dynamics', { params })
+    // graph-v2 takes the held segment as a list filter, not as a plain `segment=` (which it ignores)
+    const { segment, ...rest } = params
+    const res = await apiFetch<AuctionDynamics[]>('/price-engine/clustering/auction-dynamics', {
+      params: segment === undefined ? rest : { ...rest, filter: { segment } },
+    })
     return { dynamics: res.data, ...pagination(res.headers) }
   },
 
