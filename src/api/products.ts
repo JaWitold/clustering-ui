@@ -91,11 +91,13 @@ export async function getCatalogProduct(id: number, signal?: AbortSignal): Promi
     if (caught instanceof DOMException && caught.name === 'AbortError') throw caught
     if (caught instanceof ApiError && caught.status === 404) {
       try {
+        // assignments take no productId filter: search covers product ids (as substrings), keep the exact match
+        // shortcut: only the first 100 hits are checked, enough unless 100 other auctions contain these digits first
         const res = await apiFetch<ClusterAssignment[]>('/price-engine/clustering/assignments', {
-          params: { filter: { productId: String(id) }, 'per-page': 1 },
+          params: { search: String(id), 'per-page': 100 },
           signal,
         })
-        return fromAssignments(res.data)[0] ?? null
+        return fromAssignments(res.data.filter((row) => Number(row.productId) === id))[0] ?? null
       } catch {
         return null
       }

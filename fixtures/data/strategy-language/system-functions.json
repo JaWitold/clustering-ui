@@ -84,6 +84,20 @@
     "replacement": null
   },
   {
+    "id": 27,
+    "name": "competitors_out_of_reach_now",
+    "sinceVersion": 1,
+    "label": "Konkurenci poza zasięgiem teraz",
+    "description": "Liczba konkurentów, których obecna cena jest na poziomie naszej podłogi albo niżej, bez pamięci cen z ostatnich dni.",
+    "category": "Competition",
+    "deprecatedSinceVersion": null,
+    "deprecationNote": null,
+    "number": 27,
+    "resultType": "int",
+    "parameterTypes": [],
+    "replacement": null
+  },
+  {
     "id": 11,
     "name": "day_of_week",
     "sinceVersion": 1,
@@ -252,6 +266,20 @@
     "replacement": null
   },
   {
+    "id": 29,
+    "name": "is_last_change_hike",
+    "sinceVersion": 1,
+    "label": "Ostatnia zmiana była podwyżką",
+    "description": "Czy nasza ostatnia zmiana ceny podniosła cenę; brak danych, gdy zmiany nie było albo była przed zapisywaniem kierunku.",
+    "category": "PriceChanges",
+    "deprecatedSinceVersion": null,
+    "deprecationNote": null,
+    "number": 29,
+    "resultType": "bool",
+    "parameterTypes": [],
+    "replacement": null
+  },
+  {
     "id": 17,
     "name": "mapped_margin_in_cents",
     "sinceVersion": 1,
@@ -278,6 +306,20 @@
     "resultType": "decimal",
     "parameterTypes": [],
     "replacement": "real_markup_ratio"
+  },
+  {
+    "id": 31,
+    "name": "mapped_unit_cost_in_cents",
+    "sinceVersion": 1,
+    "label": "Zmapowana cena zakupu (centy)",
+    "description": "Zmapowana cena zakupu jednego kodu, w centach; brak danych, gdy marży zmapowanej nie da się policzyć.",
+    "category": "Margin",
+    "deprecatedSinceVersion": null,
+    "deprecationNote": null,
+    "number": 31,
+    "resultType": "int",
+    "parameterTypes": [],
+    "replacement": null
   },
   {
     "id": 24,
@@ -322,6 +364,20 @@
     "replacement": null
   },
   {
+    "id": 33,
+    "name": "my_units_sold_in_7_days",
+    "sinceVersion": 1,
+    "label": "Moja sprzedaż z 7 dni",
+    "description": "Liczba kodów sprzedanych na tej aukcji przez ostatnie 7 dni kalendarzowych, z dzisiejszym włącznie.",
+    "category": "MarketActivity",
+    "deprecatedSinceVersion": null,
+    "deprecationNote": null,
+    "number": 33,
+    "resultType": "int",
+    "parameterTypes": [],
+    "replacement": null
+  },
+  {
     "id": 20,
     "name": "real_margin_in_cents",
     "sinceVersion": 1,
@@ -350,6 +406,34 @@
     "replacement": null
   },
   {
+    "id": 32,
+    "name": "real_unit_cost_in_cents",
+    "sinceVersion": 1,
+    "label": "Faktyczna cena zakupu (centy)",
+    "description": "Faktyczna cena zakupu jednego kodu, w centach; brak danych, gdy marży rzeczywistej nie da się policzyć.",
+    "category": "Margin",
+    "deprecatedSinceVersion": null,
+    "deprecationNote": null,
+    "number": 32,
+    "resultType": "int",
+    "parameterTypes": [],
+    "replacement": null
+  },
+  {
+    "id": 28,
+    "name": "since_competitor_below_floor_in_seconds",
+    "sinceVersion": 1,
+    "label": "Sekundy od konkurenta poniżej podłogi",
+    "description": "Czas od ostatniego razu, gdy konkurent poza zasięgiem stał na poziomie naszej podłogi albo niżej, w sekundach; 0, gdy stoi tam teraz; brak danych, gdy nikt nie jest poza zasięgiem.",
+    "category": "Competition",
+    "deprecatedSinceVersion": null,
+    "deprecationNote": null,
+    "number": 28,
+    "resultType": "int",
+    "parameterTypes": [],
+    "replacement": null
+  },
+  {
     "id": 9,
     "name": "since_last_change_in_seconds",
     "sinceVersion": 1,
@@ -359,6 +443,20 @@
     "deprecatedSinceVersion": null,
     "deprecationNote": null,
     "number": 9,
+    "resultType": "int",
+    "parameterTypes": [],
+    "replacement": null
+  },
+  {
+    "id": 30,
+    "name": "stock_quantity",
+    "sinceVersion": 1,
+    "label": "Stan magazynu",
+    "description": "Liczba kodów dostępnych do sprzedaży na tej aukcji, ze wszystkich pozycji magazynu.",
+    "category": "Margin",
+    "deprecatedSinceVersion": null,
+    "deprecationNote": null,
+    "number": 30,
     "resultType": "int",
     "parameterTypes": [],
     "replacement": null

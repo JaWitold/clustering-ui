@@ -1216,7 +1216,7 @@ const StageRunnerModal: React.FC<{ onClose: () => void; onTriggered: () => void 
           api.listClusters({ marking: 'Promoted' }).catch(() => null),
         ])
 
-        const vectorVersion = versionsRes.find((v) => v.marking === 'Promoted') ?? versionsRes[0]
+        const vectorVersion = versionsRes.find((v) => v.current) ?? versionsRes[0]
         let vectorsCount: number | null = null
         let vectorsError = false
         if (vectorVersion) {
