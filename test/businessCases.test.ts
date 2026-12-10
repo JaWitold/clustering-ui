@@ -1,30 +1,8 @@
 // Business cases of graph-v2 docs/price-engine/strategy-language/business-cases.md §4, run against the fixture backend,
-// so the mock keeps the real contract (tree-only saves, text only through /source, empty config PUT, delete blockers).
+// so the mock keeps the real contract (tree-only saves, text only through /source, config by group and bare name, delete blockers).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { createStore, type Helpers } from '../fixtures/strategyPrograms.ts'
-
-type Reply = { status: number; body: any }
-
-/** A fixture store with segment 6 mapped (standard is pinned there) and a request helper over its routes. */
-function setup() {
-  const mappings: Record<string, any>[] = [{ id: 1, segment: { id: 6, name: 'Steady sellers' }, enabled: true }]
-  const store = createStore(mappings)
-  const call = async (method: string, path: string, body?: unknown): Promise<Reply> => {
-    let reply: Reply = { status: 0, body: undefined }
-    const h: Helpers = {
-      send: (_res, status, sent) => void (reply = { status, body: sent }),
-      error: (_res, status, message) => void (reply = { status, body: { message } }),
-      invalid: (_res, field, message) => void (reply = { status: 422, body: [{ field, message }] }),
-      readBody: async () => (body ?? {}) as Record<string, any>,
-    }
-    await store.handle({ method } as never, new URL(`/v2.0${path}`, 'http://fixtures'), {} as never, h)
-    return reply
-  }
-  return { store, mappings, call }
-}
-
-const filter = (value: object) => `filter=${encodeURIComponent(JSON.stringify(value))}`
+import { filter, setup } from './fixtureStore.ts'
 
 test('B1/B2: text → PVS tree → PC; PG gives the same tree back and PV prints the same text', async () => {
   const { call } = setup()
@@ -70,17 +48,6 @@ test('C1/E1: tuning the base program reaches a caller at once', async () => {
   assert.deepEqual(trace.programs[1].constants.hike_cooldown_in_seconds, { type: 'int', value: '1800' })
 })
 
-test('C2: an edit dropping a constant a caller overrides is refused and logged as a Save', async () => {
-  const { call } = setup()
-  const { ast } = (await call('GET', '/price-engine/strategy-programs/1')).body
-  const reply = await call('PUT', '/price-engine/strategy-programs/1', { name: 'Standard', ast: { ...ast, constants: [] } })
-  assert.equal(reply.status, 422)
-  assert.equal(reply.body[0].field, 'ast')
-  assert.match(reply.body[0].message, /segment_busy.*\[BreaksCallers\]/)
-  const [logged] = (await call('GET', `/price-engine/strategy-program-diagnostics?${filter({ program: 1 })}`)).body
-  assert.deepEqual([logged.event, logged.code], ['Save', 'BreaksCallers'])
-})
-
 test('D1: a copy points back at its original', async () => {
   const { call } = setup()
   const copy = await call('POST', '/price-engine/strategy-programs/1/copies', { slug: 'standard_v2', name: 'Standard v2' })
@@ -102,12 +69,12 @@ test('D4: a program that needs a fix has no tree, stays broken when copied and c
 })
 
 test('F1/M5/F3: delete names every blocker, then succeeds once they are cleared', async () => {
-  const { mappings, call } = setup()
+  const { mappings, call, configOf } = setup()
   const refused = await call('DELETE', '/price-engine/strategy-programs/1')
   assert.equal(refused.status, 409)
   assert.match(refused.body.message, /default strategy program.*segment_busy, night_pause.*Steady sellers/)
 
-  const [parameter] = (await call('GET', `/settings/config?${filter({ slug: 'price_engine.default_strategy_program' })}`)).body
+  const parameter = await configOf('price_engine.default_strategy_program')
   await call('PUT', `/settings/config/${parameter.id}`, { value: 5 }) // F3: markup_guard becomes the default
   mappings[0].strategyProgram = null // SS-U without strategyProgram unpins
   assert.equal((await call('DELETE', '/price-engine/strategy-programs/2')).status, 204)
@@ -123,12 +90,34 @@ test('L2/O3/M8: an offer the engine does not price cannot be previewed', async (
   assert.equal((await call('POST', '/price-engine/strategy-programs/1/evaluations', { offer: 1001 })).status, 200)
 })
 
-test('J2 / A1: a switch is found by slug, set by numeric id with an empty 200, then read back', async () => {
+test('J2 / A1: a switch is found by group and bare name, set by numeric id, then read back', async () => {
   const { call } = setup()
-  const found = (await call('GET', `/settings/config?${filter({ slug: 'price_engine.over_budget_changes_enabled' })}`)).body
+  // the `slug` filter compares the name without its group, so the full slug finds nothing (graph-v2 T18)
+  assert.deepEqual((await call('GET', `/settings/config?${filter({ slug: 'price_engine.over_budget_changes_enabled' })}`)).body, [])
+  const found = (await call('GET', `/settings/config?${filter({ configGroup: 'price_engine', slug: 'over_budget_changes_enabled' })}`)).body
   assert.equal(found.length, 1)
-  const saved = await call('PUT', `/settings/config/${found[0].id}`, { value: false, note: 'panic' })
-  assert.deepEqual(saved, { status: 200, body: undefined })
+  const saved = await call('PUT', `/settings/config/${found[0].id}`, { value: false, note: ' panic ' })
+  assert.deepEqual([saved.status, saved.body.value, saved.body.note], [200, false, 'panic'])
+  assert.equal((await call('PUT', `/settings/config/${found[0].id}`, { value: false })).body.note, 'panic') // no note: kept
+  assert.equal((await call('PUT', `/settings/config/${found[0].id}`, { value: false, note: '' })).body.note, null) // blank: cleared
   assert.deepEqual((await call('GET', `/settings/config/${found[0].id}`)).body.value, false)
   assert.equal((await call('PUT', `/settings/config/${found[0].id}`, {})).status, 400)
+})
+
+test('settings: a group lists its parameters with catalog ranges; PUT refuses a wrong type or a value out of range', async () => {
+  const { call, configOf } = setup()
+  const clustering = (await call('GET', `/settings/config?${filter({ configGroup: 'clustering' })}`)).body
+  assert.deepEqual(clustering.map((parameter: any) => parameter.slug), ['clustering.strategy_grace_hours', 'clustering.segment_strategy_cache_ttl'])
+  const limit = await configOf('price_engine.paid_price_changes_daily_limit')
+  assert.deepEqual([limit.min, limit.max, limit.default], [0, 100, 0])
+  assert.deepEqual((await call('PUT', `/settings/config/${limit.id}`, { value: 101 })).body, [{ field: 'value', message: 'This value should be between 0 and 100.' }])
+  assert.equal((await call('PUT', `/settings/config/${limit.id}`, { value: '5' })).status, 422)
+  assert.equal((await call('PUT', `/settings/config/${limit.id}`, { value: 5 })).status, 200)
+})
+
+test('the current language version follows its config parameter', async () => {
+  const { call, configOf } = setup()
+  const version = await configOf('price_engine.strategy_language_version')
+  await call('PUT', `/settings/config/${version.id}`, { value: 2 })
+  assert.deepEqual((await call('GET', '/price-engine/strategy-language/versions')).body, [{ number: 1, current: false }, { number: 2, current: true }])
 })

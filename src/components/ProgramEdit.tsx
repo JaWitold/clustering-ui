@@ -11,6 +11,8 @@ import {
   Loader2,
   PanelLeft,
   Plus,
+  PanelRightClose,
+  PanelRightOpen,
   RefreshCw,
   Search,
   XCircle,
@@ -47,6 +49,7 @@ import {
 import { OfferTestForm, PricingBanner } from './pricingShared'
 
 type Panel = 'problems' | 'test' | 'functions' | 'text'
+const PANEL_KEY = 'program-editor-panel'
 type TextMode = 'canonical' | 'ast'
 
 const sameOutcome = (a: ProgramEvaluation, b: ProgramEvaluation) => a.targetPrice === b.targetPrice && a.strategy === b.strategy && a.paid === b.paid
@@ -76,12 +79,19 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
   const [draft, setDraft] = useState<EditorChange | null>(null)
   const [name, setName] = useState('')
   const [slug, setSlug] = useState('')
+  const [description, setDescription] = useState('')
   const [validation, setValidation] = useState<{ key: string; result: Validation } | null>(null)
   const [rendering, setRendering] = useState(false)
   const [validating, setValidating] = useState(false)
   const [busy, setBusy] = useState(false)
   const [panel, setPanel] = useState<Panel>(initialOffer ? 'test' : 'problems')
   const [mobilePane, setMobilePane] = useState<'blocks' | 'panel'>('blocks')
+  // desktop only: hiding the inspector gives the canvas its width; remembered across visits
+  const [panelHidden, setPanelHidden] = useState(() => localStorage.getItem(PANEL_KEY) === 'hidden')
+  const togglePanel = (hidden: boolean) => {
+    setPanelHidden(hidden)
+    localStorage.setItem(PANEL_KEY, hidden ? 'hidden' : 'shown')
+  }
   const [mobileToolboxOpen, setMobileToolboxOpen] = useState(false)
   const [fnSearch, setFnSearch] = useState('')
   const [testOffer, setTestOffer] = useState<number | null>(initialOffer && /^\d+$/.test(initialOffer) ? Number(initialOffer) : null)
@@ -118,6 +128,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
         setLoaded(structuredClone(base))
         setName(target?.name ?? '')
         setSlug(target?.slug ?? '')
+        setDescription(target?.description ?? '')
         setValidation(null)
         setTest(null)
         setPaste(null)
@@ -133,7 +144,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
 
   const baseAst = savedAst ?? { ...EMPTY_PROGRAM, version }
   const baseName = selected?.name ?? ''
-  const dirty = !loading && ((draft?.ast != null && !sameJson(draft.ast, baseAst)) || name !== baseName || (programId === null && slug !== ''))
+  const dirty = !loading && ((draft?.ast != null && !sameJson(draft.ast, baseAst)) || name !== baseName || description !== (selected?.description ?? '') || (programId === null && slug !== ''))
 
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
@@ -184,6 +195,8 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
   }, [loading, draftKey, testOffer, selected])
 
   const check = async () => {
+    // Check asks to see the problems, so the hidden panel comes back
+    setPanelHidden(false)
     if (!draft?.ast || holes.length) return setPanel('problems')
     setValidating(true)
     try {
@@ -205,7 +218,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
     setBusy(true)
     setBanner(null)
     try {
-      const body = { name: name.trim(), description: selected?.description ?? null, ast: draft.ast }
+      const body = { name: name.trim(), description: description.trim() || null, ast: draft.ast }
       const saved = programId === null ? await programsApi.create({ ...body, slug }) : await programsApi.update(selected!.id, body)
       bypassGuard.current = true
       navigate(href(['pricing', saved.id]))
@@ -223,6 +236,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
     }
     setLoaded(structuredClone(baseAst))
     setName(selected?.name ?? '')
+    setDescription(selected?.description ?? '')
     setValidation(null)
     setTest(null)
     setPaste(null)
@@ -300,18 +314,23 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
 
       {banner && <PricingBanner text={banner} onClose={() => setBanner(null)} />}
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-card p-2.5">
-        <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Program name" className="h-8 w-full sm:w-56 text-xs" aria-label="Program name" />
+      <div className="flex flex-wrap items-end gap-2 rounded-xl border border-border bg-card p-2.5">
+        <label className="flex w-full flex-col gap-1 sm:w-56">
+          <span className="text-[11px] text-muted-foreground">Name</span>
+          <Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Program name" className="h-8 text-xs" />
+        </label>
         {programId === null && (
-          <Input
-            value={slug}
-            onChange={(event) => setSlug(event.target.value)}
-            placeholder="slug_for_fn_calls"
-            aria-invalid={slug && !isValidName(slug) ? true : undefined}
-            className="h-8 w-full sm:w-48 font-mono text-xs"
-            aria-label="Slug"
-            title="Lowercase letters, digits and _; used in fn::slug() and cannot change later"
-          />
+          <label className="flex w-full flex-col gap-1 sm:w-48">
+            <span className="text-[11px] text-muted-foreground">Slug · for fn:: calls, cannot change later</span>
+            <Input
+              value={slug}
+              onChange={(event) => setSlug(event.target.value)}
+              placeholder="slug_for_fn_calls"
+              aria-invalid={slug && !isValidName(slug) ? true : undefined}
+              className="h-8 font-mono text-xs"
+              title="Lowercase letters, digits and _; used in fn::slug() and cannot change later"
+            />
+          </label>
         )}
         <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs ${status.tone}`}>
           {status.icon}
@@ -330,6 +349,10 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
             <span>Save</span>
           </Button>
         </div>
+        <label className="flex basis-full flex-col gap-1">
+          <span className="text-[11px] text-muted-foreground">Description · shown under the program name</span>
+          <Input value={description} onChange={(event) => setDescription(event.target.value)} placeholder="What this program does (optional)" className="h-8 text-xs" />
+        </label>
       </div>
 
       <div className="lg:hidden flex items-center justify-between gap-2">
@@ -357,7 +380,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
         )}
       </div>
 
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_23rem]">
+      <div className={`grid gap-3 ${panelHidden ? 'lg:grid-cols-[minmax(0,1fr)_auto]' : 'lg:grid-cols-[minmax(0,1fr)_23rem]'}`}>
         <div className={`${mobilePane === 'blocks' ? 'block' : 'hidden lg:block'} h-[65vh] lg:h-[70vh] min-h-[24rem] lg:min-h-[28rem] overflow-hidden rounded-xl border border-border`}>
           <StrategyProgramEditor
             ref={editor}
@@ -370,32 +393,61 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
           />
         </div>
 
-        <aside className={`${mobilePane === 'panel' ? 'flex' : 'hidden lg:flex'} h-[65vh] lg:h-[70vh] min-h-[24rem] lg:min-h-[28rem] flex-col overflow-hidden rounded-xl border border-border bg-card`}>
-          <div className="flex items-center border-b border-border px-1 overflow-x-auto [scrollbar-width:none]" role="tablist">
-            {(
-              [
-                ['problems', 'Problems', <ListChecks key="p" className="size-4" />, holes.length + diagnostics.length],
-                ['test', 'Test', <FlaskConical key="t" className="size-4" />, 0],
-                ['functions', 'Functions', <BookOpen key="f" className="size-4" />, 0],
-                ['text', 'Text', <FileText key="x" className="size-4" />, 0],
-              ] as const
-            ).map(([id, label, icon, count]) => (
-              <button
-                key={id}
-                role="tab"
-                aria-selected={panel === id}
-                onClick={() => setPanel(id)}
-                className={`flex items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-medium whitespace-nowrap ${
-                  panel === id
-                    ? 'border-primary text-foreground'
-                    : 'border-transparent text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {icon}
-                <span>{label}</span>
-                {count > 0 && <span className="rounded-full bg-muted px-1.5 text-[11px] text-muted-foreground">{count}</span>}
-              </button>
-            ))}
+        {panelHidden && (
+          <button
+            type="button"
+            onClick={() => togglePanel(false)}
+            title="Show panel"
+            className="hidden lg:flex h-[70vh] min-h-[28rem] w-10 flex-col items-center gap-2 rounded-xl border border-border bg-card py-3 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+          >
+            <PanelRightOpen className="size-4" />
+            <span className="[writing-mode:vertical-rl]">Show panel</span>
+            {holes.length + diagnostics.length > 0 && (
+              <span className={`rounded-full px-1.5 text-[11px] ${errors > 0 ? 'bg-rose-500/10 text-rose-700 dark:text-rose-300' : 'bg-muted text-muted-foreground'}`}>
+                {holes.length + diagnostics.length}
+                <span className="sr-only"> problems</span>
+              </span>
+            )}
+          </button>
+        )}
+
+        <aside className={`${mobilePane === 'panel' ? 'flex' : 'hidden'} ${panelHidden ? 'lg:hidden' : 'lg:flex'} h-[65vh] lg:h-[70vh] min-h-[24rem] lg:min-h-[28rem] flex-col overflow-hidden rounded-xl border border-border bg-card`}>
+          <div className="flex items-center border-b border-border">
+            <div className="flex min-w-0 flex-1 items-center px-1 overflow-x-auto [scrollbar-width:none]" role="tablist">
+              {(
+                [
+                  ['problems', 'Problems', <ListChecks key="p" className="size-4" />, holes.length + diagnostics.length],
+                  ['test', 'Test', <FlaskConical key="t" className="size-4" />, 0],
+                  ['functions', 'Functions', <BookOpen key="f" className="size-4" />, 0],
+                  ['text', 'Text', <FileText key="x" className="size-4" />, 0],
+                ] as const
+              ).map(([id, label, icon, count]) => (
+                <button
+                  key={id}
+                  role="tab"
+                  aria-selected={panel === id}
+                  onClick={() => setPanel(id)}
+                  className={`flex items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-medium whitespace-nowrap ${
+                    panel === id
+                      ? 'border-primary text-foreground'
+                      : 'border-transparent text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {icon}
+                  <span>{label}</span>
+                  {count > 0 && <span className="rounded-full bg-muted px-1.5 text-[11px] text-muted-foreground">{count}</span>}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => togglePanel(true)}
+              title="Hide panel"
+              aria-label="Hide panel"
+              className="hidden lg:inline-flex mr-1 size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              <PanelRightClose className="size-4" />
+            </button>
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto p-3 flex flex-col">

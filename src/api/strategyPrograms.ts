@@ -26,7 +26,20 @@ export type Page<T> = { rows: T[]; totalCount: number; pageCount: number }
 /** Graph v1 `eneba_offers` row, expanded with its product and seller. Price in euros. */
 export type GraphOffer = { id: number; price: number | null; enebaProducts?: { name: string; uuid: string } | null; enebaSellers?: { name: string } | null }
 
-export type ConfigParameter = { id: number; slug: string; value: unknown; note: string | null }
+/** `/settings/config` row with its catalog metadata; `type` is `Integer`, `Float`, `Boolean`, `Text` or `Json`. */
+export type ConfigParameter = {
+  id: number
+  slug: string
+  group?: string
+  type?: string
+  value: unknown
+  default?: unknown
+  min?: number | null
+  max?: number | null
+  name?: string | null
+  description?: string | null
+  note: string | null
+}
 
 const pageOf = <T>(res: { data: T[]; headers: Headers }): Page<T> => ({
   rows: res.data,
@@ -131,7 +144,15 @@ export const programsApi = {
   },
 
   async config(slug: string): Promise<ConfigParameter | null> {
-    return (await apiFetch<ConfigParameter[]>('/settings/config', { params: { filter: { slug } } })).data[0] ?? null
+    // the `slug` filter takes the name without its group: `price_engine.x` → configGroup `price_engine`, slug `x`
+    const dot = slug.indexOf('.')
+    const filter = { configGroup: slug.slice(0, dot), slug: slug.slice(dot + 1) }
+    return (await apiFetch<ConfigParameter[]>('/settings/config', { params: { filter } })).data[0] ?? null
+  },
+
+  /** Every stored parameter of one group (`price_engine`, `clustering`, …). */
+  async configGroup(group: string): Promise<ConfigParameter[]> {
+    return (await apiFetch<ConfigParameter[]>('/settings/config', { params: { filter: { configGroup: group }, 'per-page': 100 } })).data
   },
 
   /** The PUT answers with an empty 200, so the parameter is read back. */

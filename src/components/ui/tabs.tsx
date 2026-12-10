@@ -28,7 +28,7 @@ const tabsListVariants = cva(
       variant: {
         default: "w-fit justify-center rounded-lg bg-muted p-[3px] group-data-horizontal/tabs:h-8 group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col",
         line: "w-fit justify-center gap-1 rounded-none bg-transparent group-data-horizontal/tabs:h-8 group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col",
-        pill: "flex-wrap max-w-full rounded-lg bg-muted/70 border border-border/70 p-0.5 text-xs gap-0.5 h-auto",
+        pill: "flex-wrap max-w-full rounded-lg bg-muted border border-border p-0.5 text-xs gap-0.5 h-auto",
         underline: "w-full justify-start gap-1 rounded-none border-b border-border bg-transparent p-0 h-auto overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
       },
     },
@@ -94,7 +94,7 @@ function TabsList({
           className={cn(
             "pointer-events-none absolute top-0 left-0 z-0 motion-reduce:transition-none",
             variant === "pill"
-              ? "rounded-md bg-background border border-border/60 shadow-xs"
+              ? "rounded-md bg-background border border-border shadow-sm"
               : "bottom-0 top-auto h-[2px] rounded-full bg-primary",
             indicator.animated && "transition-[transform,width,height] duration-150 ease-out",
           )}
@@ -127,7 +127,7 @@ function TabsTrigger({
       className={cn(
         "relative z-10 inline-flex items-center justify-center gap-1.5 font-medium whitespace-nowrap transition-colors outline-none focus-visible:ring-1 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-40 [&_svg]:pointer-events-none [&_svg]:shrink-0",
         "group-data-[variant=default]/tabs-list:h-[calc(100%-1px)] group-data-[variant=default]/tabs-list:flex-1 group-data-[variant=default]/tabs-list:rounded-md group-data-[variant=default]/tabs-list:border group-data-[variant=default]/tabs-list:border-transparent group-data-[variant=default]/tabs-list:px-1.5 group-data-[variant=default]/tabs-list:py-0.5 group-data-[variant=default]/tabs-list:text-sm group-data-[variant=default]/tabs-list:text-foreground/60 group-data-[variant=default]/tabs-list:hover:text-foreground group-data-[variant=default]/tabs-list:data-active:bg-background group-data-[variant=default]/tabs-list:data-active:text-foreground group-data-[variant=default]/tabs-list:data-active:shadow-sm",
-        "group-data-[variant=pill]/tabs-list:px-3 group-data-[variant=pill]/tabs-list:py-1.5 group-data-[variant=pill]/tabs-list:rounded-md group-data-[variant=pill]/tabs-list:border group-data-[variant=pill]/tabs-list:border-transparent group-data-[variant=pill]/tabs-list:text-xs group-data-[variant=pill]/tabs-list:text-muted-foreground group-data-[variant=pill]/tabs-list:hover:text-foreground group-data-[variant=pill]/tabs-list:data-active:text-foreground group-data-[variant=pill]/tabs-list:not-group-data-[has-indicator=true]/tabs-list:data-active:bg-background group-data-[variant=pill]/tabs-list:not-group-data-[has-indicator=true]/tabs-list:data-active:border-border/60 group-data-[variant=pill]/tabs-list:not-group-data-[has-indicator=true]/tabs-list:data-active:shadow-sm",
+        "group-data-[variant=pill]/tabs-list:px-3 group-data-[variant=pill]/tabs-list:py-1.5 group-data-[variant=pill]/tabs-list:rounded-md group-data-[variant=pill]/tabs-list:border group-data-[variant=pill]/tabs-list:border-transparent group-data-[variant=pill]/tabs-list:text-xs group-data-[variant=pill]/tabs-list:text-muted-foreground group-data-[variant=pill]/tabs-list:hover:text-foreground group-data-[variant=pill]/tabs-list:data-active:text-foreground group-data-[variant=pill]/tabs-list:not-group-data-[has-indicator=true]/tabs-list:data-active:bg-background group-data-[variant=pill]/tabs-list:not-group-data-[has-indicator=true]/tabs-list:data-active:border-border group-data-[variant=pill]/tabs-list:not-group-data-[has-indicator=true]/tabs-list:data-active:shadow-sm",
         "group-data-[variant=underline]/tabs-list:px-2.5 group-data-[variant=underline]/tabs-list:sm:px-3 group-data-[variant=underline]/tabs-list:py-2 group-data-[variant=underline]/tabs-list:text-xs group-data-[variant=underline]/tabs-list:font-semibold group-data-[variant=underline]/tabs-list:border-b-2 group-data-[variant=underline]/tabs-list:border-transparent group-data-[variant=underline]/tabs-list:rounded-none group-data-[variant=underline]/tabs-list:text-muted-foreground group-data-[variant=underline]/tabs-list:hover:text-foreground group-data-[variant=underline]/tabs-list:data-active:text-foreground group-data-[variant=underline]/tabs-list:not-group-data-[has-indicator=true]/tabs-list:data-active:border-primary",
         "group-data-[variant=line]/tabs-list:px-1.5 group-data-[variant=line]/tabs-list:py-0.5 group-data-[variant=line]/tabs-list:text-sm group-data-[variant=line]/tabs-list:bg-transparent group-data-[variant=line]/tabs-list:text-foreground/60 group-data-[variant=line]/tabs-list:hover:text-foreground group-data-[variant=line]/tabs-list:data-active:text-foreground",
         className

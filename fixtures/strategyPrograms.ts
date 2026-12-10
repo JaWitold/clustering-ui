@@ -221,10 +221,32 @@ const SEED: [string, string, Program, number[], boolean][] = [
   // needs a fix: calls a program that no longer exists (repair through a copy, business case D4)
   ['legacy_ladder', 'Legacy ladder', { ...STANDARD_SEED, result: { type: 'return', value: { type: 'program_call', slug: 'old_base', overrides: [] }, comment: null } }, [], false],
 ]
+const param = (id: number, slug: string, type: 'Boolean' | 'Integer' | 'Json', value: unknown, fallback: unknown, range: [number, number] | null, description: string): Row => ({
+  id,
+  slug,
+  group: slug.split('.')[0],
+  type,
+  value,
+  name: null,
+  description,
+  default: fallback,
+  min: range?.[0] ?? null,
+  max: range?.[1] ?? null,
+  schema: null,
+  note: null,
+})
+// the config parameters of strategy programs, as GET /settings/config serves them (graph-v2 PriceEngineConfigEnum, ClusteringConfigEnum)
 export const CONFIG: Row[] = [
-  { id: 75, slug: 'price_engine.strategy_programs_enabled', type: 'Boolean', value: true, note: null },
-  { id: 76, slug: 'price_engine.over_budget_changes_enabled', type: 'Boolean', value: true, note: null },
-  { id: 78, slug: 'price_engine.default_strategy_program', type: 'Integer', value: 1, note: null },
+  param(74, 'price_engine.strategy_language_version', 'Integer', 1, 1, [1, 99], 'Current strategy language version: the default for new programs and the version the editor works in'),
+  param(75, 'price_engine.strategy_programs_enabled', 'Boolean', true, false, null, 'Price offers with the strategy programs pinned to their auction segments'),
+  param(76, 'price_engine.over_budget_changes_enabled', 'Boolean', true, true, null, 'With strategy programs on, let an offer without free price changes left be priced anyway, as paid changes'),
+  param(77, 'price_engine.paid_price_changes_daily_limit', 'Integer', 2, 0, [0, 100], 'Paid price changes an offer may take per day once its free changes run out; 0 = none'),
+  param(78, 'price_engine.default_strategy_program', 'Integer', 1, 0, [0, Number.MAX_SAFE_INTEGER], 'Id of the strategy program pricing offers without a pinned segment program; 0 = none, such offers hold'),
+  param(79, 'price_engine.strategy_program_cache_ttl', 'Integer', 3600, 3600, [60, 86400], 'Seconds a compiled strategy program stays cached for pricing'),
+  param(80, 'clustering.strategy_grace_hours', 'Integer', 72, 72, [0, 720], 'Hours after an auction is created during which it keeps the default strategies; 0 = off'),
+  param(82, 'price_engine.cluster_strategies_enabled', 'Boolean', false, false, null, 'Price an offer with the strategies mapped to its auction segment in the promoted cluster; off keeps the default cut and hike strategies'),
+  param(83, 'price_engine.pilot_offer_ids', 'Json', [1001, 1002, 1003, 1004, 1005, 1006, 1007, 1011, 1012, 1013, 1014, 1015], [], null, 'Eneba offer ids allowed through the price engine during the pilot rollout; an empty list stops the price engine for every offer'),
+  param(81, 'clustering.segment_strategy_cache_ttl', 'Integer', 86400, 86400, [60, 604800], 'Seconds the segment strategy of an offer stays cached'),
 ]
 
 /** `mappings` = the segment strategy rows of the clustering mock: a program is pinned through their `strategyProgram`. */
@@ -351,21 +373,30 @@ export function createStore(mappings: Row[] = []) {
     return diagnostics
   }
 
-  /** The body's program: `ast` as sent, or `source` looked up among the texts the mock knows. */
-  function compile(body: Row, self: string | null): Validation {
+  /** The body's program: `ast` as sent, or `source` looked up among the texts the mock knows; checked as `owner`'s new version when given. */
+  function compile(body: Row, owner: Row | null): Validation {
     const ast: Program | null = body.ast ?? (typeof body.source === 'string' ? astOf(body.source) : null)
     const diagnostics: Diagnostic[] = ast
-      ? validate(ast, self, ast.version)
+      ? validate(ast, owner?.slug ?? null, ast.version)
       : [{ ...diagnostic('MissingVersionHeader', 'Syntax', 'the mock parses only texts it printed itself; edit the blocks instead', null), span: { line: 1, column: 1, start: 0, length: 1 } }]
+    if (ast && owner && programs.includes(owner)) {
+      // shortcut: a caller breaks only when it overrides a constant the edit removes; the backend re-checks the whole caller
+      const kept = new Set(ast.constants.map((constant) => constant.name))
+      for (const caller of callersOf(owner)) {
+        const lost = overridesOf(caller.ast, owner.slug).filter((name) => !kept.has(name))
+        if (lost.length) diagnostics.push(diagnostic('BreaksCallers', 'Dependency', `program \`${caller.slug}\` overrides ${lost.map((name) => `\`${name}\``).join(', ')}, which this change removes`, null, [`fix \`${caller.slug}\` first`]))
+      }
+    }
+    const valid = !diagnostics.some((d) => d.severity === 'Error')
     return {
       languageVersion: ast?.version ?? CURRENT_VERSION,
-      ast,
+      ast: valid ? ast : null, // the backend gives a tree only for a valid program
       canonical: ast ? sourceOf(ast) : null,
       diagnostics,
       total: diagnostics.length,
       rendering: diagnostics.map((d) => `${d.severity.toLowerCase()}[${d.code}]: ${d.message}\n${d.help.map((help) => `  = help: ${help}\n`).join('')}`).join('\n'),
       truncated: false,
-      valid: !diagnostics.some((d) => d.severity === 'Error'),
+      valid,
     }
   }
 
@@ -533,18 +564,29 @@ export function createStore(mappings: Row[] = []) {
 
     if (resource === 'config') {
       const parameter = config.find((candidate) => candidate.id === Number(idPart))
-      const slug = filterOf(url).slug
-      if (!idPart && method === 'GET') return h.send(res, 200, config.filter((candidate) => (slug ? candidate.slug === slug : candidate.slug.includes(url.searchParams.get('search') ?? ''))))
+      const { slug, configGroup } = filterOf(url)
+      if (!idPart && method === 'GET') {
+        const search = url.searchParams.get('search') ?? ''
+        // `slug` matches the name without its group, though rows carry `group.name` (graph-v2 T18)
+        return h.send(res, 200, config.filter((candidate) => (slug ? candidate.slug === `${candidate.group}.${slug}` : candidate.slug.includes(search)) && (!configGroup || candidate.group === configGroup)))
+      }
       if (!parameter) return h.error(res, 404, `No config parameter with id ${idPart}.`)
       if (method === 'GET') return h.send(res, 200, parameter)
       if (method !== 'PUT') return h.error(res, 405, 'Method not allowed.')
       const body = await h.readBody(req)
       if (body.value === undefined || body.value === null) return h.error(res, 400, 'Missing "value" field.')
-      Object.assign(parameter, { value: body.value, note: body.note ?? null })
-      return h.send(res, 200) // the API answers with an empty body
+      if (parameter.type === 'Boolean' && typeof body.value !== 'boolean') return h.invalid(res, 'value', 'This value should be of type bool.')
+      if (parameter.type === 'Integer' && !Number.isInteger(body.value)) return h.invalid(res, 'value', 'This value should be of type int.')
+      if (parameter.type === 'Integer' && (body.value < parameter.min || body.value > parameter.max)) {
+        return h.invalid(res, 'value', `This value should be between ${parameter.min} and ${parameter.max}.`)
+      }
+      // no `note`: the stored one stays; a blank one clears it
+      Object.assign(parameter, { value: body.value, note: 'note' in body ? String(body.note ?? '').trim() || null : parameter.note })
+      return h.send(res, 200, parameter)
     }
     if (resource === 'strategy-language' && method === 'GET' && idPart === 'versions') {
-      return h.send(res, 200, [1, 2].map((number) => ({ number, current: number === CURRENT_VERSION })))
+      const current = Number(config.find((parameter) => parameter.slug === 'price_engine.strategy_language_version')?.value ?? CURRENT_VERSION)
+      return h.send(res, 200, [1, 2].map((number) => ({ number, current: number === current })))
     }
     if (resource === 'strategy-language' && method === 'GET' && idPart === 'system-functions') {
       return h.send(res, 200, functionsOf(Number(filterOf(url).languageVersion ?? CURRENT_VERSION)))
@@ -558,7 +600,7 @@ export function createStore(mappings: Row[] = []) {
       // the tree endpoint takes only `ast`, `/source` only `source`
       if (idPart === 'source' && !(typeof body.source === 'string' && body.source.trim())) return h.invalid(res, 'source', 'This value should not be blank.')
       if (!idPart && !body.ast) return h.invalid(res, 'ast', 'This value should not be blank.')
-      const validation = compile(idPart ? { source: body.source } : { ast: body.ast }, owner?.slug ?? null)
+      const validation = compile(idPart ? { source: body.source } : { ast: body.ast }, owner)
       if (body.mode === 'Check') record('Check', owner, validation)
       return h.send(res, 200, validation)
     }
@@ -645,16 +687,7 @@ export function createStore(mappings: Row[] = []) {
     if (!String(body.name ?? '').trim()) return h.invalid(res, 'name', 'This value should not be blank.')
     if (!body.ast) return h.invalid(res, 'ast', 'This value should not be blank.')
     if (!created && Number(body.ast.version) !== row.languageVersion) return h.invalid(res, 'ast', `The program is in language version ${row.languageVersion}, the tree in ${body.ast.version}.`)
-    const validation = compile({ ast: body.ast }, row.slug)
-    // shortcut: a caller breaks only when it overrides a constant the edit removes; the backend re-checks the whole caller
-    if (!created) {
-      const kept = new Set(body.ast.constants.map((constant: Row) => constant.name))
-      for (const caller of callersOf(row)) {
-        const lost = overridesOf(caller.ast, row.slug).filter((name) => !kept.has(name))
-        if (lost.length) validation.diagnostics.push(diagnostic('BreaksCallers', 'Dependency', `program \`${caller.slug}\` overrides ${lost.map((name) => `\`${name}\``).join(', ')}, which this change removes`, null, [`fix \`${caller.slug}\` first`]))
-      }
-      Object.assign(validation, { total: validation.diagnostics.length, valid: !validation.diagnostics.some((d) => d.severity === 'Error') })
-    }
+    const validation = compile({ ast: body.ast }, row)
     if (!validation.valid) {
       record('Save', created ? null : row, validation)
       return h.send(res, 422, validation.diagnostics.filter((d) => d.severity === 'Error').map((d) => ({ field: 'ast', message: `${d.message} [${d.code}]` })))
