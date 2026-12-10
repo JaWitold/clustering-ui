@@ -5,6 +5,8 @@ import { PAID_CHANGES_SLUG, programsApi, type ConfigParameter, type GraphOffer, 
 import { offerSegmentState } from '../strategyLanguage/programs'
 import { errorMessage } from '../utils/drift'
 import { programErrorText } from '../utils/pricing'
+import { PAID_LIMIT, paidChangesState } from '../utils/pricingSettings'
+import { href } from '../router'
 import { Button } from './ui/button'
 import { Input } from './ui/input'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from './ui/command'
@@ -269,6 +271,7 @@ export const ActionDialog: React.FC<{
 /** The engine's emergency stop for paid price changes: normal state neutral, stopped state destructive, one confirmed action each way. */
 export const PaidChangesStrip: React.FC = () => {
   const [parameter, setParameter] = useState<ConfigParameter | null | undefined>()
+  const [limit, setLimit] = useState<number | null>(null)
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -279,6 +282,10 @@ export const PaidChangesStrip: React.FC = () => {
       .config(PAID_CHANGES_SLUG)
       .then(setParameter)
       .catch(() => setParameter(null))
+    programsApi
+      .config(PAID_LIMIT)
+      .then((row) => setLimit(row ? Number(row.value) : null))
+      .catch(() => setLimit(null))
   }, [])
 
   if (!parameter) return null
@@ -304,7 +311,14 @@ export const PaidChangesStrip: React.FC = () => {
     >
       {on ? <CircleDollarSign className="size-4 shrink-0" /> : <OctagonX className="size-4 shrink-0" />}
       <span className="flex-1 min-w-48">
-        {on ? (
+        {on && limit !== null ? (
+          <>
+            {paidChangesState(true, limit).text}{' '}
+            <a href={href(['pricing'], { tab: 'settings' })} className="font-medium text-foreground underline-offset-2 hover:underline">
+              Daily limit
+            </a>
+          </>
+        ) : on ? (
           <>
             Paid price changes: <span className="font-medium text-foreground">on</span>. Programs that allow them may change offers without free changes left.
           </>
@@ -315,7 +329,7 @@ export const PaidChangesStrip: React.FC = () => {
           </>
         )}
       </span>
-      <Button type="button" size="sm" variant={on ? 'outline' : 'default'} onClick={() => setOpen(true)} className="h-7 px-3 text-xs font-semibold">
+      <Button type="button" size="sm" variant={on ? 'destructive' : 'default'} onClick={() => setOpen(true)} className="h-7 px-3 text-xs font-semibold">
         {on ? 'Stop paid changes' : 'Resume paid changes'}
       </Button>
       <ActionDialog

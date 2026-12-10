@@ -70,7 +70,7 @@ export function buildOfferFeatureShifts(
     const iqrDelta = item.value
     const absIqr = Math.abs(iqrDelta)
     const sharePct = Math.min(100, (absIqr / scaleDenominator) * 100)
-    const direction: OfferFeatureShift['direction'] = iqrDelta > 0 ? 'up' : iqrDelta < 0 ? 'down' : 'flat'
+    let direction: OfferFeatureShift['direction'] = iqrDelta > 0 ? 'up' : iqrDelta < 0 ? 'down' : 'flat'
     const rawIqrText = `${formatSignedIqr(iqrDelta)} IQR`
 
     const toSource = latestFeatures?.[item.feature]
@@ -92,6 +92,11 @@ export function buildOfferFeatureShifts(
       const fromSource = toSource - iqrDelta * stat.scale
       const decoded = decodeFeatureDelta(item.feature, fromSource, toSource, 0, iqrDelta)
       deltaLabel = iqrDelta === 0 ? '0' : decoded.deltaText
+      // a shift that rounds to zero in business units gets no sign and no arrow (`+0.0 / day` read as a rise)
+      if (!/[1-9]/.test(deltaLabel)) {
+        deltaLabel = deltaLabel.replace(/^[+−-]\s*/, '')
+        direction = 'flat'
+      }
       tooltipText = `${decoded.fromText} → ${decoded.toText} (${rawIqrText})`
       hasBusinessUnit = true
     }

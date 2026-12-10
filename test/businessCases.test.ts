@@ -7,7 +7,7 @@ import { filter, setup } from './fixtureStore.ts'
 test('B1/B2: text → PVS tree → PC; PG gives the same tree back and PV prints the same text', async () => {
   const { call } = setup()
   const standard = (await call('GET', '/price-engine/strategy-programs/1')).body
-  const checked = (await call('POST', '/price-engine/strategy-program-validations/source', { source: standard.source, mode: 'Live' })).body
+  const checked = (await call('POST', '/price-engine/strategy-program-source-validations', { source: standard.source, mode: 'Live' })).body
   assert.equal(checked.valid, true)
   const created = await call('POST', '/price-engine/strategy-programs', { slug: 'seg_a', name: 'Segment A', ast: checked.ast })
   assert.equal(created.status, 201)
@@ -24,8 +24,8 @@ test('saves, drafts and tree checks take only `ast`; text goes only to /source',
   assert.deepEqual((await call('PUT', '/price-engine/strategy-programs/1', { name: 'Standard', source })).body, astMissing)
   assert.deepEqual((await call('POST', '/price-engine/strategy-programs/evaluations', { offer: 1001, source })).body, astMissing)
   assert.deepEqual((await call('POST', '/price-engine/strategy-program-validations', { source })).body, astMissing)
-  assert.equal((await call('POST', '/price-engine/strategy-program-validations/source', {})).body[0].field, 'source')
-  assert.equal((await call('POST', '/price-engine/strategy-program-validations/source', { source, program: 999 })).body[0].field, 'program')
+  assert.equal((await call('POST', '/price-engine/strategy-program-source-validations', {})).body[0].field, 'source')
+  assert.equal((await call('POST', '/price-engine/strategy-program-source-validations', { source, program: 999 })).body[0].field, 'program')
 })
 
 test('PU refuses a tree of another language version', async () => {
@@ -66,6 +66,16 @@ test('D4: a program that needs a fix has no tree, stays broken when copied and c
   const copy = (await call('POST', `/price-engine/strategy-programs/${broken[0].id}/copies`, { slug: 'legacy_fix', name: 'Legacy fix' })).body
   assert.deepEqual([copy.fixRequired, copy.ast], [true, null])
   assert.equal(typeof store.pin(broken[0].id), 'string')
+})
+
+test('the deprecated-function filter takes a boolean, as graph-v2 does, and refuses 1', async () => {
+  const { call } = setup()
+  const list = (value: unknown) => call('GET', `/price-engine/strategy-programs?${filter({ usesDeprecatedFunction: value })}`)
+  assert.deepEqual([(await list(1)).status, (await list(0)).status], [400, 400])
+  const using = (await list(true)).body.map((card: any) => card.id)
+  assert.deepEqual((await list('1')).body.map((card: any) => card.id), using)
+  const rest = (await list(false)).body.map((card: any) => card.id)
+  assert.ok(using.length && rest.length && !using.some((id: number) => rest.includes(id)))
 })
 
 test('F1/M5/F3: delete names every blocker, then succeeds once they are cleared', async () => {

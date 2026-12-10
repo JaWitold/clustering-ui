@@ -150,7 +150,7 @@ export const ProductRequestsView: React.FC = () => {
   }
 
   const hasFilters = Boolean(search.trim() || productIdRaw.trim())
-  const secondaryFilterCount = (sort !== '-createdAt' ? 1 : 0) + (perPage !== 20 ? 1 : 0)
+  const secondaryFilterCount = (productIdRaw.trim() ? 1 : 0) + (sort !== '-createdAt' ? 1 : 0) + (perPage !== 20 ? 1 : 0)
   const isEmptyInitial = !loading && !error && !forbidden && requests.length === 0 && !hasFilters
 
   const clearFilters = () => {
@@ -181,7 +181,7 @@ export const ProductRequestsView: React.FC = () => {
       {error && <ErrorBox message={error} />}
 
       {!forbidden && (
-        <div className="flex flex-col md:flex-row md:items-center gap-2">
+        <div className="flex flex-row items-center gap-2">
           {/* Search + Refresh row */}
           <div className="flex items-center gap-2 flex-1 min-w-0">
             <div className="relative flex-1 min-w-0">
@@ -190,7 +190,7 @@ export const ProductRequestsView: React.FC = () => {
                 type="text"
                 value={searchDraft}
                 onChange={(e) => setSearchDraft(e.target.value)}
-                placeholder="Search by product name or request ID…"
+                placeholder="Search name or request ID…"
                 aria-label="Search requests"
                 className="w-full h-8 pl-8 text-xs"
               />
@@ -207,17 +207,8 @@ export const ProductRequestsView: React.FC = () => {
             </button>
           </div>
 
-          {/* Mobile compact row: ProductCombobox + Filters popover */}
-          <div className="flex items-center gap-2 md:hidden">
-            <div className="flex-1 min-w-0">
-              <ProductCombobox
-                compact
-                value={selectedProduct}
-                onChange={handleProductFilterChange}
-                placeholder="Filter by product…"
-                ariaLabel="Filter by catalog product"
-              />
-            </div>
+          {/* Mobile: one search box; the product filter, sort and page size wait in the Filters popover */}
+          <div className="flex shrink-0 items-center gap-2 md:hidden">
             <Popover>
               <PopoverTrigger asChild>
                 <Button
@@ -234,7 +225,17 @@ export const ProductRequestsView: React.FC = () => {
                   )}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-60 p-3 flex flex-col gap-3">
+              <PopoverContent align="end" className="w-72 p-3 flex flex-col gap-3">
+                <div>
+                  <div className="text-[11px] font-medium text-muted-foreground mb-1">Product</div>
+                  <ProductCombobox
+                    compact
+                    value={selectedProduct}
+                    onChange={handleProductFilterChange}
+                    placeholder="Any product"
+                    ariaLabel="Filter by catalog product"
+                  />
+                </div>
                 <div>
                   <div className="text-[11px] font-medium text-muted-foreground mb-1">Sort</div>
                   <SelectField

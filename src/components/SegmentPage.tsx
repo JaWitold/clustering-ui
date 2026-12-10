@@ -395,21 +395,23 @@ export const SegmentPage: React.FC<{ segmentId: number }> = ({ segmentId }) => {
                       >
                         {m.productName}
                       </a>
-                      <span className="inline-flex items-center gap-1 shrink-0 font-mono tabular-nums font-semibold">
-                        <span className="text-[11px] font-sans font-normal text-muted-foreground">Profit</span>
-                        <span className={m.profit < 0 ? 'text-destructive' : 'text-foreground'}>{money(m.profit)}</span>
-                        <ChevronRight className="size-3.5 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
+                      <ChevronRight className="size-3.5 mt-0.5 shrink-0 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
+                    </div>
+                    {/* the sort key (profit) leads the stats line, so the title keeps the full width */}
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+                      <span className="font-mono tabular-nums font-semibold">
+                        <span className={m.profit < 0 ? 'text-destructive' : 'text-foreground'}>{money(m.profit)}</span> profit
                       </span>
+                      <span>·</span>
+                      <span className="font-mono tabular-nums">{m.unitsSold.toLocaleString('en-US')} {m.unitsSold === 1 ? 'unit' : 'units'}</span>
+                      <span>·</span>
+                      <span className="font-mono tabular-nums">{money(m.revenue)} rev</span>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
                       <CopyUuid id={m.offerId} />
                       <span>·</span>
-                      <span className="font-mono tabular-nums">{m.unitsSold.toLocaleString('en-US')} units</span>
-                      <span>·</span>
-                      <span className="font-mono tabular-nums">{money(m.revenue)} rev</span>
-                      <span>·</span>
                       <span className="font-mono tabular-nums">
-                        {m.priceChanges} changes ({m.paidPriceChanges} paid)
+                        {m.priceChanges} {m.priceChanges === 1 ? 'change' : 'changes'} ({m.paidPriceChanges} paid)
                       </span>
                     </div>
                   </div>

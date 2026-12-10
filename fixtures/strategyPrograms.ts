@@ -593,14 +593,15 @@ export function createStore(mappings: Row[] = []) {
     }
     if (resource === 'strategy-language' && method === 'GET' && idPart === 'strategies') return h.send(res, 200, strategies)
 
-    if (resource === 'strategy-program-validations' && method === 'POST' && (!idPart || idPart === 'source')) {
+    if ((resource === 'strategy-program-validations' || resource === 'strategy-program-source-validations') && method === 'POST' && !idPart) {
       const body = await h.readBody(req)
+      const text = resource === 'strategy-program-source-validations'
       const owner = programs.find((program) => program.id === body.program) ?? null
       if (body.program != null && !owner) return h.invalid(res, 'program', 'This strategy program does not exist.')
-      // the tree endpoint takes only `ast`, `/source` only `source`
-      if (idPart === 'source' && !(typeof body.source === 'string' && body.source.trim())) return h.invalid(res, 'source', 'This value should not be blank.')
-      if (!idPart && !body.ast) return h.invalid(res, 'ast', 'This value should not be blank.')
-      const validation = compile(idPart ? { source: body.source } : { ast: body.ast }, owner)
+      // the tree endpoint takes only `ast`, the source endpoint only `source`
+      if (text && !(typeof body.source === 'string' && body.source.trim())) return h.invalid(res, 'source', 'This value should not be blank.')
+      if (!text && !body.ast) return h.invalid(res, 'ast', 'This value should not be blank.')
+      const validation = compile(text ? { source: body.source } : { ast: body.ast }, owner)
       if (body.mode === 'Check') record('Check', owner, validation)
       return h.send(res, 200, validation)
     }
@@ -636,12 +637,15 @@ export function createStore(mappings: Row[] = []) {
 
     if (!row && method === 'GET') {
       const filter = filterOf(url)
+      // graph-v2's filter class takes a JSON boolean or a string, never the number 1/0 the `bool` fields take
+      const deprecated = filter.usesDeprecatedFunction
+      if (deprecated !== undefined && ![true, false, '1', '0', 'true', 'false'].includes(deprecated)) return h.error(res, 400, 'Invalid value for filter "usesDeprecatedFunction".')
       const search = url.searchParams.get('search')?.toLowerCase()
       const rows = programs
         .filter((program) => !filter.languageVersion || program.languageVersion === Number(filter.languageVersion))
         .filter((program) => filter.fixRequired === undefined || program.fixRequired === Boolean(Number(filter.fixRequired)))
         .filter((program) => filter.paidChangesAllowed === undefined || program.paidChangesAllowed === Boolean(Number(filter.paidChangesAllowed)))
-        .filter((program) => filter.usesDeprecatedFunction === undefined || usesDeprecated(program) === Boolean(Number(filter.usesDeprecatedFunction)))
+        .filter((program) => deprecated === undefined || usesDeprecated(program) === [true, '1', 'true'].includes(deprecated))
         .filter((program) => !search || program.name.toLowerCase().includes(search) || program.slug.includes(search))
         .sort((a, b) => a.name.localeCompare(b.name))
       return page(rows.map(card), url, res, h)

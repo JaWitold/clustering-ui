@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createStore, functionsOf } from '../fixtures/strategyPrograms.ts'
 import { actionText, formatValue, humanize, noChangeText, unitOf, unitOfExpr } from '../src/strategyLanguage/describe.ts'
-import { functionsOf as calledFunctions, languageName, offerSegmentState, runOf, valueOf, type ProgramEvaluation } from '../src/strategyLanguage/programs.ts'
+import { diagnosticMark, functionsOf as calledFunctions, languageName, offerSegmentState, runOf, takenPaths, valueOf, type Decision, type Diagnostic, type ProgramEvaluation } from '../src/strategyLanguage/programs.ts'
 
 const store = createStore()
 
@@ -147,4 +147,24 @@ test('offer segment line: in this program, outside it, or not in the live groupi
   assert.equal(offerSegmentState(rows, 276, 6, ['s']).kind, 'called', 'the segment program calls this one')
   assert.equal(offerSegmentState(rows, 276, 6, ['other']).kind, 'out')
   assert.equal(offerSegmentState(rows, 277, 5, ['s']).kind, 'out')
+})
+
+test('taken path keys fired conditions by their condition node and ends at the return of that program', () => {
+  const trace = {
+    conditions: [
+      { program: 'main', path: '/body/0/branches/0', span: null, result: false },
+      { program: 'main', path: '/body/0/branches/1', span: null, result: true },
+      { program: 'base', path: '/body/0/branches/0', span: null, result: true },
+    ],
+    return: { program: 'main', path: '/body/0/branches/1/block/0', span: null },
+  } as unknown as Decision
+  assert.deepEqual(takenPaths(trace, 'main'), ['/body/0/branches/1/condition', '/body/0/branches/1/block/0'])
+  assert.deepEqual(takenPaths(trace, 'base'), ['/body/0/branches/0/condition'], 'a called program decided nothing here')
+  assert.deepEqual(takenPaths(null, 'main'), [])
+})
+
+test('diagnostic text on a block: code and message, then one hint per line', () => {
+  const d = { code: 'E0405', message: 'unknown program `standrd`', help: ['did you mean `standard`?', 'or create it first'] } as Diagnostic
+  assert.equal(diagnosticMark(d), 'E0405: unknown program `standrd`\ndid you mean `standard`?\nor create it first')
+  assert.equal(diagnosticMark({ ...d, help: [] }), 'E0405: unknown program `standrd`')
 })

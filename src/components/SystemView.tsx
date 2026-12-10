@@ -18,6 +18,7 @@ import type { Cluster, ClusteringRun, RunMarking, RunType } from '../types/clust
 import { api } from '../api/client'
 import { href, navigate, useRoute } from '../router'
 import { addDays, errorMessage, formatJobType, formatTime24, yesterday } from '../utils/drift'
+import { runErrorSummary } from '../utils/runError'
 import {
   ALL_PIPELINE_STAGES,
   PIPELINE_DOWNSTREAM_STAGES,
@@ -399,7 +400,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                           className="text-left text-[11px] text-rose-700/90 hover:text-rose-900 dark:text-rose-300/90 dark:hover:text-rose-200 hover:underline line-clamp-1"
                           title={run.error ?? 'Inspect failure details'}
                         >
-                          {run.error ? run.error : 'Click to inspect failure details'}
+                          {run.error ? runErrorSummary(run.error) : 'Click to inspect failure details'}
                         </button>
                       )}
                       {retry?.status === 'blocked' && <p className="text-[11px] text-warning">{retry.reason}</p>}
@@ -623,7 +624,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                       </div>
                       {r.marking === 'Failed' && r.error && (
                         <span className="text-[11px] text-rose-700/90 dark:text-rose-300/90 truncate max-w-xs" title={r.error}>
-                          {r.error}
+                          {runErrorSummary(r.error)}
                         </span>
                       )}
                     </div>
@@ -723,7 +724,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                     </div>
                   </div>
                   {r.marking === 'Failed' && r.error && (
-                    <div className="text-[11px] text-rose-700/90 dark:text-rose-300/90 line-clamp-1">{r.error}</div>
+                    <div className="text-[11px] text-rose-700/90 dark:text-rose-300/90 line-clamp-1" title={r.error}>{runErrorSummary(r.error)}</div>
                   )}
                   <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground">
                     <span>
@@ -770,7 +771,7 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
                           </Badge>
                           {r.marking === 'Failed' && r.error && (
                             <span className="text-[11px] text-rose-700/90 dark:text-rose-300/90 truncate" title={r.error}>
-                              {r.error}
+                              {runErrorSummary(r.error)}
                             </span>
                           )}
                         </div>
@@ -905,21 +906,33 @@ export const SystemView: React.FC<{ tab?: 'overview' | 'logs' }> = ({ tab = 'ove
               </div>
 
               {selectedRun.error && (
-                <CodeBlock variant="destructive" size="sm" className="bg-rose-500/5 dark:bg-rose-950/25">
-                  <CodeBlockHeader className="min-h-9 border-b border-destructive/25 bg-rose-500/10 dark:bg-rose-950/40 px-3 py-1.5 pt-1.5">
-                    <CodeBlockTitle className="text-xs font-semibold text-rose-700 dark:text-rose-200">Execution error</CodeBlockTitle>
-                    <CodeBlockActions className="m-0 ms-auto">
-                      <CodeBlockCopyButton
-                        value={selectedRun.error}
-                        showLabel
-                        className="text-rose-700 hover:bg-rose-500/15 hover:text-rose-900 dark:text-rose-200 dark:hover:bg-rose-900/50 dark:hover:text-rose-100"
-                      />
-                    </CodeBlockActions>
-                  </CodeBlockHeader>
-                  <CodeBlockContent wrap className="max-h-40 overflow-y-auto text-xs text-rose-900 dark:text-rose-100">
-                    {selectedRun.error}
-                  </CodeBlockContent>
-                </CodeBlock>
+                <div className="flex flex-col gap-2 rounded-xl border border-destructive/30 bg-rose-500/5 p-3 dark:bg-rose-950/25">
+                  <p className="flex items-start gap-2 text-sm text-rose-800 dark:text-rose-100">
+                    <XCircle className="mt-0.5 size-4 shrink-0" />
+                    <span>{runErrorSummary(selectedRun.error)}</span>
+                  </p>
+                  <Collapsible>
+                    <CollapsibleTrigger asChild>
+                      <button
+                        type="button"
+                        className="group flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground cursor-pointer select-none focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring/50 rounded"
+                      >
+                        <ChevronRight className="size-3.5 transition-transform duration-150 group-data-open:rotate-90 motion-reduce:transition-none" />
+                        <span>Technical details</span>
+                      </button>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="mt-2">
+                      <CodeBlock variant="destructive" size="sm" className="bg-rose-500/5 dark:bg-rose-950/25">
+                        <CodeBlockActions>
+                          <CodeBlockCopyButton value={selectedRun.error} />
+                        </CodeBlockActions>
+                        <CodeBlockContent wrap className="max-h-40 overflow-y-auto pr-10 text-xs text-rose-900 dark:text-rose-100">
+                          {selectedRun.error}
+                        </CodeBlockContent>
+                      </CodeBlock>
+                    </CollapsibleContent>
+                  </Collapsible>
+                </div>
               )}
 
               <Collapsible className="rounded-xl border border-border bg-background/40 p-3">

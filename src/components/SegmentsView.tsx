@@ -10,6 +10,7 @@ import { addDays, errorMessage, segmentColor, segmentName, yesterday } from '../
 import { TRAITS, formatStrategyPair, money, standsOut } from '../utils/featureFormat'
 import type { MovementSummary } from '../utils/segmentMovement'
 import { MembershipTrends } from './MembershipTrends'
+import { fetchDataDay, useDataDay } from '../hooks/useDataDay'
 import { Badge, Button, ErrorBox, PageHeader, SegmentedControl, SelectField } from './ui'
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from './ui/table'
 
@@ -18,7 +19,7 @@ const TEXT_SORTS = new Set(['segment', 'pricing'])
 
 /** Live segments overview: 6-column performance, stability & pricing summary, plus daily trends. */
 /** Pins a program to a segment's strategy mapping from the table; unpinning is reversible, so no confirmation. */
-const ProgramPin: React.FC<{ mapping: SegmentStrategy; programs: ProgramCard[]; onPinned: () => void }> = ({ mapping, programs, onPinned }) => {
+const ProgramPin: React.FC<{ mapping: SegmentStrategy; programs: ProgramCard[]; onPinned: () => void; wide?: boolean }> = ({ mapping, programs, onPinned, wide = false }) => {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const pick = async (value: string) => {
@@ -34,12 +35,12 @@ const ProgramPin: React.FC<{ mapping: SegmentStrategy; programs: ProgramCard[]; 
     }
   }
   return (
-    <span className={`inline-flex flex-col items-start gap-1 ${busy ? 'opacity-60 pointer-events-none' : ''}`}>
+    <span className={`inline-flex flex-col items-start gap-1 ${wide ? 'w-full' : ''} ${busy ? 'opacity-60 pointer-events-none' : ''}`}>
       <SelectField
         value={mapping.strategyProgram ? String(mapping.strategyProgram.id) : ''}
         onChange={pick}
         ariaLabel={`Program pinned to ${mapping.segment.name ?? `segment ${mapping.segment.id}`}`}
-        className="max-w-[15rem]"
+        className={wide ? 'w-full' : 'max-w-[15rem]'}
         options={[
           { value: '', label: `No program · ${formatStrategyPair(mapping.cutStrategy, mapping.hikeStrategy)}` },
           ...programs.map((program) => ({ value: String(program.id), label: `${program.name}${program.fixRequired ? ' · needs fix, cannot be pinned' : ''}` })),
@@ -64,6 +65,7 @@ export const SegmentsView: React.FC = () => {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const dataDay = useDataDay()
 
   const refreshData = useCallback(async () => {
     const promoted = await api.listClusters({ marking: 'Promoted', 'per-page': 100 })
@@ -82,7 +84,7 @@ export const SegmentsView: React.FC = () => {
     setStrategies(mappings)
 
     // Movement and strategy programs are optional on older backends: keep the table working without them.
-    const day = yesterday()
+    const day = (await fetchDataDay()) ?? yesterday()
     loadMovement(day, addDays(day, -(MOVEMENT_DAYS - 1)), day)
       .then(setMovement)
       .catch(() => setMovement(null))
@@ -198,12 +200,12 @@ export const SegmentsView: React.FC = () => {
     return parts.length > 0 ? parts.join(' · ') : 'Steady'
   }
 
-  const pricingCell = (segmentId: number) => {
+  const pricingCell = (segmentId: number, wide = false) => {
     const strategy = strategyBySegment.get(segmentId)
     if (strategy && programs.length > 0) {
       return (
-        <span className="inline-flex flex-wrap items-center gap-2">
-          <ProgramPin mapping={strategy} programs={programs} onPinned={load} />
+        <span className={`inline-flex flex-wrap items-center gap-2 ${wide ? 'w-full' : ''}`}>
+          <ProgramPin mapping={strategy} programs={programs} onPinned={load} wide={wide} />
           {!strategy.enabled && <Badge variant="warning">Paused</Badge>}
         </span>
       )
@@ -230,7 +232,21 @@ export const SegmentsView: React.FC = () => {
           cluster
             ? view === 'trends'
               ? `Live grouping #${cluster.id} · ${cluster.segmentCount} segments · Daily sales & price changes.`
-              : `Live grouping #${cluster.id} · ${cluster.segmentCount} segments · 14-day sales, stability & pricing.`
+              : (
+                <>
+                  Live grouping #{cluster.id} · {cluster.segmentCount} segments · 14-day sales, stability & pricing.
+                  {movement && (
+                    <>
+                      {' '}
+                      <a href={href(['movement'])} className="whitespace-nowrap font-medium text-primary underline-offset-2 hover:underline">
+                        {movement.switchingSoon}
+                        {movement.capped ? '+' : ''} switching this week
+                        <ArrowRight className="ml-0.5 inline size-3" />
+                      </a>
+                    </>
+                  )}
+                </>
+              )
             : 'Offers grouped by market behaviour, 14-day sales, and pricing rules.'
         }
         actions={
@@ -289,23 +305,9 @@ export const SegmentsView: React.FC = () => {
         </div>
       )}
 
-      {cluster && view === 'compare' && movement && (
-        <div className="rounded-xl border border-border bg-card/50 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <span className="text-muted-foreground">
-            <span className="font-mono font-medium text-foreground">
-              {movement.switchingSoon}
-              {movement.capped ? '+' : ''}
-            </span>{' '}
-            switching within a week · <span className="font-mono font-medium text-foreground">{movement.cycling}</span> bouncing ({MOVEMENT_DAYS}d)
-          </span>
-          <a href={href(['movement'])} className="text-primary hover:underline font-medium inline-flex items-center gap-1">
-            <span>View Movement</span>
-            <ArrowRight className="size-3.5" />
-          </a>
-        </div>
+      {cluster && view === 'trends' && dataDay !== undefined && (
+        <MembershipTrends clusterId={cluster.id} segments={segments} reloadKey={reload} latestDay={dataDay ?? yesterday()} />
       )}
-
-      {cluster && view === 'trends' && <MembershipTrends clusterId={cluster.id} segments={segments} reloadKey={reload} />}
 
       {cluster && view === 'compare' && (
         <div className={`rounded-xl border border-border bg-card/60 overflow-hidden transition-opacity ${loading ? 'opacity-60' : ''}`}>
@@ -384,9 +386,9 @@ export const SegmentsView: React.FC = () => {
                       <span className="shrink-0">Stability</span>
                       <span className="text-foreground text-right">{stabilitySummary(segment)}</span>
                     </div>
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
-                      <span className="shrink-0">Pricing</span>
-                      <div className="min-w-0 flex flex-wrap items-center justify-end gap-1.5 text-right">{pricingCell(segment.id)}</div>
+                    <div className="flex flex-col gap-1 text-[11px] text-muted-foreground">
+                      <span>Pricing</span>
+                      <div className="min-w-0 flex flex-wrap items-center gap-1.5">{pricingCell(segment.id, true)}</div>
                     </div>
                   </div>
                 )

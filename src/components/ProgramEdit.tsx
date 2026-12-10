@@ -22,6 +22,7 @@ import type { Program } from '../strategyLanguage/ast'
 import { FUNCTION_CATEGORIES, isValidName } from '../strategyLanguage/blocks'
 import type { SystemFunction } from '../strategyLanguage/catalog'
 import { humanize } from '../strategyLanguage/describe'
+import { diagnosticMark, takenPaths } from '../strategyLanguage/programs'
 import type { Hole } from '../strategyLanguage/mapping'
 import { href, navigate, setLeaveGuard, useRoute } from '../router'
 import { Badge, ErrorBox, SegmentedControl } from './ui'
@@ -86,8 +87,9 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
   const [busy, setBusy] = useState(false)
   const [panel, setPanel] = useState<Panel>(initialOffer ? 'test' : 'problems')
   const [mobilePane, setMobilePane] = useState<'blocks' | 'panel'>('blocks')
-  // desktop only: hiding the inspector gives the canvas its width; remembered across visits
-  const [panelHidden, setPanelHidden] = useState(() => localStorage.getItem(PANEL_KEY) === 'hidden')
+  // desktop only: hiding the inspector gives the canvas its width; remembered across visits.
+  // Hidden until first opened (the status chip counts problems, Check opens it), except for a test link.
+  const [panelHidden, setPanelHidden] = useState(() => (initialOffer ? localStorage.getItem(PANEL_KEY) === 'hidden' : localStorage.getItem(PANEL_KEY) !== 'shown'))
   const togglePanel = (hidden: boolean) => {
     setPanelHidden(hidden)
     localStorage.setItem(PANEL_KEY, hidden ? 'hidden' : 'shown')
@@ -267,15 +269,13 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
     const [openSockets, found] = JSON.parse(marksKey) as [Hole[], Diagnostic[]]
     return [
       ...openSockets.map((hole) => ({ blockId: hole.blockId, text: holeText(hole) })),
-      ...found.map((d) => ({ path: d.path, text: `${d.code}: ${d.message}${d.help.length ? `\n${d.help.join('\n')}` : ''}` })),
+      ...found.map((d) => ({ path: d.path, text: diagnosticMark(d) })),
     ]
   }, [marksKey])
 
   const highlight = useMemo(() => {
     const trace = test?.draft?.trace
-    if (!trace) return []
-    const entry = trace.programs[0]?.program.slug
-    return [...trace.conditions.filter((c) => c.program === entry && c.result).map((c) => c.path), ...(trace.return?.program === entry ? [trace.return.path] : [])]
+    return takenPaths(trace, trace?.programs[0]?.program.slug ?? '')
   }, [test])
 
   const status = holes.length
@@ -309,7 +309,14 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
           <ArrowLeft className="size-3.5" />
           <span>{programId !== null ? selected?.name || 'Program' : 'Pricing'}</span>
         </a>
-        <span className="text-xs text-muted-foreground">Language v{version}</span>
+        <span className="flex items-center gap-2 text-xs text-muted-foreground">
+          {selected?.paidChangesAllowed && (
+            <span title="Worked out on save: a reachable return picks a strategy that works without free changes. Saved version only.">
+              <Badge variant="neutral">Paid changes</Badge>
+            </span>
+          )}
+          Language v{version}
+        </span>
       </div>
 
       {banner && <PricingBanner text={banner} onClose={() => setBanner(null)} />}
@@ -321,7 +328,7 @@ export const ProgramEdit: React.FC<{ programId: number | null }> = ({ programId 
         </label>
         {programId === null && (
           <label className="flex w-full flex-col gap-1 sm:w-48">
-            <span className="text-[11px] text-muted-foreground">Slug · for fn:: calls, cannot change later</span>
+            <span className="text-[11px] text-muted-foreground whitespace-nowrap" title="Used in fn::slug() calls">Slug · cannot change later</span>
             <Input
               value={slug}
               onChange={(event) => setSlug(event.target.value)}

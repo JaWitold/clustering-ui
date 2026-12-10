@@ -2,9 +2,10 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, ChevronRight } from 'lucide-react'
 import type { AuctionDynamics, AuctionSegment, SegmentStrategy } from '../types/clustering'
 import { api } from '../api/client'
-import { href, navigate, useRoute } from '../router'
+import { href, navigate, parseRoute, useRoute } from '../router'
 import { errorMessage, segmentName, signed, yesterday } from '../utils/drift'
 import { formatStrategyPair } from '../utils/featureFormat'
+import { useDataDay } from '../hooks/useDataDay'
 import { Badge, Button, CopyUuid, EmptyRow, ErrorBox, IsoDateInput, OfferCell, SegmentChip, SegmentSelect, SegmentedControl, SelectField, SummaryStrip, TableCard, Toolbar } from './ui'
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table'
 
@@ -21,7 +22,9 @@ const FORECAST_SORTS = [
 /** Segment movement triage: upcoming switches, cross-rule pricing impact, and tracked offer drift. */
 export const MovementView: React.FC = () => {
   const { query } = useRoute()
-  const defaultDay = yesterday()
+  // the day the data is from (header badge); '' until known, so nothing is fetched for a day about to change
+  const dataDay = useDataDay()
+  const defaultDay = dataDay === undefined ? '' : (dataDay ?? yesterday())
   const day = query.day || defaultDay
   const scope = query.scope === 'all' ? 'all' : 'switching'
   const segmentFilter = query.segment && /^\d+$/.test(query.segment) ? query.segment : ''
@@ -30,6 +33,7 @@ export const MovementView: React.FC = () => {
   const page = query.page && /^\d+$/.test(query.page) ? Number(query.page) : 0
 
   const [segments, setSegments] = useState<AuctionSegment[]>([])
+  const [liveSegmentIds, setLiveSegmentIds] = useState<Set<number> | null>(null)
   const [strategies, setStrategies] = useState<SegmentStrategy[]>([])
   const [searchDraft, setSearchDraft] = useState<{ url: string; value: string }>({ url: searchQuery, value: searchQuery })
   const searchInput = searchDraft.url === searchQuery ? searchDraft.value : searchQuery
@@ -65,18 +69,27 @@ export const MovementView: React.FC = () => {
   useEffect(() => {
     if (searchInput === searchQuery) return
     const timer = setTimeout(() => {
-      patchQuery({ q: searchInput.trim() || undefined, page: undefined })
+      // read the URL now, not the render that started the timer: a filter changed meanwhile must survive
+      const current = parseRoute(window.location.hash).query
+      navigate(href(['movement'], { ...current, q: searchInput.trim() || undefined, page: undefined }), true)
     }, 250)
     return () => clearTimeout(timer)
   }, [searchInput]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     api.listAllSegments().then(setSegments).catch(console.error)
+    // the filter offers the live grouping's segments only; without one, every segment
+    api
+      .listClusters({ marking: 'Promoted', 'per-page': 10 })
+      .then((promoted) => (promoted[0] ? api.getCluster(promoted[0].id) : null))
+      .then((live) => live?.centroids && setLiveSegmentIds(new Set(live.centroids.map((centroid) => centroid.segment.id))))
+      .catch(console.error)
     api.listSegmentStrategies().then(setStrategies).catch(() => setStrategies([]))
   }, [])
 
   // Fetch soonest switching offers (up to 3 pages of 100) for summary counts and the default triage scope
   useEffect(() => {
+    if (!day) return
     let cancelled = false
     const loadSoon = async () => {
       const collected: AuctionDynamics[] = []
@@ -112,7 +125,7 @@ export const MovementView: React.FC = () => {
 
   // Fetch server-paginated table when viewing all tracked offers
   useEffect(() => {
-    if (scope !== 'all') return
+    if (scope !== 'all' || !day) return
     let cancelled = false
     Promise.resolve()
       .then(() => {
@@ -195,14 +208,14 @@ export const MovementView: React.FC = () => {
             <IsoDateInput
               id="movement-day"
               value={day}
-              max={defaultDay}
+              max={yesterday()}
               ariaLabel="Forecast day"
               onChange={(next) => next && patchQuery({ day: next, page: undefined })}
               className="w-36"
             />
-            {day !== defaultDay && (
+            {defaultDay && day !== defaultDay && (
               <Button variant="outline" onClick={() => patchQuery({ day: defaultDay, page: undefined })}>
-                Yesterday
+                Latest data
               </Button>
             )}
           </div>
@@ -242,7 +255,7 @@ export const MovementView: React.FC = () => {
           <div className="grid grid-cols-2 sm:flex items-center gap-2 w-full sm:w-auto min-w-0">
             <SegmentSelect
               value={segmentFilter}
-              segments={segments}
+              segments={liveSegmentIds ? segments.filter((segment) => liveSegmentIds.has(segment.id) || String(segment.id) === segmentFilter) : segments}
               label="All segments"
               onChange={(value) => patchQuery({ segment: value || undefined, page: undefined })}
             />

@@ -47,9 +47,9 @@ const pageOf = <T>(res: { data: T[]; headers: Headers }): Page<T> => ({
   pageCount: Number(res.headers.get('X-Pagination-Page-Count') ?? 1),
 })
 
-/** Yii filter: only the set flags, booleans as 1. */
+/** Yii filter: only the set flags. Booleans stay `true`: the `usesDeprecatedFunction` filter class rejects `1`. */
 export function programFilterParams({ search, ...flags }: ProgramFilter): Record<string, unknown> {
-  const filter = Object.fromEntries(Object.entries(flags).filter(([, value]) => value !== undefined && value !== false).map(([key, value]) => [key, value === true ? 1 : value]))
+  const filter = Object.fromEntries(Object.entries(flags).filter(([, value]) => value !== undefined && value !== false))
   return { filter: Object.keys(filter).length ? filter : undefined, search: search?.trim() || undefined }
 }
 
@@ -103,7 +103,7 @@ export const programsApi = {
 
   /** Nothing is saved; `Check` writes the diagnostics to the log, `Live` does not. `program`: the edited program, so it may call itself. Text has its own endpoint. */
   async validate(body: ProgramBody & { program?: number | null; mode: 'Live' | 'Check' }): Promise<Validation> {
-    return (await apiFetch<Validation>(`${BASE}/strategy-program-validations${'source' in body ? '/source' : ''}`, post(body))).data
+    return (await apiFetch<Validation>(`${BASE}/${'source' in body ? 'strategy-program-source-validations' : 'strategy-program-validations'}`, post(body))).data
   },
 
   /** What the saved program decides for a Graph offer now; nothing is saved or sent. 409: the engine does not price the offer. */
