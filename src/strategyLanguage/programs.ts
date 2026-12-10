@@ -177,6 +177,15 @@ export type Run = {
 // The API traces a condition at its branch (`…/branches/0`); the outline keys it by the condition node (`…/branches/0/condition`).
 const conditionPath = (path: string): string => (/\/branches\/\d+$/.test(path) ? `${path}/condition` : path)
 
+/** Nodes of `slug` the run went through: conditions that held and the deciding `return`, keyed like the block map. */
+export const takenPaths = (trace: Decision | null | undefined, slug: string): string[] =>
+  trace
+    ? [...trace.conditions.filter((c) => c.program === slug && c.result).map((c) => conditionPath(c.path)), ...(trace.return?.program === slug ? [trace.return.path] : [])]
+    : []
+
+/** Text of a diagnostic on its block: code, message, then each hint on its own line. */
+export const diagnosticMark = (d: Diagnostic): string => [`${d.code}: ${d.message}`, ...d.help].join('\n')
+
 export function runOf(trace: Decision | null | undefined, slug: string): Run | null {
   const program = trace?.programs.find((candidate) => candidate.program.slug === slug)
   if (!trace || !program) return null

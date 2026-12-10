@@ -7,7 +7,7 @@ import { filter, setup } from './fixtureStore.ts'
 test('B1/B2: text → PVS tree → PC; PG gives the same tree back and PV prints the same text', async () => {
   const { call } = setup()
   const standard = (await call('GET', '/price-engine/strategy-programs/1')).body
-  const checked = (await call('POST', '/price-engine/strategy-program-validations/source', { source: standard.source, mode: 'Live' })).body
+  const checked = (await call('POST', '/price-engine/strategy-program-source-validations', { source: standard.source, mode: 'Live' })).body
   assert.equal(checked.valid, true)
   const created = await call('POST', '/price-engine/strategy-programs', { slug: 'seg_a', name: 'Segment A', ast: checked.ast })
   assert.equal(created.status, 201)
@@ -24,8 +24,8 @@ test('saves, drafts and tree checks take only `ast`; text goes only to /source',
   assert.deepEqual((await call('PUT', '/price-engine/strategy-programs/1', { name: 'Standard', source })).body, astMissing)
   assert.deepEqual((await call('POST', '/price-engine/strategy-programs/evaluations', { offer: 1001, source })).body, astMissing)
   assert.deepEqual((await call('POST', '/price-engine/strategy-program-validations', { source })).body, astMissing)
-  assert.equal((await call('POST', '/price-engine/strategy-program-validations/source', {})).body[0].field, 'source')
-  assert.equal((await call('POST', '/price-engine/strategy-program-validations/source', { source, program: 999 })).body[0].field, 'program')
+  assert.equal((await call('POST', '/price-engine/strategy-program-source-validations', {})).body[0].field, 'source')
+  assert.equal((await call('POST', '/price-engine/strategy-program-source-validations', { source, program: 999 })).body[0].field, 'program')
 })
 
 test('PU refuses a tree of another language version', async () => {

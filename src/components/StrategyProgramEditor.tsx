@@ -268,7 +268,7 @@ export const StrategyProgramEditor: React.FC<Props> = ({ program, functions, onC
     if (!target) return
     target.highlightBlock(null)
     for (const path of highlight) {
-      const id = blocks.current[path]
+      const id = blockAt(blocks.current, path)
       if (id) target.highlightBlock(id, true)
     }
   }, [highlight])

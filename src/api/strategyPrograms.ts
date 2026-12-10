@@ -103,7 +103,7 @@ export const programsApi = {
 
   /** Nothing is saved; `Check` writes the diagnostics to the log, `Live` does not. `program`: the edited program, so it may call itself. Text has its own endpoint. */
   async validate(body: ProgramBody & { program?: number | null; mode: 'Live' | 'Check' }): Promise<Validation> {
-    return (await apiFetch<Validation>(`${BASE}/strategy-program-validations${'source' in body ? '/source' : ''}`, post(body))).data
+    return (await apiFetch<Validation>(`${BASE}/${'source' in body ? 'strategy-program-source-validations' : 'strategy-program-validations'}`, post(body))).data
   },
 
   /** What the saved program decides for a Graph offer now; nothing is saved or sent. 409: the engine does not price the offer. */
