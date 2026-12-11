@@ -2,7 +2,7 @@
 // Served by fixtures/strategyPrograms.ts in `dev:fixtures` mode.
 import { apiFetch, v1ApiFetch } from './client'
 import type { Program } from '../strategyLanguage/ast'
-import type { DiagnosticLogEntry, LanguageVersion, OfferSegment, ProgramCard, ProgramEvaluation, StrategyProgram, Validation } from '../strategyLanguage/programs'
+import type { DiagnosticLogEntry, LanguageVersion, OfferSegment, ProgramCard, ProgramCopyReport, ProgramEvaluation, StrategyProgram, Validation } from '../strategyLanguage/programs'
 import type { Strategy, SystemFunction } from '../strategyLanguage/catalog'
 import type { SegmentStrategy } from '../types/clustering'
 
@@ -59,6 +59,11 @@ export const programsApi = {
   /** `current` is the version the engine runs. */
   async versions(): Promise<LanguageVersion[]> {
     return (await apiFetch<LanguageVersion[]>(`${BASE}/strategy-language/versions`)).data
+  },
+
+  /** Copies every `fromVersion` program into `version` (callees first); safe to repeat. 409: another save held the lock, copies so far are kept. */
+  async copyToVersion(version: number, fromVersion: number): Promise<ProgramCopyReport> {
+    return (await apiFetch<ProgramCopyReport>(`${BASE}/strategy-language/versions/${version}/program-copies`, post({ fromVersion }))).data
   },
 
   async systemFunctions(languageVersion: number): Promise<SystemFunction[]> {

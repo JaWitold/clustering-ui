@@ -2,13 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, Plus } from 'lucide-react'
 import type { AuctionSegment, SegmentStrategy } from '../types/clustering'
 import { api } from '../api/client'
-import { programsApi, type LanguageVersion, type ProgramCard } from '../api/strategyPrograms'
+import { programsApi, type LanguageVersion, type ProgramCard, type ProgramCopyReport } from '../api/strategyPrograms'
 import { href, navigate, useRoute } from '../router'
 import { segmentColor, segmentName } from '../utils/drift'
 import { programErrorText } from '../utils/pricing'
 import { DiagnosticLogView } from './DiagnosticLogView'
 import { PaidChangesStrip, PricingBanner } from './pricingShared'
 import { PricingSettings } from './PricingSettings'
+import { CopyReportCard, VersionCopy } from './ProgramCopies'
 import { Badge, Button, PageHeader, SelectField, Toolbar, UnderlineTabs } from './ui'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './ui/table'
 
@@ -58,6 +59,7 @@ export const PricingView: React.FC = () => {
   const [loading, setLoading] = useState(true)
   const [reload, setReload] = useState(0)
   const [error, setError] = useState<string | null>(null)
+  const [copyReport, setCopyReport] = useState<ProgramCopyReport | null>(null)
 
   const currentVersion = versions.find((candidate) => candidate.current)?.number ?? null
   const requestedVersion = query.version && /^\d+$/.test(query.version) ? Number(query.version) : null
@@ -137,6 +139,11 @@ export const PricingView: React.FC = () => {
     programs.filter((program) => (flag === 'fix' ? program.fixRequired : flag === 'paid' ? program.paidChangesAllowed : deprecatedIds.has(program.id))).length
 
   const newHref = href(['pricing', 'new'], { version: activeVersion !== currentVersion ? (activeVersion ?? undefined) : undefined })
+  const names = useMemo(() => new Map(programs.map((program) => [program.id, program.name])), [programs])
+  const onCopied = (report: ProgramCopyReport | null) => {
+    if (report) setCopyReport(report)
+    setReload((n) => n + 1)
+  }
 
   return (
     <div className="flex flex-col gap-5">
@@ -208,20 +215,23 @@ export const PricingView: React.FC = () => {
             )}
           </Toolbar>
 
+          {/* the list of the previous version lingers for a render after switching: compare only against this version's programs */}
+          {activeVersion !== null && !loading && programs[0]?.languageVersion === activeVersion && (
+            <VersionCopy key={activeVersion} variant="strip" version={activeVersion} versions={versions} target={programs} newHref={newHref} onCopied={onCopied} />
+          )}
+
+          {copyReport && copyReport.toVersion === activeVersion && (
+            <CopyReportCard report={copyReport} names={names} onShowNeedsFix={() => !flags.has('fix') && toggleFlag('fix')} onDismiss={() => setCopyReport(null)} />
+          )}
+
           {loading && programs.length === 0 ? (
             <div className="rounded-xl border border-border bg-card/60 p-4 space-y-2.5" aria-label="Loading programs">
               {[1, 2, 3, 4, 5].map((n) => (
                 <div key={n} className="h-10 rounded-lg bg-muted/40 animate-pulse" />
               ))}
             </div>
-          ) : programs.length === 0 && !error ? (
-            <div className="rounded-xl border border-dashed border-border p-10 text-center flex flex-col items-center gap-3">
-              <p className="text-sm text-foreground">No programs in v{activeVersion} yet.</p>
-              <Button href={newHref} variant="default">
-                <Plus className="size-4" />
-                <span>New program</span>
-              </Button>
-            </div>
+          ) : programs.length === 0 && !error && activeVersion !== null ? (
+            <VersionCopy key={activeVersion} variant="empty" version={activeVersion} versions={versions} target={programs} newHref={newHref} onCopied={onCopied} />
           ) : shown.length === 0 && !error ? (
             <div className="rounded-xl border border-border bg-card/60 p-8 text-center flex flex-col items-center gap-3">
               <p className="text-sm text-muted-foreground">No programs match.</p>

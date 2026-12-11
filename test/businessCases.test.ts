@@ -131,3 +131,29 @@ test('the current language version follows its config parameter', async () => {
   await call('PUT', `/settings/config/${version.id}`, { value: 2 })
   assert.deepEqual((await call('GET', '/price-engine/strategy-language/versions')).body, [{ number: 1, current: false }, { number: 2, current: true }])
 })
+
+test('D5: LCP copies the missing programs callees first, reports Exists on repeat, and refuses a bad fromVersion', async () => {
+  const { call } = setup()
+  const v2 = async () => (await call('GET', `/price-engine/strategy-programs?${filter({ languageVersion: 2 })}`)).body.map((p: any) => p.slug).sort()
+  assert.ok(!(await v2()).includes('markup_guard')) // the seed leaves two v1 programs to copy
+  const first = await call('POST', '/price-engine/strategy-language/versions/2/program-copies', { fromVersion: 1 })
+  assert.equal(first.status, 201)
+  assert.deepEqual([first.body.fromVersion, first.body.toVersion], [1, 2])
+  const created = first.body.copies.filter((copy: any) => copy.status === 'Created')
+  assert.deepEqual(created.map((copy: any) => copy.slug).sort(), ['competitor_ladder', 'markup_guard'])
+  assert.ok(created.every((copy: any) => copy.copyId !== null && typeof copy.rendering === 'string'))
+  const v1 = (await call('GET', `/price-engine/strategy-programs?${filter({ languageVersion: 1 })}`)).body.map((p: any) => p.slug).sort()
+  assert.deepEqual(await v2(), v1)
+  const copy = (await call('GET', `/price-engine/strategy-programs/${created[0].copyId}`)).body
+  assert.equal(copy.languageVersion, 2)
+  assert.equal(copy.duplicatedFrom.id, created[0].originalId)
+  // a caller never comes before the program it calls
+  const order = first.body.copies.map((c: any) => c.slug)
+  assert.ok(order.indexOf('standard') < order.indexOf('segment_busy'))
+  const again = (await call('POST', '/price-engine/strategy-language/versions/2/program-copies', { fromVersion: 1 })).body
+  assert.ok(again.copies.every((c: any) => c.status === 'Exists' && c.diagnostics.length === 0 && c.rendering === ''))
+  assert.equal(again.copies.find((c: any) => c.slug === 'legacy_ladder').fixRequired, true)
+  assert.equal((await call('POST', '/price-engine/strategy-language/versions/2/program-copies', { fromVersion: 2 })).body[0].field, 'fromVersion')
+  assert.equal((await call('POST', '/price-engine/strategy-language/versions/2/program-copies', {})).body[0].field, 'fromVersion')
+  assert.equal((await call('POST', '/price-engine/strategy-language/versions/9/program-copies', { fromVersion: 1 })).status, 404)
+})

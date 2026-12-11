@@ -62,6 +62,20 @@ export type Diagnostic = {
 
 export type LanguageVersion = { number: number; current: boolean }
 
+/** One program of `LCP`: `Exists` = already in the target version (left as it is, no diagnostics); `Missing` = original deleted while copying. */
+export type ProgramCopy = {
+  slug: string
+  originalId: number
+  copyId: number | null
+  status: 'Created' | 'Exists' | 'Missing'
+  fixRequired: boolean
+  diagnostics: Diagnostic[]
+  /** rustc-style printout of the diagnostics; empty unless created. */
+  rendering: string
+}
+
+export type ProgramCopyReport = { fromVersion: number; toVersion: number; copies: ProgramCopy[] }
+
 export type Validation = {
   languageVersion: number
   ast: Program | null

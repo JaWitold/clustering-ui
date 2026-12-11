@@ -25,6 +25,7 @@ const functions: SystemFunction[] = json('strategy-language/system-functions.jso
 // Fixture story: v1 is the current version (engine parameter), v2 is being prepared. v2 drops `mapped_markup_ratio`,
 // deprecated in v1, so the v2 copy of the program that uses it is marked "needs fix".
 export const CURRENT_VERSION = 1
+const VERSIONS = [1, 2]
 const REMOVED_IN_V2 = 'mapped_markup_ratio'
 export const functionsOf = (version: number): SystemFunction[] =>
   version === 1
@@ -584,9 +585,17 @@ export function createStore(mappings: Row[] = []) {
       Object.assign(parameter, { value: body.value, note: 'note' in body ? String(body.note ?? '').trim() || null : parameter.note })
       return h.send(res, 200, parameter)
     }
+    if (resource === 'strategy-language' && method === 'POST' && idPart === 'versions' && url.pathname.split('/')[6] === 'program-copies') {
+      const to = Number(action)
+      if (!VERSIONS.includes(to)) return h.error(res, 404, 'Language version not supported.')
+      const from = (await h.readBody(req)).fromVersion
+      if (!Number.isInteger(from) || from < 1) return h.invalid(res, 'fromVersion', 'This value should be positive.')
+      if (from >= to) return h.invalid(res, 'fromVersion', `This value should be less than ${to}.`)
+      return h.send(res, 201, { fromVersion: from, toVersion: to, copies: copyVersion(from, to) })
+    }
     if (resource === 'strategy-language' && method === 'GET' && idPart === 'versions') {
       const current = Number(config.find((parameter) => parameter.slug === 'price_engine.strategy_language_version')?.value ?? CURRENT_VERSION)
-      return h.send(res, 200, [1, 2].map((number) => ({ number, current: number === current })))
+      return h.send(res, 200, VERSIONS.map((number) => ({ number, current: number === current })))
     }
     if (resource === 'strategy-language' && method === 'GET' && idPart === 'system-functions') {
       return h.send(res, 200, functionsOf(Number(filterOf(url).languageVersion ?? CURRENT_VERSION)))
@@ -708,14 +717,40 @@ export function createStore(mappings: Row[] = []) {
     h.send(res, created ? 201 : 200, view(row))
   }
 
-  // v2 = what the version copy command leaves: every v1 program copied, unpinned, "needs fix" when it does not compile
-  for (const original of programs.filter((program) => program.languageVersion === 1)) {
-    const ast = { ...structuredClone(original.ast), version: 2 }
-    programs.push({ ...original, id: programs.length + 1, languageVersion: 2, ast, duplicatedFrom: original.id, fixRequired: false })
+  /** `LCP`: every `from` program copied to `to` under its slug, called programs first; one already there is reported `Exists` and left alone. */
+  function copyVersion(from: number, to: number) {
+    const originals = programs.filter((program) => program.languageVersion === from).sort((a, b) => Number(a.fixRequired) - Number(b.fixRequired) || a.slug.localeCompare(b.slug))
+    const ordered: Row[] = []
+    const visit = (row: Row, path: Set<Row>) => {
+      if (ordered.includes(row) || path.has(row)) return
+      path.add(row)
+      for (const slug of callsOf(row.ast)) {
+        const callee = originals.find((candidate) => candidate.slug === slug)
+        if (callee) visit(callee, path)
+      }
+      ordered.push(row)
+    }
+    for (const original of originals) visit(original, new Set())
+    return ordered.map((original) => {
+      const existing = bySlug(original.slug, to)
+      if (existing) return { slug: original.slug, originalId: original.id, copyId: existing.id, status: 'Exists', fixRequired: existing.fixRequired, diagnostics: [], rendering: '' }
+      const ast = { ...structuredClone(original.ast), version: to }
+      const copy: Row = { ...structuredClone(original), id: Math.max(0, ...programs.map((p) => p.id)) + 1, languageVersion: to, ast, duplicatedFrom: original.id, createdAt: now(), updatedAt: now() }
+      programs.push(copy)
+      const validation = compile({ ast }, null)
+      copy.fixRequired = !validation.valid
+      record('Copy', copy, validation)
+      return { slug: copy.slug, originalId: original.id, copyId: copy.id, status: 'Created', fixRequired: copy.fixRequired, diagnostics: validation.diagnostics, rendering: validation.rendering }
+    })
   }
-  for (const program of programs) {
-    program.fixRequired = validate(program.ast, program.slug, program.languageVersion).some((d) => d.severity === 'Error')
+
+  for (const program of programs) program.fixRequired = validate(program.ast, program.slug, program.languageVersion).some((d) => d.severity === 'Error')
+  // v2 = a copy run cut short: most v1 programs are there, two still to copy (the version copy flow on #/pricing?version=2)
+  for (const row of copyVersion(1, 2)) {
+    if (!['competitor_ladder', 'markup_guard'].includes(row.slug)) continue
+    programs.splice(programs.findIndex((program) => program.id === row.copyId), 1)
   }
+  log.length = 0
 
   /** For the segment strategy mock: the pin a program id gives, or why it cannot be pinned. */
   const pin = (id: number): Row | string => {
